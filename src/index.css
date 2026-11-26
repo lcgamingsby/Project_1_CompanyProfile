@@ -1,0 +1,323 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --background: #fafbfc;
+    --foreground: #0f172a;
+    --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--background);
+    color: var(--foreground);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+/* Hide horizontal scrollbar on article carousel */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Accessible <details> FAQ Accordion with progressive ::details-content slide */
+.faq-details > summary {
+  list-style: none;
+}
+.faq-details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-details::details-content {
+  interpolate-size: allow-keywords;
+  overflow: clip;
+  contain: layout;
+}
+
+.faq-details:not([open])::details-content {
+  block-size: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faq-details::details-content {
+    transition: block-size, content-visibility, display;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-in-out;
+    transition-behavior: allow-discrete;
+  }
+
+  .faq-details .faq-chevron {
+    transition: rotate 0.25s ease-out;
+  }
+}
+
+.faq-details[open] .faq-chevron {
+  rotate: 180deg;
+}
+
+/* Top-layer Modal Dialog transitions (Mobile Drawer & Booking Modal) */
+dialog.top-layer-modal {
+  transition: opacity 0.22s ease-out, translate 0.22s ease-out, display 0.22s, overlay 0.22s;
+  transition-behavior: allow-discrete;
+}
+
+dialog.top-layer-modal::backdrop {
+  background-color: rgb(15 23 42 / 0.5);
+  backdrop-filter: blur(4px);
+  transition: opacity 0.22s ease-out, display 0.22s, overlay 0.22s;
+  transition-behavior: allow-discrete;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog.top-layer-modal[open] {
+    @starting-style {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+
+  dialog.top-layer-modal[open]::backdrop {
+    @starting-style {
+      opacity: 0;
+    }
+  }
+
+  dialog.top-layer-modal:not([open]) {
+    opacity: 0;
+    translate: 0 12px;
+  }
+
+  dialog.top-layer-modal:not([open])::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Native Scroll-Snap Mobile Navigation Drawer */
+.Drawer {
+  --drawer-width: min(20em, 82dvw, 100dvw - 24px);
+  --drawer-backdrop: 0;
+  inset: 0;
+  width: auto;
+  height: auto;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  overflow: visible;
+}
+
+.Drawer::backdrop {
+  background: #0f172a;
+  opacity: calc(var(--drawer-backdrop) * 0.55);
+}
+
+.Drawer-scroller {
+  position: relative;
+  display: grid;
+  grid-template-columns: var(--drawer-width) 100%;
+  overflow-x: scroll;
+  overscroll-behavior: none;
+  scrollbar-width: none;
+  scroll-snap-type: x mandatory;
+}
+
+.Drawer-scroller::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .Drawer-scroller {
+    scroll-behavior: smooth;
+  }
+}
+
+.Drawer-scroller::after {
+  content: '';
+  scroll-snap-align: end;
+  scroll-initial-target: nearest;
+}
+
+.Drawer-sheet {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  height: 100svh;
+  background: #ffffff;
+  color: #0f172a;
+  overflow-y: auto;
+  scroll-snap-align: start;
+  scrollbar-width: none;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+}
+
+@supports (animation-timeline: scroll()) {
+  .Drawer {
+    timeline-scope: --drawer-fade;
+    animation: fade-drawer-backdrop linear both;
+    animation-timeline: --drawer-fade;
+  }
+
+  .Drawer-scroller {
+    scroll-timeline: --drawer-fade x;
+  }
+
+  @property --drawer-backdrop {
+    syntax: '<number>';
+    inherits: true;
+    initial-value: 0;
+  }
+
+  @keyframes fade-drawer-backdrop {
+    0% { --drawer-backdrop: 1; }
+    100% { --drawer-backdrop: 0; }
+  }
+}
+
+/* Accessible focus-visible indicators (3:1+ contrast against light backgrounds) */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid #0284c7;
+  outline-offset: 3px;
+}
+
+/* Interactive Motion Cards: distinct hover, press, focus, and pointer spotlight */
+.motion-card {
+  position: relative;
+  isolation: isolate;
+  --spot-x: 50%;
+  --spot-y: 50%;
+  transition:
+    box-shadow 240ms ease-out,
+    border-color 240ms ease-out,
+    background-color 240ms ease-out;
+}
+
+.motion-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  background: radial-gradient(
+    360px circle at var(--spot-x) var(--spot-y),
+    rgb(14 165 233 / 0.11),
+    rgb(20 184 166 / 0.04) 45%,
+    transparent 75%
+  );
+  transition: opacity 260ms ease-out;
+}
+
+.motion-card > * {
+  position: relative;
+  z-index: 1;
+}
+
+.motion-card:hover,
+.motion-card:focus-within {
+  border-color: rgb(125 211 252 / 0.75);
+  box-shadow:
+    0 18px 34px -12px rgb(2 132 199 / 0.14),
+    0 6px 14px -6px rgb(15 23 42 / 0.06);
+}
+
+.motion-card:hover::before,
+.motion-card:focus-within::before {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .motion-card {
+    /* Keyword fallback precedes inline linear() spring curve per modern-web-guidance */
+    transition:
+      box-shadow 240ms ease-out,
+      border-color 240ms ease-out,
+      background-color 240ms ease-out,
+      translate 340ms ease-out,
+      scale 300ms ease-out;
+    transition:
+      box-shadow 240ms ease-out,
+      border-color 240ms ease-out,
+      background-color 240ms ease-out,
+      translate 380ms linear(0, 0.45 15%, 1.08 35%, 0.97 55%, 1.01 75%, 1),
+      scale 340ms linear(0, 0.45 15%, 1.08 35%, 0.97 55%, 1.01 75%, 1);
+  }
+
+  .motion-card:hover {
+    translate: 0 -6px;
+    scale: 1.015;
+  }
+
+  .motion-card:active {
+    scale: 0.982;
+    translate: 0 -2px;
+  }
+
+  .motion-card .card-icon-badge {
+    transition: scale 340ms ease-out, rotate 340ms ease-out;
+    transition:
+      scale 380ms linear(0, 0.45 15%, 1.14 38%, 0.96 60%, 1),
+      rotate 340ms ease-out;
+  }
+
+  .motion-card:hover .card-icon-badge,
+  .motion-card:focus-within .card-icon-badge {
+    scale: 1.12;
+    rotate: -4deg;
+  }
+
+  .motion-card .card-arrow {
+    transition: translate 220ms ease-out;
+  }
+
+  .motion-card:hover .card-arrow,
+  .motion-card:focus-within .card-arrow {
+    translate: 4px 0;
+  }
+
+  .motion-card .card-media-zoom {
+    transition: scale 520ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .motion-card:hover .card-media-zoom,
+  .motion-card:focus-within .card-media-zoom {
+    scale: 1.06;
+  }
+}
+
+/* Decorative horizontal ViewTimeline entry/exit on article snap scroller */
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: entry)) {
+    @keyframes article-grow-in {
+      from {
+        opacity: 0.55;
+        scale: 0.94;
+      }
+    }
+    @keyframes article-shrink-out {
+      to {
+        opacity: 0.55;
+        scale: 0.94;
+      }
+    }
+
+    .article-snap-scroller > article {
+      animation:
+        article-grow-in auto linear backwards,
+        article-shrink-out auto linear forwards;
+      animation-timeline: view(inline);
+      animation-range: entry, exit;
+    }
+  }
+}
+
+
