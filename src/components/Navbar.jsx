@@ -135,6 +135,7 @@ export function Navbar({ onOpenBooking }) {
     }
   };
 
+  const isHomePage = location.pathname === '/';
   const isServicesActive = location.pathname.startsWith('/layanan');
   const isBlogActive = location.pathname.startsWith('/blog');
 
@@ -173,14 +174,15 @@ export function Navbar({ onOpenBooking }) {
           </Link>
 
           <div className="hidden lg:flex items-center justify-center gap-6 xl:gap-8 text-sm font-semibold text-slate-600 lg:justify-self-center">
-            {isServicesActive ? (
+            {!isHomePage && (
               <Link
                 to="/"
                 className="hover-pastel-gradient transition-colors py-1"
               >
                 Beranda
               </Link>
-            ) : (
+            )}
+            {!isServicesActive && (
               <Link
                 to="/layanan"
                 className="hover-pastel-gradient transition-colors py-1"
@@ -290,20 +292,17 @@ export function Navbar({ onOpenBooking }) {
             </div>
 
             <ul className="py-6 space-y-2 text-sm font-semibold text-slate-700">
-              <li>
-                <Link
-                  to="/"
-                  onClick={closeMobileDrawer}
-                  aria-current={location.pathname === '/' ? 'page' : undefined}
-                  className={`block px-4 py-3 rounded-xl transition-colors ${
-                    location.pathname === '/'
-                      ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
-                      : 'hover:bg-slate-50'
-                  }`}
-                >
-                  Beranda
-                </Link>
-              </li>
+              {!isHomePage && (
+                <li>
+                  <Link
+                    to="/"
+                    onClick={closeMobileDrawer}
+                    className="block px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+                  >
+                    Beranda
+                  </Link>
+                </li>
+              )}
               {!isServicesActive && (
                 <li>
                   <Link
