@@ -1,6 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import gsap from 'gsap';
 import {
   Activity,
   ShieldCheck,
@@ -19,17 +18,12 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronDown,
-  Pause,
-  Play,
-  Copy,
-  Check,
 } from 'lucide-react';
 import {
   BRAND,
   HERO_STATS,
   SERVICES,
   SERVICE_PILLS,
-  PROMOTIONS,
   THERAPISTS,
   HOW_IT_WORKS,
   ARTICLES,
@@ -38,7 +32,6 @@ import {
   FAQS,
 } from '../data/siteData';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
-import { GooglePlayIcon, AppleIcon } from '../components/Footer';
 
 const SERVICE_ICONS = {
   Activity,
@@ -64,211 +57,9 @@ function formatIDR(amount) {
   }).format(amount);
 }
 
-function HeroPromoCarousel({ promotions, onClaimPromo }) {
-  const [activeIdx, setActiveIdx] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
-  const heroCardRef = useRef(null);
-
-  useEffect(() => {
-    const el = heroCardRef.current;
-    if (!el) return;
-    const mm = gsap.matchMedia();
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo(
-        el,
-        { opacity: 0, y: 36, scale: 0.94 },
-        { opacity: 1, y: 0, scale: 1, duration: 0.9, delay: 0.2, ease: 'back.out(1.2)' }
-      );
-    });
-    return () => mm.revert();
-  }, []);
-
-  useEffect(() => {
-    if (!promotions || promotions.length <= 1 || isPaused) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const timer = setInterval(() => {
-      setActiveIdx((prev) => (prev + 1) % promotions.length);
-    }, 5500);
-    return () => clearInterval(timer);
-  }, [promotions, isPaused]);
-
-  return (
-    <MotionCard
-      as="div"
-      maxTilt={2.5}
-      className="w-full h-full rounded-3xl overflow-hidden shadow-2xl group"
-    >
-      <div ref={heroCardRef} className="relative w-full h-full">
-        {promotions.map((promo, idx) => {
-          const isCurrent = idx === activeIdx;
-          return (
-            <div
-              key={promo.id}
-              aria-hidden={!isCurrent}
-              className={`absolute inset-0 transition-opacity duration-700 ${
-                isCurrent ? 'opacity-100 z-10' : 'opacity-0 z-0 pointer-events-none'
-              }`}
-            >
-              <img
-                src={promo.imageUrl}
-                alt={promo.title}
-                width="800"
-                height="500"
-                fetchPriority={idx === 0 ? 'high' : 'low'}
-                loading={idx === 0 ? undefined : 'lazy'}
-                className="card-media-zoom absolute inset-0 w-full h-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent" />
-              <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8 transform translate-y-1 group-hover:translate-y-0 transition-transform duration-500">
-                <span className="inline-block px-3 py-1 bg-teal-500 text-white text-[10px] font-bold uppercase tracking-widest rounded-full mb-3">
-                  Promo Spesial
-                </span>
-                <h3 className="text-2xl md:text-3xl font-extrabold text-white leading-tight mb-2">
-                  {promo.title}
-                </h3>
-                <p className="text-sm text-slate-200 line-clamp-2 mb-4">{promo.description}</p>
-                <div className="flex flex-wrap items-center gap-3">
-                  <div className="bg-white/20 backdrop-blur-md border border-white/30 text-white px-4 py-2 rounded-xl flex items-center gap-2">
-                    <span className="text-[10px] uppercase font-medium tracking-wider text-slate-300">
-                      Kode:
-                    </span>
-                    <span className="font-mono font-bold text-sm">{promo.promoCode}</span>
-                  </div>
-                  <button
-                    type="button"
-                    tabIndex={isCurrent ? 0 : -1}
-                    onClick={() => onClaimPromo(promo)}
-                    className="bg-white text-sky-700 font-bold px-5 py-2.5 rounded-xl hover:bg-sky-50 transition-colors text-sm cursor-pointer"
-                  >
-                    Klaim Sekarang
-                  </button>
-                </div>
-              </div>
-            </div>
-          );
-        })}
-
-        {promotions.length > 1 && (
-          <>
-            <button
-              type="button"
-              aria-label="Promo sebelumnya"
-              onClick={() =>
-                setActiveIdx((prev) => (prev - 1 + promotions.length) % promotions.length)
-              }
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur-sm flex items-center justify-center text-white z-20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Promo berikutnya"
-              onClick={() => setActiveIdx((prev) => (prev + 1) % promotions.length)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/20 hover:bg-white/40 backdrop-blur-sm flex items-center justify-center text-white z-20 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer"
-            >
-              <ChevronRight className="w-5 h-5" aria-hidden="true" />
-            </button>
-
-            <div className="absolute top-4 right-4 z-20 flex items-center gap-2 bg-slate-900/40 backdrop-blur-md px-2.5 py-1.5 rounded-full border border-white/15">
-              <div className="flex items-center gap-1.5">
-                {promotions.map((p, idx) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    aria-label={`Tampilkan promo ${idx + 1}`}
-                    onClick={() => setActiveIdx(idx)}
-                    className={`h-2 rounded-full transition-all cursor-pointer ${
-                      idx === activeIdx ? 'bg-white w-5' : 'bg-white/45 hover:bg-white/80 w-2'
-                    }`}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => setIsPaused((p) => !p)}
-                aria-label={isPaused ? 'Putar slide promo otomatis' : 'Jeda slide promo otomatis'}
-                className="text-white/90 hover:text-white p-0.5 rounded-full cursor-pointer"
-              >
-                {isPaused ? (
-                  <Play className="w-3.5 h-3.5" aria-hidden="true" />
-                ) : (
-                  <Pause className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </>
-        )}
-      </div>
-    </MotionCard>
-  );
-}
-
-function AppPhoneMockup() {
-  return (
-    <div className="w-full h-full bg-slate-50 pt-8 px-3.5 pb-4 flex flex-col justify-between text-left select-none">
-      <div className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <span className="text-[9px] text-slate-400 font-semibold block">Selamat Pagi,</span>
-            <span className="text-xs font-extrabold text-slate-800">Bpk. Budi Santoso</span>
-          </div>
-          <div className="w-7 h-7 rounded-full bg-gradient-to-tr from-sky-600 to-teal-500 text-white text-[10px] font-bold flex items-center justify-center">
-            BS
-          </div>
-        </div>
-
-        <div className="p-3 rounded-2xl bg-gradient-to-r from-sky-600 to-teal-600 text-white space-y-1.5 shadow-md">
-          <span className="text-[8px] uppercase tracking-wider bg-white/20 px-2 py-0.5 rounded-full font-bold inline-block">
-            Sesi Berikutnya
-          </span>
-          <div className="text-[11px] font-bold leading-snug">Rehabilitasi Pasca-Stroke #3</div>
-          <div className="text-[9px] text-sky-100">Kamis, 09:00 WIB • Kunjungan Rumah</div>
-        </div>
-
-        <div className="bg-white p-3 rounded-2xl border border-slate-100 shadow-2xs space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-bold text-slate-800">Progres SOAP Digital</span>
-            <span className="text-[9px] font-bold text-emerald-600 bg-emerald-50 px-1.5 py-0.5 rounded">
-              +24% Gerak
-            </span>
-          </div>
-          <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-            <div className="bg-gradient-to-r from-sky-500 to-teal-500 h-full w-3/4 rounded-full" />
-          </div>
-          <p className="text-[9px] text-slate-500 leading-relaxed">
-            Rentang fleksi bahu meningkat dari 95° ke 130°. Skala nyeri turun menjadi 2/10.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2">
-          <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-            <span className="text-sm block mb-0.5">🏠</span>
-            <span className="text-[9px] font-bold text-slate-700 block">Home Visit</span>
-            <span className="text-[8px] text-slate-400">STR Aktif</span>
-          </div>
-          <div className="bg-white p-2.5 rounded-xl border border-slate-100">
-            <span className="text-sm block mb-0.5">📹</span>
-            <span className="text-[9px] font-bold text-slate-700 block">Tele-Fisio</span>
-            <span className="text-[8px] text-slate-400">Konsultasi</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="bg-white border border-slate-100 rounded-2xl py-2 px-3 flex items-center justify-around text-[8px] font-bold text-slate-400">
-        <span className="text-sky-600">Beranda</span>
-        <span>Jadwal</span>
-        <span>SOAP</span>
-        <span>Profil</span>
-      </div>
-    </div>
-  );
-}
-
-export function HomePage({ onOpenBooking, onNotify }) {
+export function HomePage({ onOpenBooking }) {
   const articleTrackRef = useRef(null);
   const faqContainerRef = useRef(null);
-  const [copiedCode, setCopiedCode] = useState(null);
   const [allFaqExpanded, setAllFaqExpanded] = useState(false);
   const location = useLocation();
 
@@ -286,17 +77,6 @@ export function HomePage({ onOpenBooking, onNotify }) {
     const track = articleTrackRef.current;
     if (!track) return;
     track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: 'smooth' });
-  };
-
-  const handleCopyPromo = (promo) => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(promo.promoCode).catch(() => {});
-    }
-    setCopiedCode(promo.promoCode);
-    if (onNotify) {
-      onNotify(`Kode voucher ${promo.promoCode} berhasil disalin!`);
-    }
-    setTimeout(() => setCopiedCode(null), 2500);
   };
 
   const toggleAllFaqs = () => {
@@ -322,105 +102,84 @@ export function HomePage({ onOpenBooking, onNotify }) {
   return (
     <div>
       {/* 1. HERO SECTION */}
-      <header className="relative pt-24 md:pt-32 pb-16 md:pb-24 overflow-hidden bg-gradient-to-b from-sky-50 via-slate-50/30 to-slate-50">
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          <div className="lg:col-span-7 space-y-6 text-center lg:text-left z-10">
-            <div className="flex flex-wrap items-center justify-center lg:justify-start gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-sky-500/10 border border-sky-200/50 text-sky-700 rounded-full text-xs font-bold shadow-sm">
-                <ShieldCheck className="w-4 h-4 text-sky-600 shrink-0" aria-hidden="true" />
-                <span>100% Fisioterapis Terverifikasi STR Resmi</span>
-              </div>
-              <a
-                href="#aplikasi"
-                className="inline-flex items-center gap-2 px-3 py-1.5 bg-teal-500/10 border border-teal-200/60 text-teal-700 hover:bg-teal-500/20 rounded-full text-xs font-bold shadow-sm transition-colors"
-              >
-                <span className="relative flex h-2 w-2">
-                  <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-500 opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-teal-600" />
-                </span>
-                <span>Baru! Aplikasi {BRAND.name} kini di Google Play</span>
-              </a>
-            </div>
-
+      <header className="relative pt-28 md:pt-36 pb-16 md:pb-24 overflow-hidden bg-gradient-to-b from-sky-50/40 via-emerald-50/35 to-white/40">
+        <div className="max-w-4xl mx-auto px-6 text-center space-y-7 relative z-10">
+          <div className="space-y-3">
             <WordReveal
               as="h1"
-              className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-slate-800 leading-tight"
+              className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-800 leading-snug max-w-4xl mx-auto text-balance"
               stagger={0.07}
               duration={0.75}
               once
               segments={[
-                { text: 'Fisioterapis Datang ke Rumah, ', className: '' },
+                { text: 'Layanan Profesional Fisioterapi Terdekat ', className: '' },
                 {
-                  text: 'Aman & Profesional',
-                  className:
-                    'text-transparent bg-clip-text bg-gradient-to-r from-sky-600 to-teal-600',
+                  text: 'Ke Rumah Anda',
+                  className: 'text-pastel-gradient',
                 },
               ]}
             />
 
             <WordReveal
               as="p"
-              className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl mx-auto lg:mx-0 font-normal"
-              stagger={0.03}
-              delay={0.15}
+              className="text-xs sm:text-sm font-semibold text-slate-500 tracking-wide"
+              stagger={0.045}
+              delay={0.1}
               once
-              text={`${BRAND.name} menghadirkan fisioterapis profesional langsung ke rumah Anda. Terintegrasi dengan rekam medis digital untuk memantau progres pemulihan Anda secara akurat.`}
+              text="REHAB I ENHANCE I PREVENT I WELLNESS"
             />
+          </div>
 
-            <div className="flex flex-col sm:flex-row items-center justify-center lg:justify-start gap-4">
-              <button
-                type="button"
-                onClick={() => onOpenBooking(null)}
-                className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 active:scale-[0.98] text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] text-sm flex items-center justify-center gap-2 cursor-pointer"
-              >
-                <span>Pesan Fisioterapi</span>
-                <CircleChevronRight className="w-5 h-5 text-sky-100" aria-hidden="true" />
-              </button>
-              <a
-                href="#aplikasi"
-                className="w-full sm:w-auto px-6 py-4 bg-slate-900 hover:bg-black active:scale-[0.98] text-white font-bold rounded-2xl transition-all shadow-lg text-sm flex items-center justify-center gap-2"
-              >
-                <GooglePlayIcon className="w-5 h-5 fill-current" />
-                <span>Unduh di Google Play</span>
-              </a>
+          <div className="flex justify-center">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/85 border border-emerald-200/70 rounded-full text-xs font-bold shadow-sm">
+              <ShieldCheck className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+              <span className="text-pastel-gradient">100% Fisioterapis Terverifikasi STR Resmi</span>
             </div>
+          </div>
 
-            <ScrollStaggerGroup
-              className="pt-6 border-t border-slate-200/60 grid grid-cols-3 gap-4 text-center lg:text-left max-w-md mx-auto lg:mx-0"
-              stagger={0.12}
+          <WordReveal
+            as="p"
+            className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl mx-auto font-normal"
+            stagger={0.03}
+            delay={0.15}
+            once
+            text={`${BRAND.shortName} menghadirkan fisioterapis profesional langsung ke rumah Anda. Terintegrasi dengan rekam medis digital untuk memantau progres pemulihan Anda secara akurat.`}
+          />
+
+          <div className="flex items-center justify-center pt-1">
+            <button
+              type="button"
+              onClick={() => onOpenBooking(null)}
+              className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 active:scale-[0.98] text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] text-sm flex items-center justify-center gap-2 cursor-pointer"
             >
-              {HERO_STATS.map((stat) => (
-                <div key={stat.label} className="space-y-1">
-                  <span className="text-2xl font-extrabold text-slate-800 block">{stat.value}</span>
-                  <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider block">
-                    {stat.label}
-                  </span>
-                </div>
-              ))}
-            </ScrollStaggerGroup>
+              <span>Pesan Fisioterapi</span>
+              <CircleChevronRight className="w-5 h-5 text-sky-100" aria-hidden="true" />
+            </button>
           </div>
 
-          <div className="lg:col-span-5 h-[350px] sm:h-[450px] lg:h-[500px] flex items-center justify-center relative">
-            <div className="absolute inset-0 z-0">
-              <HeroPromoCarousel
-                promotions={PROMOTIONS}
-                onClaimPromo={(promo) => {
-                  handleCopyPromo(promo);
-                  onOpenBooking(promo.title);
-                }}
-              />
-            </div>
-          </div>
+          <ScrollStaggerGroup
+            className="pt-6 border-t border-slate-200/60 grid grid-cols-2 gap-6 text-center max-w-xs mx-auto"
+            stagger={0.12}
+          >
+            {HERO_STATS.map((stat) => (
+              <div key={stat.label} className="space-y-1">
+                <span className="text-2xl font-extrabold text-slate-800 block">{stat.value}</span>
+                <span className="text-[10px] text-slate-500 font-medium uppercase tracking-wider block">
+                  {stat.label}
+                </span>
+              </div>
+            ))}
+          </ScrollStaggerGroup>
         </div>
       </header>
 
       {/* 2. SERVICES SECTION */}
-      <section id="services" className="py-20 bg-white scroll-mt-20">
+      <section id="services" className="py-20 bg-white/55 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <WordReveal
               as="span"
-              className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
               text="Layanan Medis"
             />
             <WordReveal
@@ -449,23 +208,47 @@ export function HomePage({ onOpenBooking, onNotify }) {
                   as="button"
                   type="button"
                   onClick={() => onOpenBooking(service.name)}
-                  className="group p-6 bg-slate-50 hover:bg-sky-50/70 border border-slate-100 rounded-2xl space-y-4 text-left cursor-pointer"
+                  className="group relative overflow-hidden p-6 bg-slate-50 border border-slate-200/80 rounded-2xl text-left cursor-pointer min-h-[210px] flex flex-col justify-between"
                 >
-                  <span className="card-icon-badge text-sky-600 bg-white p-3 rounded-xl shadow-sm inline-block">
-                    <IconComp className="w-6 h-6" aria-hidden="true" />
-                  </span>
-                  <WordReveal
-                    as="h3"
-                    className="text-lg font-bold text-slate-800"
-                    stagger={0.05}
-                    text={service.name}
+                  {service.imageUrl && (
+                    <div
+                      aria-hidden="true"
+                      className="card-media-zoom !absolute inset-0 !z-0 pointer-events-none overflow-hidden"
+                    >
+                      <img
+                        src={service.imageUrl}
+                        alt=""
+                        width="600"
+                        height="400"
+                        loading="lazy"
+                        className={`w-full h-full object-cover object-center ${service.imageScale || ''}`}
+                      />
+                    </div>
+                  )}
+
+                  {/* Translucent separator layer: keeps background photo sharp & clearly visible while preserving text legibility */}
+                  <div
+                    aria-hidden="true"
+                    className="!absolute inset-0 !z-[1] pointer-events-none bg-gradient-to-t from-white/80 via-white/58 to-white/32 group-hover:from-white/74 group-hover:via-white/48 group-hover:to-white/22 transition-colors duration-300"
                   />
-                  <WordReveal
-                    as="p"
-                    className="text-xs text-slate-500 leading-relaxed font-normal"
-                    stagger={0.025}
-                    text={service.description}
-                  />
+
+                  <div className="relative !z-[2] space-y-4">
+                    <span className="card-icon-badge text-[#34b086] bg-white/95 p-3 rounded-xl shadow-sm border border-white/80 inline-block">
+                      <IconComp className="w-6 h-6" aria-hidden="true" />
+                    </span>
+                    <WordReveal
+                      as="h3"
+                      className="text-lg font-extrabold text-slate-900 drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]"
+                      stagger={0.05}
+                      text={service.name}
+                    />
+                    <WordReveal
+                      as="p"
+                      className="text-xs text-slate-800 font-semibold leading-relaxed drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]"
+                      stagger={0.025}
+                      text={service.description}
+                    />
+                  </div>
                 </MotionCard>
               );
             })}
@@ -479,11 +262,13 @@ export function HomePage({ onOpenBooking, onNotify }) {
                 to={`/layanan/${pill.slug}`}
                 className={
                   pill.highlight
-                    ? 'rounded-full border border-sky-200 bg-sky-50 px-3 py-1.5 font-semibold text-sky-700 hover:border-sky-400 hover:-translate-y-0.5 transition-all'
-                    : 'rounded-full border border-slate-200 bg-white px-3 py-1.5 font-semibold text-slate-700 hover:border-sky-300 hover:text-sky-700 hover:-translate-y-0.5 transition-all'
+                    ? 'rounded-full border border-emerald-200/80 bg-emerald-50/50 px-3 py-1.5 font-semibold hover:border-emerald-300 hover:-translate-y-0.5 transition-all'
+                    : 'rounded-full border border-slate-200 bg-white/85 px-3 py-1.5 font-semibold text-slate-700 hover:border-emerald-300 hover-pastel-gradient hover:-translate-y-0.5 transition-all'
                 }
               >
-                {pill.label}
+                <span className={pill.highlight ? 'text-pastel-gradient font-bold' : ''}>
+                  {pill.label}
+                </span>
               </Link>
             ))}
           </div>
@@ -491,9 +276,9 @@ export function HomePage({ onOpenBooking, onNotify }) {
       </section>
 
       {/* EDITORIAL SCRUBBED WORD-BY-WORD STATEMENT */}
-      <section className="py-14 bg-gradient-to-r from-sky-50/70 via-teal-50/50 to-sky-50/70 border-y border-slate-100">
+      <section className="py-14 bg-gradient-to-r from-sky-50/35 via-emerald-50/45 to-teal-50/35 border-y border-emerald-100/60">
         <div className="max-w-4xl mx-auto px-6 text-center space-y-3">
-          <span className="text-[11px] font-bold uppercase tracking-widest text-teal-700">
+          <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient">
             Standar Klinis Homecare Indonesia
           </span>
           <WordReveal
@@ -507,7 +292,7 @@ export function HomePage({ onOpenBooking, onNotify }) {
               },
               {
                 text: 'rekam medis SOAP digital ',
-                className: 'text-sky-600',
+                className: 'text-pastel-gradient',
               },
               {
                 text: 'agar keluarga dan dokter dapat melihat progres nyata dari minggu ke minggu.',
@@ -518,90 +303,13 @@ export function HomePage({ onOpenBooking, onNotify }) {
         </div>
       </section>
 
-      {/* 3. PROMOTIONS SECTION */}
-      <section id="promotions" className="py-20 bg-slate-50/50 scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-6 space-y-12">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <WordReveal
-              as="span"
-              className="text-xs font-bold text-teal-600 uppercase tracking-widest block"
-              text="Promo Spesial"
-            />
-            <WordReveal
-              as="h2"
-              className="text-3xl font-extrabold text-slate-800"
-              stagger={0.06}
-              text="Penawaran Menarik Saat Ini"
-            />
-          </div>
-
-          <ScrollStaggerGroup className="grid grid-cols-1 md:grid-cols-2 gap-8" stagger={0.12}>
-            {PROMOTIONS.map((promo) => (
-              <MotionCard
-                key={promo.id}
-                maxTilt={3}
-                className="bg-white rounded-3xl overflow-hidden shadow-sm border border-slate-100 flex flex-col sm:flex-row group"
-              >
-                <div className="sm:w-2/5 h-48 sm:h-auto relative overflow-hidden">
-                  <img
-                    src={promo.imageUrl}
-                    alt={promo.title}
-                    width="400"
-                    height="300"
-                    loading="lazy"
-                    className="card-media-zoom absolute inset-0 w-full h-full object-cover"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t sm:bg-gradient-to-r from-black/50 to-transparent" />
-                </div>
-                <div className="p-6 sm:w-3/5 space-y-4">
-                  <div className="inline-block bg-teal-50 text-teal-700 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider">
-                    {promo.badge}
-                  </div>
-                  <div>
-                    <WordReveal
-                      as="h3"
-                      className="text-xl font-bold text-slate-800"
-                      stagger={0.05}
-                      text={promo.title}
-                    />
-                    <WordReveal
-                      as="p"
-                      className="text-xs text-slate-500 mt-2 leading-relaxed"
-                      stagger={0.025}
-                      text={promo.description}
-                    />
-                  </div>
-                  <div className="pt-2">
-                    <span className="block text-[10px] text-slate-400 font-medium uppercase mb-1">
-                      Gunakan Kode
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyPromo(promo)}
-                      className="inline-flex items-center gap-2 bg-slate-100 hover:bg-sky-50 active:scale-95 px-4 py-2 rounded-lg text-slate-800 font-mono font-bold text-sm tracking-wider border border-slate-200 border-dashed transition-all cursor-pointer"
-                    >
-                      <span>{promo.promoCode}</span>
-                      {copiedCode === promo.promoCode ? (
-                        <Check className="w-3.5 h-3.5 text-emerald-600" aria-hidden="true" />
-                      ) : (
-                        <Copy className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </MotionCard>
-            ))}
-          </ScrollStaggerGroup>
-        </div>
-      </section>
-
-      {/* 4. FEATURED THERAPISTS SECTION */}
-      <section id="therapists" className="py-20 bg-white scroll-mt-20">
+      {/* 3. FEATURED THERAPISTS SECTION */}
+      <section id="therapists" className="py-20 bg-white/60 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-xl mx-auto space-y-3">
             <WordReveal
               as="span"
-              className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
               text="Fisioterapis Unggulan"
             />
             <WordReveal
@@ -635,9 +343,9 @@ export function HomePage({ onOpenBooking, onNotify }) {
                       className="card-icon-badge w-14 h-14 rounded-2xl object-cover border border-slate-100 bg-slate-50 shrink-0"
                     />
                     <div className="space-y-1">
-                      <span className="inline-flex items-center gap-0.5 text-[9px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full font-bold border border-emerald-100/50">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600" aria-hidden="true" />
-                        <span>STR Terverifikasi</span>
+                      <span className="inline-flex items-center gap-0.5 text-[9px] bg-emerald-50/80 px-2 py-0.5 rounded-full font-bold border border-emerald-200/60">
+                        <ShieldCheck className="w-3 h-3 text-[#34b086]" aria-hidden="true" />
+                        <span className="text-pastel-gradient">STR Terverifikasi</span>
                       </span>
                       <h4 className="font-bold text-slate-800 text-sm md:text-base leading-snug">
                         {therapist.name}
@@ -650,11 +358,11 @@ export function HomePage({ onOpenBooking, onNotify }) {
 
                   <div className="space-y-2 text-xs">
                     <div className="flex flex-wrap items-center gap-1">
-                      <span className="bg-sky-50 text-sky-700 px-2 py-0.5 rounded-md text-[10px] font-semibold">
-                        {therapist.specialtyLabel}
+                      <span className="bg-emerald-50/60 border border-emerald-100/80 px-2 py-0.5 rounded-md text-[10px] font-semibold">
+                        <span className="text-pastel-gradient">{therapist.specialtyLabel}</span>
                       </span>
-                      <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md text-[10px] font-semibold">
-                        {therapist.gender}
+                      <span className="bg-sky-50/60 border border-sky-100/80 px-2 py-0.5 rounded-md text-[10px] font-semibold">
+                        <span className="text-pastel-gradient">{therapist.gender}</span>
                       </span>
                     </div>
 
@@ -670,7 +378,7 @@ export function HomePage({ onOpenBooking, onNotify }) {
                         <span className="text-[10px]">({therapist.reviewsCount} ulasan)</span>
                       </div>
                       <div className="flex items-center gap-1">
-                        <Award className="w-3.5 h-3.5 text-sky-600" aria-hidden="true" />
+                        <Award className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                         <span className="font-semibold text-slate-700 text-[11px]">
                           {therapist.experienceYears} Thn
                         </span>
@@ -692,9 +400,9 @@ export function HomePage({ onOpenBooking, onNotify }) {
                   <button
                     type="button"
                     onClick={() => onOpenBooking(therapist.name)}
-                    className="flex items-center gap-1 text-xs font-bold text-sky-600 hover:text-sky-700 transition-colors cursor-pointer"
+                    className="flex items-center gap-1 text-xs font-bold text-[#34b086] hover:opacity-80 transition-opacity cursor-pointer"
                   >
-                    <span>Pesan Sesi</span>
+                    <span className="text-pastel-gradient">Pesan Sesi</span>
                     <ArrowRight className="card-arrow w-4 h-4" aria-hidden="true" />
                   </button>
                 </div>
@@ -704,7 +412,7 @@ export function HomePage({ onOpenBooking, onNotify }) {
         </div>
       </section>
 
-      {/* 5. HOW IT WORKS SECTION */}
+      {/* 5. HOW IT WORKS SECTION (DISABLED TEMPORARILY)
       <section id="how-it-works" className="py-20 bg-slate-50/50 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-xl mx-auto space-y-3">
@@ -764,14 +472,15 @@ export function HomePage({ onOpenBooking, onNotify }) {
           </ScrollStaggerGroup>
         </div>
       </section>
+      */}
 
       {/* 6. BLOG & ARTICLES CAROUSEL SECTION */}
-      <section id="articles" className="py-20 bg-white scroll-mt-20">
+      <section id="articles" className="py-20 bg-emerald-50/20 border-t border-emerald-100/50 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-xl mx-auto space-y-3">
             <WordReveal
               as="span"
-              className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
               text="Blog & Artikel"
             />
             <WordReveal
@@ -835,12 +544,12 @@ export function HomePage({ onOpenBooking, onNotify }) {
                     </div>
                     <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
                       <div className="space-y-1.5">
-                        <span className="text-[10px] bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-bold uppercase inline-block">
-                          {article.category}
+                        <span className="text-[10px] bg-emerald-50/80 border border-emerald-100 px-2 py-0.5 rounded-md font-bold uppercase inline-block">
+                          <span className="text-pastel-gradient">{article.category}</span>
                         </span>
                         <h3 className="font-bold text-slate-800 text-sm md:text-base leading-snug line-clamp-3">
                           <Link
-                            className="hover:text-sky-600 transition-colors"
+                            className="hover-pastel-gradient transition-colors"
                             to={`/blog/${article.slug}`}
                           >
                             {article.title}
@@ -851,10 +560,10 @@ export function HomePage({ onOpenBooking, onNotify }) {
                         </p>
                       </div>
                       <Link
-                        className="text-xs font-bold text-sky-600 hover:text-sky-700 inline-flex items-center gap-1 pt-1"
+                        className="text-xs font-bold text-[#34b086] hover:opacity-80 inline-flex items-center gap-1 pt-1 transition-opacity"
                         to={`/blog/${article.slug}`}
                       >
-                        <span>Baca selengkapnya</span>
+                        <span className="text-pastel-gradient">Baca selengkapnya</span>
                         <span className="card-arrow inline-block" aria-hidden="true">
                           →
                         </span>
@@ -869,9 +578,9 @@ export function HomePage({ onOpenBooking, onNotify }) {
           <div className="text-center">
             <Link
               to="/blog"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-sky-200 bg-white text-sky-700 font-bold text-sm hover:bg-sky-50 hover:border-sky-400 active:scale-95 transition-all"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-emerald-200/80 bg-white/90 text-[#34b086] font-bold text-sm hover:bg-emerald-50/50 hover:border-emerald-300 active:scale-95 transition-all"
             >
-              <span>Lihat Semua Artikel</span>
+              <span className="text-pastel-gradient">Lihat Semua Artikel</span>
               <CircleChevronRight className="w-4 h-4" aria-hidden="true" />
             </Link>
           </div>
@@ -879,19 +588,19 @@ export function HomePage({ onOpenBooking, onNotify }) {
       </section>
 
       {/* 7. MAIN FEATURES SECTION */}
-      <section id="features" className="py-20 bg-slate-50/50 scroll-mt-20">
+      <section id="features" className="py-20 bg-white/60 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <WordReveal
               as="span"
-              className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
               text="Fitur Utama"
             />
             <WordReveal
               as="h2"
               className="text-3xl font-extrabold text-slate-800"
               stagger={0.06}
-              text={`Mengapa Memilih ${BRAND.name}?`}
+              text={`Mengapa Memilih ${BRAND.shortName}?`}
             />
             <WordReveal
               as="p"
@@ -935,12 +644,12 @@ export function HomePage({ onOpenBooking, onNotify }) {
       </section>
 
       {/* 8. PATIENT TESTIMONIALS SECTION */}
-      <section id="testimonials" className="py-20 bg-white scroll-mt-20">
+      <section id="testimonials" className="py-20 bg-emerald-50/20 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <WordReveal
               as="span"
-              className="text-xs font-bold text-teal-600 uppercase tracking-widest block"
+              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
               text="Ulasan Pasien"
             />
             <WordReveal
@@ -993,96 +702,17 @@ export function HomePage({ onOpenBooking, onNotify }) {
         </div>
       </section>
 
-      {/* 9. MOBILE APP SHOWCASE BANNER */}
-      <section id="aplikasi" className="py-20 bg-sky-600 relative overflow-hidden scroll-mt-20">
-        <div className="absolute inset-0 opacity-10 pointer-events-none">
-          <div className="absolute top-0 right-0 w-96 h-96 bg-white rounded-full blur-3xl -translate-y-1/2 translate-x-1/3" />
-          <div className="absolute bottom-0 left-0 w-96 h-96 bg-teal-300 rounded-full blur-3xl translate-y-1/3 -translate-x-1/3" />
-        </div>
-
-        <div className="max-w-7xl mx-auto px-6 relative z-10 grid grid-cols-1 md:grid-cols-2 gap-12 items-center">
-          <div className="text-center md:text-left space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 bg-sky-500/50 border border-sky-400 text-white rounded-full text-xs font-bold shadow-sm">
-              <span className="relative flex h-2 w-2">
-                <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-white" />
-              </span>
-              <span>Tersedia Sekarang</span>
-            </div>
-
-            <WordReveal
-              as="h2"
-              className="text-3xl md:text-4xl font-extrabold text-white leading-tight"
-              stagger={0.055}
-              text={`Aplikasi ${BRAND.name} Kini Hadir di Genggaman Anda!`}
-            />
-
-            <WordReveal
-              as="p"
-              className="text-sky-100 leading-relaxed font-medium"
-              stagger={0.025}
-              text="Nikmati kemudahan memesan layanan fisioterapi homecare, memantau rekam medis SOAP, dan berkonsultasi langsung dari smartphone Anda."
-            />
-
-            <div className="flex flex-col sm:flex-row gap-4 justify-center md:justify-start pt-4">
-              <button
-                type="button"
-                onClick={() =>
-                  onNotify &&
-                  onNotify(`Simulasi unduhan aplikasi ${BRAND.name} di Google Play (Mode Dummy).`)
-                }
-                className="flex items-center gap-3 border text-white px-6 py-3 rounded-2xl transition-all backdrop-blur-sm bg-slate-900 hover:bg-black hover:-translate-y-0.5 active:scale-95 border-slate-700 cursor-pointer"
-              >
-                <GooglePlayIcon className="w-8 h-8 fill-current" />
-                <div className="text-left">
-                  <div className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">
-                    Unduh di
-                  </div>
-                  <div className="font-bold text-sm md:text-base leading-tight">Google Play</div>
-                </div>
-              </button>
-
-              <div className="flex items-center gap-3 border text-white px-6 py-3 rounded-2xl transition-all backdrop-blur-sm bg-slate-900/40 border-slate-700/50 cursor-not-allowed opacity-80">
-                <AppleIcon className="w-8 h-8 fill-current" />
-                <div className="text-left">
-                  <div className="text-[10px] font-semibold text-slate-300 uppercase tracking-wider">
-                    Segera di
-                  </div>
-                  <div className="font-bold text-sm md:text-base leading-tight">App Store</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <ScrollStaggerGroup
-            className="relative flex justify-center items-center h-full min-h-[400px]"
-            stagger={0.14}
-          >
-            <div className="relative w-[230px] sm:w-64 h-[460px] sm:h-[500px] bg-slate-900 rounded-[3rem] border-[8px] border-slate-800 shadow-2xl overflow-hidden z-20 rotate-[-5deg] transform transition-transform hover:rotate-0 hover:scale-[1.03] duration-500">
-              <div className="absolute top-0 inset-x-0 h-6 bg-slate-800 rounded-b-xl w-32 mx-auto z-30" />
-              <AppPhoneMockup />
-            </div>
-            <div className="absolute top-1/4 right-2 sm:right-6 bg-white p-3 rounded-2xl shadow-xl z-30 motion-safe:animate-bounce hidden sm:block">
-              <Activity className="w-6 h-6 text-teal-500" aria-hidden="true" />
-            </div>
-            <div className="absolute bottom-1/4 left-2 sm:left-6 bg-white p-3 rounded-2xl shadow-xl z-30 motion-safe:animate-bounce hidden sm:block">
-              <ShieldCheck className="w-6 h-6 text-sky-500" aria-hidden="true" />
-            </div>
-          </ScrollStaggerGroup>
-        </div>
-      </section>
-
-      {/* 10. FAQ ACCORDION SECTION */}
+      {/* 8. FAQ ACCORDION SECTION */}
       <section
         id="faq"
         aria-labelledby="faq-heading"
-        className="py-20 bg-slate-50/50 scroll-mt-20"
+        className="py-20 bg-white/60 scroll-mt-20"
       >
         <div className="max-w-7xl mx-auto px-6 space-y-10">
           <div className="text-center max-w-xl mx-auto space-y-3">
             <WordReveal
               as="span"
-              className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
               text="Tanya Jawab"
             />
             <h2 id="faq-heading" className="text-3xl font-extrabold text-slate-800">
@@ -1095,9 +725,11 @@ export function HomePage({ onOpenBooking, onNotify }) {
               type="button"
               aria-expanded={allFaqExpanded}
               onClick={toggleAllFaqs}
-              className="text-xs font-semibold text-sky-700 hover:text-sky-800 bg-white border border-slate-200 hover:border-sky-300 active:scale-95 px-3.5 py-1.5 rounded-full transition-all cursor-pointer"
+              className="text-xs font-semibold bg-white border border-emerald-200/80 hover:border-emerald-300 active:scale-95 px-3.5 py-1.5 rounded-full transition-all cursor-pointer"
             >
-              {allFaqExpanded ? 'Tutup semua jawaban' : 'Buka semua jawaban'}
+              <span className="text-pastel-gradient">
+                {allFaqExpanded ? 'Tutup semua jawaban' : 'Buka semua jawaban'}
+              </span>
             </button>
           </div>
 

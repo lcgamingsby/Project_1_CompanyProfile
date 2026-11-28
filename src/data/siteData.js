@@ -1,29 +1,33 @@
 export const BRAND = {
-  name: 'NusaFisio',
-  initials: 'NF',
-  tagline: 'Homecare Ecosystem',
-  legalName: 'PT Nusa Fisio Medika (Dummy Profile)',
+  name: 'KINETRA PHYSIOTHERAPY',
+  shortName: 'Kinetra',
+  initials: 'KP',
+  logoUrl: '/icon.png',
+  tagline: 'REHAB I ENHANCE I PREVENT I WELLNESS',
+  legalName: 'PT Kinetra Fisioterapi Indonesia',
   registrationNo: 'AHU-0088421-AH.01.01 Tahun 2026',
   location: 'Jakarta & Surabaya, Indonesia',
-  whatsappDisplay: '0881-0000-123',
-  whatsappLink: 'https://wa.me/628810000123',
-  notificationNumber: '+62 851-0000-4567',
-  email: 'care@nusafisio.id',
-  playStoreUrl: '#aplikasi',
+  whatsappDisplay: '081803435906',
+  whatsappLink: 'https://wa.me/6281803435906',
+  //notificationNumber: '+62 851-0000-4567',
+  email: 'care@kinetra.id',
+  //playStoreUrl: '#aplikasi',
 };
 
 export const HERO_STATS = [
-  { value: '500+', label: 'Mitra Terapis' },
-  { value: '10k+', label: 'Sesi Terapi' },
-  { value: '4.9★', label: 'Rating Pasien' },
+  { value: '1k+', label: 'Sesi Terapi' },
+  { value: '5.0★', label: 'Rating Pasien' },
 ];
 
 export const SERVICES = [
   {
     id: 'srv-1',
-    name: 'Nyeri & Cedera',
+    name: 'Managemen Nyeri',
     slug: 'fisioterapi-nyeri-punggung-leher',
     icon: 'Activity',
+    imageUrl: '/managemen_nyeri.png',
+    imageScale: 'scale-[1.16] sm:scale-[1.04] md:scale-100',
+    catalogImageScale: 'scale-[1.68]',
     description: 'Penanganan nyeri sendi, otot, saraf kejepit, dan pemulihan pasca operasi.',
     fullDescription:
       'Program rehabilitasi muskuloskeletal terarah di rumah untuk mengatasi HNP (saraf kejepit), nyeri punggung bawah (low back pain), nyeri leher, frozen shoulder, osteoarthritis lutut, hingga pemulihan pasca operasi ortopedi.',
@@ -37,9 +41,12 @@ export const SERVICES = [
   },
   {
     id: 'srv-2',
-    name: 'Stroke & Saraf',
+    name: 'Rehabilitasi Stroke & Saraf',
     slug: 'fisioterapi-stroke-di-rumah',
     icon: 'Brain',
+    imageUrl: '/rehabilitasi_stroke_&_saraf.png',
+    imageScale: 'scale-[1.24]',
+    catalogImageScale: 'scale-[1.48]',
     description: 'Rehabilitasi neuromuskular untuk pasien stroke, Parkinson, dan gangguan saraf lainnya.',
     fullDescription:
       'Pendampingan intensif pemulihan fungsi gerak, keseimbangan duduk-berdiri, koordinasi motorik halus, dan latihan jalan bagi pasien pasca-stroke iskemik maupun hemoragik, Parkinson, serta neuropati perifer.',
@@ -56,6 +63,9 @@ export const SERVICES = [
     name: 'Cedera Olahraga',
     slug: 'fisioterapi-cedera-olahraga',
     icon: 'Trophy',
+    imageUrl: '/cedera_olahraga.png',
+    imageScale: 'scale-[1.22]',
+    catalogImageScale: 'scale-[1.36]',
     description: 'Pemulihan cedera ACL, keseleo, dan peningkatan performa atlet.',
     fullDescription:
       'Penanganan spesifik cedera olahraga akut maupun kronis seperti rekonstruksi pasca-ACL, sprain pergelangan kaki, strain hamstring, runner’s knee, dan program return-to-sport berbasis bukti klinis.',
@@ -69,9 +79,12 @@ export const SERVICES = [
   },
   {
     id: 'srv-4',
-    name: 'Tumbuh Kembang Anak',
+    name: 'Rehabilitasi Lansia',
     slug: 'fisioterapi-anak',
     icon: 'Baby',
+    imageUrl: '/rehabilitasi_lansia.png',
+    imageScale: 'scale-[1.2]',
+    catalogImageScale: 'scale-[1.28]',
     description: 'Fisioterapi pediatrik untuk keterlambatan gerak, cerebral palsy, dan postur anak.',
     fullDescription:
       'Pendekatan fisioterapi pediatrik yang ramah dan menyenangkan di lingkungan rumah yang familiar bagi si kecil untuk mendukung milestone motorik kasar, koreksi postur (skoliosis/flat foot), tortikolis, dan cerebral palsy.',
@@ -85,10 +98,13 @@ export const SERVICES = [
   },
   {
     id: 'srv-5',
-    name: 'Perawatan Lansia',
+    name: 'Recovery Olahraga',
     slug: 'fisioterapi-lansia-di-rumah',
     icon: 'HeartHandshake',
-    description: 'Menjaga mobilitas, keseimbangan, dan mencegah jatuh pada usia lanjut (geriatri).',
+    imageUrl: '/recovery.png',
+    imageScale: 'scale-[1.2]',
+    catalogImageScale: 'scale-[1.28]',
+    description: 'Praktik Fisioterapi berupa pemulihan setelah olahraga, peningkatan kekuatan otot.',
     fullDescription:
       'Layanan fisioterapi geriatri untuk membantu orang tua tercinta tetap mandiri, aktif, dan aman beraktivitas di rumah melalui latihan kekuatan otot tungkai, latihan keseimbangan, dan modifikasi ergonomi ruang.',
     duration: '60 Menit / Sesi',
@@ -101,10 +117,13 @@ export const SERVICES = [
   },
   {
     id: 'srv-6',
-    name: 'Jantung & Pernapasan',
+    name: 'Wellness & Performance',
     slug: 'fisioterapi-jantung-paru',
     icon: 'Wind',
-    description: 'Rehabilitasi kardiopulmonal untuk pasien asma, PPOK, dan pasca operasi jantung.',
+    imageUrl: '/wellness.png',
+    imageScale: 'scale-[1.2]',
+    catalogImageScale: 'scale-[1.28]',
+    description: 'Peningkatan kekuatan sprint speed, power, agility, sweta kemampuan kembali bertanding,menjaga fleksibilitas, mobilitas, dan keseimbangan otot.',
     fullDescription:
       'Terapi latihan pernapasan, pembersihan jalan napas (chest physiotherapy), dan peningkatan daya tahan kardiorespirasi bertahap untuk pasien PPOK, asma, pemulihan pasca-pneumonia, maupun pasca-bedah jantung.',
     duration: '45 – 60 Menit / Sesi',
@@ -420,15 +439,15 @@ export const TESTIMONIALS = [
 export const FAQS = [
   {
     id: 'faq-1',
-    question: 'Berapa biaya satu kali kunjungan fisioterapi homecare di NusaFisio?',
+    question: 'Berapa biaya satu kali kunjungan fisioterapi homecare di Kinetra?',
     answer:
-      'Biaya kunjungan berkisar antara Rp 185.000 hingga Rp 260.000 per sesi tergantung pada spesialisasi terapi yang dibutuhkan (seperti rehabilitasi pasca-stroke, cedera olahraga, atau fisioterapi anak). Biaya ini transparan dan sudah mencakup transport terapis ke rumah Anda tanpa biaya tambahan tersembunyi.',
+      'Biaya kunjungan berkisar antara Rp 185.000 hingga Rp 260.000 per sesi tergantung pada spesialisasi terapi yang dibutuhkan (seperti rehabilitasi pasca-stroke, cedera olahraga, atau fisioterapi lansia). Biaya ini transparan dan sudah mencakup transport terapis ke rumah Anda tanpa biaya tambahan tersembunyi.',
   },
   {
     id: 'faq-2',
-    question: 'Apakah semua fisioterapis di NusaFisio bersertifikat resmi?',
+    question: 'Apakah semua fisioterapis di Kinetra bersertifikat resmi?',
     answer:
-      'Ya, mutlak. Keamanan pasien adalah prioritas utama kami. Seluruh mitra fisioterapis yang tergabung dalam ekosistem NusaFisio wajib melalui proses verifikasi STR (Surat Tanda Registrasi) aktif dan berpendidikan formal minimal D3/D4/S1 Fisioterapi (S.Ft, Ftr). Anda dapat melihat nomor STR masing-masing terapis di profil mereka.',
+      'Ya, mutlak. Keamanan pasien adalah prioritas utama kami. Seluruh mitra fisioterapis yang tergabung dalam ekosistem Kinetra wajib melalui proses verifikasi STR (Surat Tanda Registrasi) aktif dan berpendidikan formal minimal D3/D4/S1 Fisioterapi (S.Ft, Ftr). Anda dapat melihat nomor STR masing-masing terapis di profil mereka.',
   },
   {
     id: 'faq-3',
@@ -450,8 +469,8 @@ export const FAQS = [
   },
   {
     id: 'faq-6',
-    question: 'Apakah NusaFisio punya aplikasi mobile?',
+    question: 'Apakah Kinetra punya aplikasi mobile?',
     answer:
-      'Ada. Aplikasi mobile NusaFisio untuk Android dirancang memudahkan Anda memesan fisioterapis ke rumah, konsultasi video, memantau catatan SOAP, dan menerima pengingat jadwal. Pengguna iPhone maupun desktop tetap dapat memesan langsung melalui website resmi kami.',
+      'Ada. Aplikasi mobile Kinetra untuk Android dirancang memudahkan Anda memesan fisioterapis ke rumah, konsultasi video, memantau catatan SOAP, dan menerima pengingat jadwal. Pengguna iPhone maupun desktop tetap dapat memesan langsung melalui website resmi Kinetra.',
   },
 ];

@@ -50,7 +50,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollManager />
-      <div className="flex flex-col min-h-screen bg-slate-50/50">
+      <div className="flex flex-col min-h-screen bg-pastel-page">
         <Navbar onOpenBooking={handleOpenBooking} />
 
         <main className="flex-1">

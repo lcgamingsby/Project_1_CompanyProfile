@@ -38,6 +38,10 @@ export function ServicesPage({ onOpenBooking }) {
     name: 'Konsultasi Fisioterapi Online',
     slug: 'konsultasi-fisioterapi-online',
     icon: 'Video',
+    imageUrl:
+      'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=800&q=80',
+    imageScale: 'scale-[1.08]',
+    catalogImageScale: 'scale-[1.08]',
     description:
       'Konsultasi jarak jauh via video call untuk asesmen awal, edukasi ergonomi, dan panduan latihan mandiri.',
     fullDescription:
@@ -58,24 +62,24 @@ export function ServicesPage({ onOpenBooking }) {
     const DetailIcon =
       activeService.icon === 'Video' ? Video : ICON_MAP[activeService.icon] || Activity;
     return (
-      <div className="pt-28 pb-20 bg-slate-50/50 min-h-screen">
+      <div className="pt-28 pb-20 bg-transparent min-h-screen">
         <div className="max-w-4xl mx-auto px-6 space-y-8">
           <Link
             to="/layanan"
-            className="inline-flex items-center gap-2 text-xs font-bold text-sky-600 hover:text-sky-700"
+            className="inline-flex items-center gap-2 text-xs font-bold text-[#34b086] hover:opacity-80"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Kembali ke Semua Layanan</span>
+            <span className="text-pastel-gradient">Kembali ke Semua Layanan</span>
           </Link>
 
           <ScrollStaggerGroup>
             <MotionCard
               tilt={false}
-              className="bg-white border border-slate-100 rounded-3xl p-8 md:p-10 shadow-sm space-y-6"
+              className="bg-white/90 border border-slate-100 rounded-3xl p-8 md:p-10 shadow-sm space-y-6"
             >
-              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-sky-50 text-sky-700 text-xs font-bold">
-                <DetailIcon className="w-4 h-4" aria-hidden="true" />
-                <span>Layanan Spesialis Terverifikasi STR</span>
+              <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50/70 border border-emerald-100 text-xs font-bold">
+                <DetailIcon className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
+                <span className="text-pastel-gradient">Layanan Spesialis Terverifikasi STR</span>
               </div>
 
               <WordReveal
@@ -145,12 +149,12 @@ export function ServicesPage({ onOpenBooking }) {
   }
 
   return (
-    <div className="pt-28 pb-20 bg-slate-50/50 min-h-screen">
+    <div className="pt-28 pb-20 bg-transparent min-h-screen">
       <div className="max-w-7xl mx-auto px-6 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <WordReveal
             as="span"
-            className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+            className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
             text="Katalog Layanan Medis"
           />
           <WordReveal
@@ -173,27 +177,55 @@ export function ServicesPage({ onOpenBooking }) {
             return (
               <MotionCard
                 key={srv.id}
-                className="bg-white border border-slate-100 rounded-2xl p-6 shadow-sm flex flex-col justify-between space-y-5"
+                className="group relative overflow-hidden bg-slate-50 border border-slate-200/80 rounded-2xl p-6 shadow-sm flex flex-col justify-between gap-5"
               >
-                <div className="space-y-4">
-                  <span className="card-icon-badge p-3 rounded-xl bg-sky-50 text-sky-600 inline-block">
+                {srv.imageUrl && (
+                  <div
+                    aria-hidden="true"
+                    className="card-media-zoom !absolute inset-0 !z-0 pointer-events-none overflow-hidden"
+                  >
+                    <img
+                      src={srv.imageUrl}
+                      alt=""
+                      width="600"
+                      height="400"
+                      loading="lazy"
+                      className={`w-full h-full object-cover object-center ${
+                        srv.catalogImageScale || srv.imageScale || ''
+                      }`}
+                    />
+                  </div>
+                )}
+
+                {/* Translucent separator layer matching Homepage service cards */}
+                <div
+                  aria-hidden="true"
+                  className="!absolute inset-0 !z-[1] pointer-events-none bg-gradient-to-t from-white/85 via-white/62 to-white/32 group-hover:from-white/78 group-hover:via-white/52 group-hover:to-white/22 transition-colors duration-300"
+                />
+
+                <div className="relative !z-[2] space-y-4">
+                  <span className="card-icon-badge p-3 rounded-xl bg-white/95 text-[#34b086] shadow-sm border border-white/80 inline-block">
                     <IconComp className="w-6 h-6" aria-hidden="true" />
                   </span>
-                  <h2 className="text-xl font-bold text-slate-800">{srv.name}</h2>
-                  <p className="text-xs text-slate-500 leading-relaxed">{srv.fullDescription}</p>
+                  <h2 className="text-xl font-extrabold text-slate-900 drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]">
+                    {srv.name}
+                  </h2>
+                  <p className="text-xs text-slate-800 font-semibold leading-relaxed drop-shadow-[0_1px_2px_rgba(255,255,255,0.95)]">
+                    {srv.fullDescription}
+                  </p>
                 </div>
 
-                <div className="pt-4 border-t border-slate-100 flex items-center justify-between">
+                <div className="relative !z-[2] pt-4 border-t border-slate-300/60 flex items-center justify-between">
                   <Link
                     to={`/layanan/${srv.slug}`}
-                    className="text-xs font-bold text-slate-600 hover:text-sky-600"
+                    className="text-xs font-extrabold text-slate-800 hover:text-sky-700 drop-shadow-[0_1px_1px_rgba(255,255,255,0.95)] transition-colors"
                   >
                     Detail Layanan
                   </Link>
                   <button
                     type="button"
                     onClick={() => onOpenBooking(srv.name)}
-                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs font-bold transition-all cursor-pointer"
+                    className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-95 text-white text-xs font-bold shadow-sm transition-all cursor-pointer"
                   >
                     Pesan Sekarang
                   </button>
@@ -213,18 +245,18 @@ export function BlogPage({ onOpenBooking }) {
 
   if (slug && activeArticle) {
     return (
-      <div className="pt-28 pb-20 bg-slate-50/50 min-h-screen">
+      <div className="pt-28 pb-20 bg-transparent min-h-screen">
         <article className="max-w-3xl mx-auto px-6 space-y-8">
           <Link
             to="/blog"
-            className="inline-flex items-center gap-2 text-xs font-bold text-sky-600 hover:text-sky-700"
+            className="inline-flex items-center gap-2 text-xs font-bold text-[#34b086] hover:opacity-80"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            <span>Semua Artikel Kesehatan</span>
+            <span className="text-pastel-gradient">Semua Artikel Kesehatan</span>
           </Link>
 
           <ScrollStaggerGroup>
-            <div className="bg-white border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
+            <div className="bg-white/95 border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
               <img
                 src={activeArticle.imageUrl}
                 alt={activeArticle.title}
@@ -235,8 +267,8 @@ export function BlogPage({ onOpenBooking }) {
               />
               <div className="p-8 md:p-10 space-y-6">
                 <div className="flex flex-wrap items-center gap-3 text-xs text-slate-400">
-                  <span className="bg-sky-100 text-sky-700 px-2.5 py-0.5 rounded-md font-bold uppercase text-[10px]">
-                    {activeArticle.category}
+                  <span className="bg-emerald-50/80 border border-emerald-100 px-2.5 py-0.5 rounded-md font-bold uppercase text-[10px]">
+                    <span className="text-pastel-gradient">{activeArticle.category}</span>
                   </span>
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
@@ -265,7 +297,7 @@ export function BlogPage({ onOpenBooking }) {
                       Butuh pendampingan fisioterapis langsung di rumah?
                     </h3>
                     <p className="text-xs text-slate-500 mt-0.5">
-                      Jadwalkan sesi bersama mitra fisioterapis {BRAND.name} terverifikasi STR.
+                      Jadwalkan sesi bersama mitra fisioterapis {BRAND.shortName} terverifikasi STR.
                     </p>
                   </div>
                   <button
@@ -285,12 +317,12 @@ export function BlogPage({ onOpenBooking }) {
   }
 
   return (
-    <div className="pt-28 pb-20 bg-slate-50/50 min-h-screen">
+    <div className="pt-28 pb-20 bg-transparent min-h-screen">
       <div className="max-w-7xl mx-auto px-6 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <WordReveal
             as="span"
-            className="text-xs font-bold text-sky-600 uppercase tracking-widest block"
+            className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
             text="Pusat Edukasi Klinis"
           />
           <WordReveal
@@ -327,13 +359,13 @@ export function BlogPage({ onOpenBooking }) {
               </div>
               <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
                 <div className="space-y-2">
-                  <span className="text-[10px] bg-sky-100 text-sky-700 px-2 py-0.5 rounded-md font-bold uppercase inline-block">
-                    {article.category}
+                  <span className="text-[10px] bg-emerald-50/80 border border-emerald-100 px-2 py-0.5 rounded-md font-bold uppercase inline-block">
+                    <span className="text-pastel-gradient">{article.category}</span>
                   </span>
                   <h2 className="font-bold text-slate-800 text-base leading-snug">
                     <Link
                       to={`/blog/${article.slug}`}
-                      className="hover:text-sky-600 transition-colors"
+                      className="hover-pastel-gradient transition-colors"
                     >
                       {article.title}
                     </Link>
@@ -344,9 +376,9 @@ export function BlogPage({ onOpenBooking }) {
                 </div>
                 <Link
                   to={`/blog/${article.slug}`}
-                  className="text-xs font-bold text-sky-600 hover:text-sky-700 inline-flex items-center gap-1 pt-2"
+                  className="text-xs font-bold text-[#34b086] hover:opacity-80 inline-flex items-center gap-1 pt-2"
                 >
-                  <span>Baca selengkapnya</span>
+                  <span className="text-pastel-gradient">Baca selengkapnya</span>
                   <span className="card-arrow inline-block" aria-hidden="true">
                     →
                   </span>
@@ -370,12 +402,12 @@ export function ContactPage({ onNotify }) {
   };
 
   return (
-    <div className="pt-28 pb-20 bg-slate-50/50 min-h-screen">
+    <div className="pt-28 pb-20 bg-transparent min-h-screen">
       <div className="max-w-5xl mx-auto px-6 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <WordReveal
             as="span"
-            className="text-xs font-bold text-teal-600 uppercase tracking-widest block"
+            className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
             text="Pusat Bantuan & Informasi"
           />
           <WordReveal
@@ -482,27 +514,27 @@ export function LoginPage({ onNotify }) {
   const handleDummyLogin = (e) => {
     e.preventDefault();
     if (onNotify) {
-      onNotify(`Mode Dummy ${BRAND.name}: Sistem autentikasi backend belum diaktifkan.`);
+      onNotify(`Mode Dummy ${BRAND.shortName}: Sistem autentikasi backend belum diaktifkan.`);
     }
   };
 
   return (
-    <div className="pt-28 pb-20 bg-gradient-to-b from-sky-50/70 to-slate-50 min-h-screen flex items-center justify-center px-6">
+    <div className="pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
       <ScrollStaggerGroup className="max-w-md w-full">
         <MotionCard
           tilt={false}
-          className="bg-white border border-slate-100 rounded-3xl shadow-xl w-full p-8 space-y-6"
+          className="bg-white/95 border border-slate-100 rounded-3xl shadow-xl w-full p-8 space-y-6"
         >
           <div className="text-center space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Portal Pasien &amp; Mitra STR</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-100 text-[11px] font-bold">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+              <span className="text-pastel-gradient">Portal Pasien &amp; Mitra STR</span>
             </div>
             <WordReveal
               as="h1"
               className="text-2xl font-extrabold text-slate-800"
               stagger={0.06}
-              text={`Masuk ke ${BRAND.name}`}
+              text={`Masuk ke ${BRAND.shortName}`}
             />
             <p className="text-xs text-slate-500">
               Pantau jadwal kunjungan homecare dan buku rekam medis SOAP digital Anda.
@@ -537,7 +569,7 @@ export function LoginPage({ onNotify }) {
           </form>
 
           <p className="text-center text-xs text-slate-400">
-            <Link to="/" className="text-sky-600 font-semibold hover:underline">
+            <Link to="/" className="text-pastel-gradient font-semibold hover:underline">
               ← Kembali ke Beranda
             </Link>
           </p>

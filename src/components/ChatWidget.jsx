@@ -8,7 +8,7 @@ export function ChatWidget({ onOpenBooking }) {
   const [messages, setMessages] = useState([
     {
       from: 'bot',
-      text: `Halo! Selamat datang di ${BRAND.name}. Ada keluhan nyeri otot, pasca-stroke, atau butuh fisioterapis ke rumah hari ini?`,
+      text: `Halo! Selamat datang di ${BRAND.shortName}. Ada keluhan nyeri otot, pasca-stroke, atau butuh fisioterapis ke rumah hari ini?`,
     },
   ]);
 
@@ -32,7 +32,7 @@ export function ChatWidget({ onOpenBooking }) {
       {open && (
         <div
           role="dialog"
-          aria-label={`Asisten Chat ${BRAND.name}`}
+          aria-label={`Asisten Chat ${BRAND.shortName}`}
           className="w-[320px] sm:w-[350px] bg-white border border-slate-200 rounded-3xl shadow-2xl overflow-hidden"
         >
           <div className="bg-gradient-to-r from-sky-600 to-teal-600 p-4 text-white flex items-center justify-between">
@@ -41,7 +41,7 @@ export function ChatWidget({ onOpenBooking }) {
                 {BRAND.initials}
               </div>
               <div>
-                <div className="font-bold text-sm leading-tight">Care Assistant {BRAND.name}</div>
+                <div className="font-bold text-sm leading-tight">Care Assistant {BRAND.shortName}</div>
                 <div className="text-[10px] text-sky-100 flex items-center gap-1">
                   <ShieldCheck className="w-3 h-3" aria-hidden="true" />
                   <span>Online • Konsultasi Cepat (Dummy)</span>
@@ -115,7 +115,7 @@ export function ChatWidget({ onOpenBooking }) {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="relative bg-teal-600 hover:bg-teal-700 text-white p-4 rounded-full shadow-lg transition-transform duration-300 hover:scale-110 cursor-pointer"
-        aria-label={`Buka chat ${BRAND.name}`}
+        aria-label={`Buka chat ${BRAND.shortName}`}
         aria-expanded={open}
       >
         <MessageCircle className="w-6 h-6" aria-hidden="true" />

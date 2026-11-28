@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, Shield, Phone, Mail, MapPin } from 'lucide-react';
+import { Shield, Phone, Mail, MapPin } from 'lucide-react';
 import { BRAND } from '../data/siteData';
 import { WordReveal } from './WordReveal';
 
@@ -25,9 +25,16 @@ export function Footer() {
     <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 pt-16 pb-8 px-6">
       <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 border-b border-slate-800 pb-12 mb-8">
         <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <div className="p-2 bg-gradient-to-tr from-sky-500 to-teal-500 text-white rounded-xl shadow-md">
-              <Activity className="w-5 h-5" aria-hidden="true" />
+          <div className="flex items-center gap-2.5">
+            <div className="p-1.5 bg-white rounded-xl shadow-md shrink-0">
+              <img
+                src={BRAND.logoUrl}
+                alt=""
+                width="32"
+                height="32"
+                loading="lazy"
+                className="w-8 h-8 object-contain"
+              />
             </div>
             <div>
               <span className="font-extrabold text-xl tracking-tight text-white flex items-center gap-1">
@@ -153,9 +160,11 @@ export function Footer() {
                 >
                   Chat Admin WA {BRAND.whatsappDisplay}
                 </a>
-                <span className="block text-[10px] text-slate-500 mt-0.5">
-                  Nomor resmi {BRAND.notificationNumber} hanya mengirim notifikasi
-                </span>
+                {BRAND.notificationNumber && (
+                  <span className="block text-[10px] text-slate-500 mt-0.5">
+                    Nomor resmi {BRAND.notificationNumber} hanya mengirim notifikasi
+                  </span>
+                )}
               </span>
             </li>
             <li className="flex items-center gap-2">

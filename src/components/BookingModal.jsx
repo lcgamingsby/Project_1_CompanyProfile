@@ -130,7 +130,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
                 <Link
                   to="/login"
                   onClick={onClose}
-                  className="text-sky-600 font-bold hover:underline"
+                  className="text-pastel-gradient font-bold hover:underline"
                 >
                   Masuk sekarang
                 </Link>
@@ -145,7 +145,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
             <h3 className="text-xl font-extrabold text-slate-800">Slot Terapis Tersedia!</h3>
             <p className="text-sm text-slate-500 leading-relaxed">
               Ditemukan <strong className="text-slate-700">6 mitra fisioterapis STR aktif</strong>{' '}
-              untuk layanan <strong className="text-sky-700">{selectedService}</strong> di area{' '}
+              untuk layanan <strong className="text-pastel-gradient">{selectedService}</strong> di area{' '}
               <strong className="text-slate-700">{city}</strong>. Karena website masih dalam mode{' '}
               <em>company profile dummy</em>, sistem pembayaran dinonaktifkan sementara.
             </p>

@@ -1,7 +1,36 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Activity, Menu, X, ShieldCheck, ArrowRight } from 'lucide-react';
+import { Menu, X, ShieldCheck } from 'lucide-react';
 import { BRAND } from '../data/siteData';
+
+function KinetraWordmark() {
+  return (
+    <span className="inline-block whitespace-nowrap">
+      <span className="visually-hidden">KINETRA PHYSIOTHERAPY</span>
+      <span aria-hidden="true">
+        {'K'}
+        <svg
+          viewBox="7.5 3.8 49 103"
+          aria-hidden="true"
+          focusable="false"
+          className="kinetra-i-glyph"
+        >
+          <path
+            fill="#2B8EB4"
+            d="M41.3 3.8C25.58 9.74 15.15 19.22 15.15 32.5C15.15 51.97 37.6 71.52 37.6 81.8C37.6 93.99 27.63 100.52 22.1 106.8C42.73 101.86 48.85 88.69 48.85 80.5C48.85 61 26.78 45.12 26.78 29.5C26.78 18.19 34.11 13.3 41.3 3.8Z"
+          />
+          <circle cx="52.34" cy="15.09" r="3.55" fill="#2B8EB4" />
+          <circle cx="47.07" cy="25.59" r="5.14" fill="#FAB60A" />
+          <circle cx="41.52" cy="36.79" r="3.98" fill="#FAB60A" />
+          <circle cx="22.81" cy="73.99" r="3.58" fill="#FAB60A" />
+          <circle cx="17.69" cy="84.37" r="5.12" fill="#2B8EB4" />
+          <circle cx="12.03" cy="95.59" r="3.95" fill="#FAB60A" />
+        </svg>
+        {'NETRA PHYSIOTHERAPY'}
+      </span>
+    </span>
+  );
+}
 
 export function Navbar({ onOpenBooking }) {
   const [scrolled, setScrolled] = useState(false);
@@ -119,55 +148,65 @@ export function Navbar({ onOpenBooking }) {
             : 'bg-transparent py-5'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
           <Link
             to="/"
             aria-current={location.pathname === '/' ? 'page' : undefined}
-            className="flex items-center gap-2 group text-left"
+            className="flex items-center gap-2 group text-left lg:justify-self-start"
           >
-            <div className="p-2 bg-gradient-to-tr from-sky-600 to-teal-500 text-white rounded-xl shadow-md group-hover:scale-105 transition-transform">
-              <Activity className="w-5 h-5" aria-hidden="true" />
-            </div>
+            <img
+              src={BRAND.logoUrl}
+              alt=""
+              width="36"
+              height="36"
+              className="w-8 h-8 sm:w-9 sm:h-9 object-contain rounded-lg shrink-0 group-hover:scale-105 transition-transform"
+            />
             <div>
-              <span className="font-extrabold text-xl tracking-tight text-slate-800 flex items-center gap-1">
-                {BRAND.name}
-                <span className="h-2 w-2 rounded-full bg-teal-500 motion-safe:animate-pulse" />
+              <span className="font-extrabold text-xs sm:text-sm lg:text-[15px] tracking-tight text-slate-800 flex items-center gap-1.5 whitespace-nowrap leading-tight">
+                <KinetraWordmark />
+                <span className="h-1.5 w-1.5 rounded-full bg-teal-500 shrink-0 motion-safe:animate-pulse" />
               </span>
-              <span className="text-[10px] text-slate-400 block font-medium -mt-1 uppercase tracking-wider">
+              <span className="text-[7.5px] sm:text-[8.5px] text-slate-400 block font-medium uppercase tracking-wider">
                 {BRAND.tagline}
               </span>
             </div>
           </Link>
 
-          <div className="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600">
-            <Link
-              to="/layanan"
-              aria-current={isServicesActive ? 'page' : undefined}
-              className={`hover:text-sky-600 transition-colors py-1 ${
-                isServicesActive ? 'text-sky-700 border-b-2 border-sky-600' : ''
-              }`}
-            >
-              Layanan
-            </Link>
-            <button
+          <div className="hidden lg:flex items-center justify-center gap-6 xl:gap-8 text-sm font-semibold text-slate-600 lg:justify-self-center">
+            {isServicesActive ? (
+              <Link
+                to="/"
+                className="hover-pastel-gradient transition-colors py-1"
+              >
+                Beranda
+              </Link>
+            ) : (
+              <Link
+                to="/layanan"
+                className="hover-pastel-gradient transition-colors py-1"
+              >
+                Layanan
+              </Link>
+            )}
+            {/* <button
               type="button"
               onClick={() => scrollToSection('how-it-works')}
-              className="hover:text-sky-600 transition-colors cursor-pointer"
+              className="hover-pastel-gradient transition-colors cursor-pointer"
             >
               Cara Kerja
-            </button>
+            </button> */}
             <button
               type="button"
               onClick={() => scrollToSection('therapists')}
-              className="hover:text-sky-600 transition-colors cursor-pointer"
+              className="hover-pastel-gradient transition-colors cursor-pointer"
             >
               Terapis
             </button>
             <Link
               to="/blog"
               aria-current={isBlogActive ? 'page' : undefined}
-              className={`hover:text-sky-600 transition-colors py-1 ${
-                isBlogActive ? 'text-sky-700 border-b-2 border-sky-600' : ''
+              className={`hover-pastel-gradient transition-colors py-1 ${
+                isBlogActive ? 'text-pastel-gradient border-b-2 border-[#43c39b]' : ''
               }`}
             >
               Artikel
@@ -175,13 +214,13 @@ export function Navbar({ onOpenBooking }) {
             <button
               type="button"
               onClick={() => scrollToSection('faq')}
-              className="hover:text-sky-600 transition-colors cursor-pointer"
+              className="hover-pastel-gradient transition-colors cursor-pointer"
             >
               FAQ
             </button>
           </div>
 
-          <div className="hidden md:flex items-center gap-4">
+          <div className="hidden lg:flex items-center gap-3 xl:gap-4 lg:justify-self-end">
             <Link
               to="/login"
               aria-current={location.pathname === '/login' ? 'page' : undefined}
@@ -191,13 +230,6 @@ export function Navbar({ onOpenBooking }) {
             >
               Masuk
             </Link>
-            <button
-              type="button"
-              onClick={() => onOpenBooking(null)}
-              className="px-5 py-2.5 bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 text-white text-sm font-bold rounded-xl transition-all shadow-md hover:shadow-lg hover:scale-[1.02] cursor-pointer"
-            >
-              Cari Fisioterapis
-            </button>
           </div>
 
           <button
@@ -207,7 +239,7 @@ export function Navbar({ onOpenBooking }) {
             aria-expanded={drawerOpen}
             aria-controls="mobile-nav-drawer"
             onClick={openMobileDrawer}
-            className="md:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
+            className="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
           >
             <Menu className="w-6 h-6" aria-hidden="true" />
           </button>
@@ -229,15 +261,19 @@ export function Navbar({ onOpenBooking }) {
         <div ref={scrollerRef} className="Drawer-scroller">
           <nav ref={sheetRef} aria-label="Menu Mobile" className="Drawer-sheet p-6">
             <div className="flex items-center justify-between pb-5 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="p-2 bg-gradient-to-tr from-sky-600 to-teal-500 text-white rounded-xl shadow-sm">
-                  <Activity className="w-4 h-4" aria-hidden="true" />
-                </div>
+              <div className="flex items-center gap-2.5">
+                <img
+                  src={BRAND.logoUrl}
+                  alt=""
+                  width="36"
+                  height="36"
+                  className="w-9 h-9 object-contain rounded-lg shrink-0"
+                />
                 <div>
-                  <span className="font-extrabold text-lg text-slate-800 block leading-none">
-                    {BRAND.name}
+                  <span className="font-extrabold text-xs sm:text-sm tracking-tight text-slate-800 block leading-tight">
+                    <KinetraWordmark />
                   </span>
-                  <span className="text-[9px] text-slate-400 uppercase tracking-wider font-semibold">
+                  <span className="text-[7.5px] text-slate-400 uppercase tracking-wider font-semibold block">
                     {BRAND.tagline}
                   </span>
                 </div>
@@ -268,21 +304,18 @@ export function Navbar({ onOpenBooking }) {
                   Beranda
                 </Link>
               </li>
-              <li>
-                <Link
-                  to="/layanan"
-                  onClick={closeMobileDrawer}
-                  aria-current={isServicesActive ? 'page' : undefined}
-                  className={`block px-4 py-3 rounded-xl transition-colors ${
-                    isServicesActive
-                      ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
-                      : 'hover:bg-slate-50'
-                  }`}
-                >
-                  Layanan Fisioterapi
-                </Link>
-              </li>
-              <li>
+              {!isServicesActive && (
+                <li>
+                  <Link
+                    to="/layanan"
+                    onClick={closeMobileDrawer}
+                    className="block px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+                  >
+                    Layanan Fisioterapi
+                  </Link>
+                </li>
+              )}
+              {/* <li>
                 <button
                   type="button"
                   onClick={() => scrollToSection('how-it-works')}
@@ -290,7 +323,7 @@ export function Navbar({ onOpenBooking }) {
                 >
                   Cara Kerja
                 </button>
-              </li>
+              </li> */}
               <li>
                 <button
                   type="button"
@@ -340,9 +373,9 @@ export function Navbar({ onOpenBooking }) {
             </ul>
 
             <div className="pt-4 border-t border-slate-100 space-y-3">
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-[11px] font-semibold">
-                <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600" aria-hidden="true" />
-                <span>100% Terapis Terverifikasi STR</span>
+              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px] font-semibold">
+                <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
+                <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
               </div>
               <Link
                 to="/login"
@@ -351,17 +384,6 @@ export function Navbar({ onOpenBooking }) {
               >
                 Masuk Akun
               </Link>
-              <button
-                type="button"
-                onClick={() => {
-                  closeMobileDrawer();
-                  onOpenBooking(null);
-                }}
-                className="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2"
-              >
-                <span>Cari Fisioterapis</span>
-                <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </button>
             </div>
           </nav>
         </div>
