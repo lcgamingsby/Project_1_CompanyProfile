@@ -505,106 +505,68 @@ export const GOOGLE_MAPS_REVIEWS = {
   locationLabel: 'Surabaya, Jawa Timur',
 };
 
-// Catatan: Silakan sesuaikan nama, waktu, dan isi teks di bawah ini dengan teks ulasan terbaru dari Google Maps Anda
+// Ulasan asli dari Google Maps (https://maps.app.goo.gl/qDQtzcLeUcuRoZ237)
 export const TESTIMONIALS = [
   {
     id: 'gmap-review-1',
-    name: 'Ahmad Pratama',
-    initials: 'AP',
+    name: 'ryansssttt',
+    initials: 'R',
+    avatarUrl: '/reviews/ryan.jpg',
     avatarBg: 'bg-emerald-600',
-    badge: 'Ulasan Google Maps',
-    timeAgo: '2 minggu lalu',
-    rating: 5,
-    content:
-      'Pelayanan fisioterapi ke rumah sangat membantu, tidak perlu repot keluar rumah atau antre di klinik. Terapis ramah, sabar membimbing latihan pasca-stroke, dan datang tepat waktu di area Surabaya.',
-  },
-  {
-    id: 'gmap-review-2',
-    name: 'Rina Kusumawardhani',
-    initials: 'RK',
-    avatarBg: 'bg-teal-600',
-    badge: 'Local Guide · Ulasan Google',
-    timeAgo: '3 minggu lalu',
-    rating: 5,
-    content:
-      'Panggil fisioterapis untuk ibu saya yang lansia agar latihan keseimbangan dan penguatan kaki di rumah. Terapisnya sangat telaten, komunikatif, dan ibu jadi jauh lebih percaya diri saat berjalan.',
-  },
-  {
-    id: 'gmap-review-3',
-    name: 'Dimas Prasetyo',
-    initials: 'DP',
-    avatarBg: 'bg-sky-600',
-    badge: 'Ulasan Google Maps',
-    timeAgo: 'Sebulan lalu',
-    rating: 5,
-    content:
-      'Keluhan saraf kejepit pinggang bawah sudah mengganggu kerja berbulan-bulan. Setelah beberapa sesi manajemen nyeri dan latihan core yang diajarkan terapis Kinetra, nyeri menjalar berkurang drastis.',
-  },
-  {
-    id: 'gmap-review-4',
-    name: 'Siti Mariam',
-    initials: 'SM',
-    avatarBg: 'bg-emerald-700',
-    badge: 'Local Guide · Ulasan Google',
-    timeAgo: 'Sebulan lalu',
-    rating: 5,
-    content:
-      'Sangat praktis panggil fisioterapis langsung ke rumah. Terapis membawa perlengkapan terapi lengkap, penjelasannya detail dan mudah dipahami keluarga, keluhan nyeri lutut dan pinggang jauh membaik.',
-  },
-  {
-    id: 'gmap-review-5',
-    name: 'Hendra Gunawan',
-    initials: 'HG',
-    avatarBg: 'bg-cyan-600',
-    badge: 'Ulasan Google Maps',
-    timeAgo: '2 bulan lalu',
-    rating: 5,
-    content:
-      'Ambil sesi recovery olahraga sehabis event lari jarak jauh. Penanganan otot betis dan hamstring sangat terasa bedanya, badan kembali segar tanpa pegal berkepanjangan.',
-  },
-  {
-    id: 'gmap-review-6',
-    name: 'Lestari Wulandari',
-    initials: 'LW',
-    avatarBg: 'bg-teal-700',
-    badge: 'Ulasan Google Maps',
-    timeAgo: '2 bulan lalu',
-    rating: 5,
-    content:
-      'Bahu kanan sempat kaku susah diangkat (frozen shoulder). Terapis memberikan terapi manual bertahap yang nyaman dan PR peregangan harian yang jelas, sekarang jangkauan gerak tangan sudah jauh lebih leluasa.',
-  },
-  {
-    id: 'gmap-review-7',
-    name: 'Andi Wijaya',
-    initials: 'AW',
-    avatarBg: 'bg-sky-700',
-    badge: 'Local Guide · Ulasan Google',
-    timeAgo: '3 bulan lalu',
-    rating: 5,
-    content:
-      'Admin responsif saat penjadwalan, fisioterapisnya profesional dan ber-STR resmi. Penanganan cedera olahraga dan edukasi latihan mandirinya sangat efektif sehingga pemulihan terasa jauh lebih cepat.',
-  },
-  {
-    id: 'gmap-review-8',
-    name: 'Bambang Suryanto',
-    initials: 'BS',
-    avatarBg: 'bg-emerald-600',
-    badge: 'Ulasan Google Maps',
-    timeAgo: '3 bulan lalu',
-    rating: 5,
-    content:
-      'Keluarga sangat terbantu dengan adanya jadwal homecare fleksibel sampai malam hari. Perkembangan gerak tangan dan pola jalan ayah dicatat rapi setiap selesai sesi terapi.',
-  },
-  {
-    id: 'gmap-review-9',
-    name: 'Nadia Putri Rahayu',
-    initials: 'NP',
-    avatarBg: 'bg-cyan-700',
-    badge: 'Ulasan Google Maps',
+    badge: '6 ulasan · 8 foto',
     timeAgo: '4 bulan lalu',
     rating: 5,
     content:
-      'Sesi wellness dan koreksi postur buat pekerja kantoran yang sering duduk di depan laptop seharian sangat direkomendasikan. Leher dan punggung atas terasa jauh lebih ringan.',
+      'Servis ok, ramah dan informatif. Ada keluhan di lower back pain, ternyata area L5 & S1 ada geser sedikit. Cocok untuk yg membutuhkan layanan fisioterapi di rumah 👍 ...',
+  },
+  {
+    id: 'gmap-review-2',
+    name: 'Andini Damayanti',
+    initials: 'AD',
+    avatarUrl: '/reviews/andini.jpg',
+    avatarBg: 'bg-teal-600',
+    badge: '3 ulasan',
+    timeAgo: '3 bulan lalu',
+    rating: 5,
+    content:
+      'Sangat membantu buat orang yang bingung mencari jadwal buat ke klinik fisioterapi. Terapisnya, Mas Odi, juga profesional, paham ilmunya, dan telaten. Sabar ditanyai macam-macam, dan jelas banget kalau memberi contoh atau instruksi. Sukses selalu buat mas Odi, semoga bisa segera punya klinik sendiri.',
+  },
+  {
+    id: 'gmap-review-3',
+    name: 'Lusita chantika',
+    initials: 'LC',
+    avatarUrl: '/reviews/lusita.jpg',
+    avatarBg: 'bg-sky-600',
+    badge: '3 ulasan · 1 foto',
+    timeAgo: '3 minggu lalu',
+    isNew: true,
+    rating: 5,
+    content:
+      'pengalam pertama fisio terapi, ditangani oleh mbak fida, mbaknya ramah, penjelasan mengenai keluhan juga enak, rasa sakit langsung berkurang setelah fisio, enaknya lagi bisa dipanggil di rumah',
+  },
+  {
+    id: 'gmap-review-4',
+    name: 'Siti Apriningsih',
+    initials: 'S',
+    avatarUrl: null,
+    avatarBg: 'bg-[#7b1fa2]',
+    badge: '1 ulasan · 1 foto',
+    timeAgo: 'Diedit setahun lalu',
+    rating: 5,
+    content:
+      'Fisioterapis nya berpengalaman, humble, penjelasan ke suami saya jelas dan didasari dg penjelasan ilmiah yg mengedukasi dan tindakan terapi yg dilakukan mempercepat proses penyembuhan sehingga suami saya merasa nyaman, setelah 2x therapy dan diberikan home program udah enakan, trimakasih mas Odi, semoga ilmunya berkah dan manfaat',
+  },
+  {
+    id: 'gmap-review-5',
+    name: 'Achmad Hidayatullah',
+    initials: 'AH',
+    avatarUrl: '/reviews/achmad.jpg',
+    avatarBg: 'bg-slate-900',
+    badge: '1 ulasan',
+    timeAgo: 'setahun lalu',
+    rating: 5,
+    content:
+      'Kakaknya sebagai fisioterapi home care kelihatan banget passion-nya. Cara jelasin juga enak, informatif, dan selalu kasih solusi yang pas. Saya sendiri lagi mengalami engkel sprain, dan tiap sesi selalu dibantu dengan treatment yang tepat. Bahkan kalau ada kondisi mendadak pun beliau bisa banget diandalkan, jadi bikin proses terapi lebih tenang.\n\nPelayanannya ramah, santai tapi tetap profesional. Bahkan weekend juga tetap melayani, jadi fleksibel banget sama jadwal. Terapi yang dikasih terasa efektif dan bantu pemulihan saya jauh lebih cepat. Recommended banget!\n\nDitunggu klinik offlinenya Mas',
   },
 ];
 

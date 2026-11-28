@@ -376,107 +376,58 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-/* Isolated Scrollable Reviews Box: high-contrast custom scrollbar (3:1+ WCAG 1.4.11) + scrollability shadows */
-.reviews-scrollbox {
-  --scrollbar-thumb: #278a69;
-  --scrollbar-track: #e9f5f0;
-  --review-box-surface: #f7fcfa;
-
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  background-color: var(--review-box-surface);
-  scrollbar-width: thin;
-  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
-  container-type: scroll-state;
+/* Invisible Infinite Horizontal Reviews Marquee */
+.reviews-marquee {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  padding-block: 0.75rem;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
+  mask-image: linear-gradient(to right, transparent, black 5%, black 95%, transparent);
 }
 
-@supports not (scrollbar-color: auto) {
-  .reviews-scrollbox {
-    scrollbar-width: auto;
+.reviews-marquee-track {
+  display: flex;
+  width: max-content;
+  will-change: transform;
+  animation: reviews-infinite-scroll 46s linear infinite;
+}
+
+.reviews-marquee:hover .reviews-marquee-track,
+.reviews-marquee:focus-within .reviews-marquee-track {
+  animation-play-state: paused;
+}
+
+.reviews-marquee-group {
+  display: flex;
+  align-items: stretch;
+  gap: 1.25rem;
+  padding-inline-end: 1.25rem;
+  flex-shrink: 0;
+}
+
+@keyframes reviews-infinite-scroll {
+  from {
+    transform: translate3d(0, 0, 0);
   }
-
-  .reviews-scrollbox::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
-
-  .reviews-scrollbox::-webkit-scrollbar-thumb {
-    background: var(--scrollbar-thumb);
-    border-radius: 9999px;
-  }
-
-  .reviews-scrollbox::-webkit-scrollbar-track {
-    background: var(--scrollbar-track);
-  }
-}
-
-.reviews-scrollbox::before,
-.reviews-scrollbox::after {
-  content: '';
-  display: block;
-  position: sticky;
-  block-size: 0.85rem;
-  z-index: 5;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.2s ease-out;
-}
-
-.reviews-scrollbox::before {
-  inset-block-start: 0;
-  margin-block-end: -0.85rem;
-  background: radial-gradient(farthest-side at 50% 0, rgb(15 23 42 / 0.12), transparent);
-}
-
-.reviews-scrollbox::after {
-  inset-block-end: 0;
-  margin-block-start: -0.85rem;
-  background: radial-gradient(farthest-side at 50% 100%, rgb(15 23 42 / 0.12), transparent);
-}
-
-@container scroll-state(scrollable: block-start) {
-  .reviews-scrollbox::before {
-    opacity: 1;
-  }
-}
-
-@container scroll-state(scrollable: block-end) {
-  .reviews-scrollbox::after {
-    opacity: 1;
-  }
-}
-
-@keyframes show-review-scroll-shadow {
   to {
-    opacity: 1;
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
-@supports not (container-type: scroll-state) {
-  .reviews-scrollbox::before,
-  .reviews-scrollbox::after {
-    animation: show-review-scroll-shadow linear both;
-    animation-timeline: scroll();
+@media (prefers-reduced-motion: reduce) {
+  .reviews-marquee {
+    overflow-x: auto;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 
-  .reviews-scrollbox::before {
-    animation-range: 0 2rem;
+  .reviews-marquee-track {
+    animation: none;
   }
 
-  .reviews-scrollbox::after {
-    animation-direction: reverse;
-    animation-range: calc(100% - 2rem) 100%;
-  }
-}
-
-@supports not ((container-type: scroll-state) or (animation-timeline: scroll())) {
-  .reviews-scrollbox {
-    background:
-      linear-gradient(var(--review-box-surface) 30%, transparent) top / 100% 2.5rem no-repeat local,
-      linear-gradient(transparent, var(--review-box-surface) 70%) bottom / 100% 2.5rem no-repeat local,
-      radial-gradient(farthest-side at 50% 0, rgb(15 23 42 / 0.12), transparent) top / 100% 0.85rem no-repeat,
-      radial-gradient(farthest-side at 50% 100%, rgb(15 23 42 / 0.12), transparent) bottom / 100% 0.85rem no-repeat,
-      var(--review-box-surface);
+  .reviews-marquee-duplicate {
+    display: none;
   }
 }
 

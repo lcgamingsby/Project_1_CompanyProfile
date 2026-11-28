@@ -733,97 +733,103 @@ export function HomePage({ onOpenBooking }) {
             </MotionCard>
           </ScrollStaggerGroup>
 
-          {/* Isolated Scrollable Review Box (only this box scrolls vertically) */}
-          <ScrollStaggerGroup
-            className="bg-white border border-slate-200/90 rounded-3xl shadow-sm overflow-hidden"
-            selector=".review-box-header, .review-card-entry"
-            stagger={0.05}
-          >
-            <div className="review-box-header px-5 sm:px-6 py-3.5 bg-white border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#34b086]" aria-hidden="true" />
-                <span className="text-xs sm:text-sm font-bold text-slate-800">
-                  Daftar Ulasan Pasien ({TESTIMONIALS.length} Ulasan)
-                </span>
-              </div>
-              <span className="text-[11px] font-semibold text-slate-500">
-                Gulir di dalam kotak untuk melihat ulasan lainnya ↕
-              </span>
-            </div>
-
-            <div className="reviews-scrollbox max-h-[400px] sm:max-h-[440px]">
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 p-5 sm:p-6">
-                {TESTIMONIALS.map((item) => (
-                  <MotionCard
-                    key={item.id}
-                    as="article"
-                    maxTilt={2.5}
-                    className="review-card-entry bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col justify-between gap-4"
-                  >
-                    <header className="space-y-3">
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <span
-                            aria-hidden="true"
-                            className={`card-icon-badge w-10 h-10 rounded-full ${item.avatarBg || 'bg-emerald-600'} text-white font-bold text-xs flex items-center justify-center shrink-0 shadow-xs`}
-                          >
-                            {item.initials}
-                          </span>
-                          <div>
-                            <h3 className="font-bold text-slate-800 text-sm leading-snug">
-                              {item.name}
-                            </h3>
-                            <p className="text-[11px] text-slate-500 leading-tight mt-0.5">
-                              {item.badge} · {item.timeAgo}
-                            </p>
+          {/* Invisible Infinite Horizontal Scroll Reviews */}
+          <div className="reviews-marquee">
+            <div className="reviews-marquee-track">
+              {[0, 1].map((dupIdx) => (
+                <div
+                  key={dupIdx}
+                  aria-hidden={dupIdx === 1 ? 'true' : undefined}
+                  className={`reviews-marquee-group ${dupIdx === 1 ? 'reviews-marquee-duplicate' : ''}`}
+                >
+                  {TESTIMONIALS.map((item) => (
+                    <MotionCard
+                      key={`${dupIdx}-${item.id}`}
+                      as="article"
+                      maxTilt={2}
+                      className="w-[300px] sm:w-[360px] shrink-0 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col gap-4"
+                    >
+                      <header className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {item.avatarUrl ? (
+                              <img
+                                src={item.avatarUrl}
+                                alt=""
+                                width="40"
+                                height="40"
+                                loading="lazy"
+                                className="card-icon-badge w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <span
+                                aria-hidden="true"
+                                className={`card-icon-badge w-10 h-10 rounded-full ${item.avatarBg || 'bg-emerald-600'} text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs`}
+                              >
+                                {item.initials}
+                              </span>
+                            )}
+                            <div className="min-w-0">
+                              <h3 className="font-bold text-slate-800 text-sm leading-snug truncate">
+                                {item.name}
+                              </h3>
+                              <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
+                                {item.badge}
+                              </p>
+                            </div>
                           </div>
+
+                          <svg
+                            viewBox="0 0 24 24"
+                            className="w-4 h-4 shrink-0 mt-1 opacity-90"
+                            aria-hidden="true"
+                          >
+                            <path
+                              fill="#4285F4"
+                              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                            />
+                            <path
+                              fill="#34A853"
+                              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                            />
+                            <path
+                              fill="#FBBC05"
+                              d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                            />
+                            <path
+                              fill="#EA4335"
+                              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                            />
+                          </svg>
                         </div>
 
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="w-4 h-4 shrink-0 mt-1 opacity-90"
-                          aria-hidden="true"
-                        >
-                          <path
-                            fill="#4285F4"
-                            d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                          />
-                          <path
-                            fill="#34A853"
-                            d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                          />
-                          <path
-                            fill="#FBBC05"
-                            d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                          />
-                          <path
-                            fill="#EA4335"
-                            d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                          />
-                        </svg>
-                      </div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="flex text-amber-400" aria-hidden="true">
+                            {[...Array(item.rating)].map((_, idx) => (
+                              <Star key={idx} className="w-3.5 h-3.5 fill-current" />
+                            ))}
+                          </span>
+                          <span className="visually-hidden">{item.rating} dari 5 bintang</span>
+                          <span className="text-[11px] text-slate-500 font-medium">
+                            {item.timeAgo}
+                          </span>
+                          {item.isNew && (
+                            <span className="text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 uppercase leading-none">
+                              BARU
+                            </span>
+                          )}
+                        </div>
+                      </header>
 
-                      <div className="flex items-center gap-1.5">
-                        <span className="flex text-amber-400" aria-hidden="true">
-                          {[...Array(item.rating)].map((_, idx) => (
-                            <Star key={idx} className="w-3.5 h-3.5 fill-current" />
-                          ))}
-                        </span>
-                        <span className="text-xs font-bold text-slate-700 font-mono">
-                          {item.rating}.0
-                        </span>
-                        <span className="visually-hidden"> dari 5 bintang</span>
-                      </div>
-                    </header>
-
-                    <p className="text-sm text-slate-600 leading-relaxed font-normal flex-1">
-                      &ldquo;{item.content}&rdquo;
-                    </p>
-                  </MotionCard>
-                ))}
-              </div>
+                      <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed font-normal whitespace-pre-line flex-1">
+                        {item.content}
+                      </p>
+                    </MotionCard>
+                  ))}
+                </div>
+              ))}
             </div>
-          </ScrollStaggerGroup>
+          </div>
         </div>
       </section>
 
