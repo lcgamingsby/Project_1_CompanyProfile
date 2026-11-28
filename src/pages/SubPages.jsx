@@ -17,8 +17,12 @@ import {
   MapPin,
   ShieldCheck,
   Calendar,
+  GraduationCap,
+  Briefcase,
+  Award,
+  Star,
 } from 'lucide-react';
-import { BRAND, SERVICES, ARTICLES } from '../data/siteData';
+import { BRAND, SERVICES, ARTICLES, THERAPISTS } from '../data/siteData';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 const ICON_MAP = {
@@ -45,7 +49,7 @@ export function ServicesPage({ onOpenBooking }) {
     description:
       'Konsultasi jarak jauh via video call untuk asesmen awal, edukasi ergonomi, dan panduan latihan mandiri.',
     fullDescription:
-      'Berada di luar area jangkauan homecare atau ingin berkonsultasi cepat mengenai nyeri otot/sendi? Sesi tele-fisioterapi memungkinkan fisioterapis berlisensi STR melakukan asesmen gerak visual via video serta menyusun program latihan mandiri terstruktur di aplikasi.',
+      'Berada di luar area jangkauan homecare atau ingin berkonsultasi cepat mengenai nyeri otot/sendi? Sesi tele-fisioterapi memungkinkan fisioterapis berlisensi STR melakukan asesmen gerak visual via video serta menyusun program latihan mandiri terstruktur secara digital.',
     duration: '30 – 45 Menit / Sesi Video',
     priceRange: 'Rp 95.000 – Rp 135.000',
     highlights: [
@@ -575,6 +579,289 @@ export function LoginPage({ onNotify }) {
           </p>
         </MotionCard>
       </ScrollStaggerGroup>
+    </div>
+  );
+}
+
+function formatIDR(amount) {
+  return new Intl.NumberFormat('id-ID', {
+    style: 'currency',
+    currency: 'IDR',
+    maximumFractionDigits: 0,
+  }).format(amount);
+}
+
+export function TherapistDetailPage({ onOpenBooking }) {
+  const { slug } = useParams();
+  const therapist = THERAPISTS.find((t) => t.slug === slug) || THERAPISTS[0];
+  const otherTherapists = THERAPISTS.filter((t) => t.id !== therapist.id);
+
+  return (
+    <div className="pt-28 pb-20 bg-transparent min-h-screen">
+      <div className="max-w-5xl mx-auto px-6 space-y-8">
+        <Link
+          to="/"
+          state={{ scrollTo: 'therapists' }}
+          className="inline-flex items-center gap-2 text-xs font-bold text-[#34b086] hover:opacity-80"
+        >
+          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <span className="text-pastel-gradient">Kembali ke Daftar Mitra Terapis</span>
+        </Link>
+
+        {/* CV Header Card */}
+        <ScrollStaggerGroup>
+          <MotionCard
+            tilt={false}
+            className="bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 md:p-10 shadow-sm"
+          >
+            <div className="flex flex-col md:flex-row gap-6 md:gap-8 items-start">
+              <img
+                src={therapist.imageUrl}
+                alt={therapist.name}
+                width="140"
+                height="140"
+                fetchPriority="high"
+                className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl object-cover border-2 border-emerald-100 shadow-md shrink-0"
+              />
+
+              <div className="flex-1 space-y-4 w-full">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 text-[11px] bg-emerald-50/90 px-3 py-1 rounded-full font-bold border border-emerald-200/70">
+                      <ShieldCheck className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                      <span className="text-pastel-gradient">STR Resmi Terverifikasi</span>
+                    </span>
+                    <span className="text-xs font-mono text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
+                      {therapist.strNumber}
+                    </span>
+                  </div>
+
+                  <WordReveal
+                    as="h1"
+                    className="text-2xl sm:text-3xl font-extrabold text-slate-800 leading-tight pt-1"
+                    stagger={0.05}
+                    text={therapist.name}
+                  />
+                  <p className="text-sm font-semibold text-pastel-gradient">{therapist.role}</p>
+                </div>
+
+                <p className="text-sm text-slate-600 leading-relaxed">{therapist.summary}</p>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
+                  <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                      Pengalaman
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1.5 font-extrabold text-slate-800 text-sm">
+                      <Award className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
+                      {therapist.experienceYears} Tahun
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                      Penilaian Pasien
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1 font-extrabold text-slate-800 text-sm">
+                      <Star className="w-4 h-4 text-amber-400 fill-amber-400" aria-hidden="true" />
+                      {therapist.rating}{' '}
+                      <span className="text-xs font-normal text-slate-500">
+                        ({therapist.reviewsCount})
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                      Area Praktik
+                    </span>
+                    <span className="mt-0.5 flex items-center gap-1 font-bold text-slate-800 text-xs leading-snug">
+                      <MapPin className="w-3.5 h-3.5 text-[#34b086] shrink-0" aria-hidden="true" />
+                      {therapist.location}
+                    </span>
+                  </div>
+
+                  <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
+                    <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
+                      Estimasi Tarif
+                    </span>
+                    <span className="mt-0.5 font-mono font-extrabold text-slate-800 text-sm block">
+                      {formatIDR(therapist.price)}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-t border-slate-100">
+                  <div className="flex items-center gap-2 text-xs text-slate-500">
+                    <Clock className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                    <span>Jadwal Praktik: <strong className="text-slate-700">{therapist.scheduleSummary}</strong></span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => onOpenBooking(therapist.name)}
+                    className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  >
+                    <span>Jadwalkan Sesi dengan Beliau</span>
+                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </MotionCard>
+        </ScrollStaggerGroup>
+
+        {/* Detailed CV Sections Grid */}
+        <ScrollStaggerGroup className="grid grid-cols-1 md:grid-cols-2 gap-6" stagger={0.1}>
+          {/* Riwayat Pendidikan */}
+          <MotionCard
+            tilt={false}
+            className="bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
+          >
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-emerald-50 text-[#34b086]">
+                <GraduationCap className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-lg font-extrabold text-slate-800">Riwayat Pendidikan</h2>
+            </div>
+
+            <ol className="space-y-4 border-l-2 border-emerald-200/70 ml-3 pl-5">
+              {therapist.education.map((edu, idx) => (
+                <li key={idx} className="relative space-y-1">
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 h-2.5 rounded-full bg-[#34b086] absolute -left-[26px] top-1.5 ring-4 ring-white"
+                  />
+                  <span className="text-[11px] font-mono font-bold text-pastel-gradient block">
+                    {edu.period}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-800 leading-snug">{edu.degree}</h3>
+                  <p className="text-xs text-slate-500">{edu.institution}</p>
+                </li>
+              ))}
+            </ol>
+          </MotionCard>
+
+          {/* Pengalaman Klinis */}
+          <MotionCard
+            tilt={false}
+            className="bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
+          >
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-emerald-50 text-[#34b086]">
+                <Briefcase className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-lg font-extrabold text-slate-800">Pengalaman Praktik Klinis</h2>
+            </div>
+
+            <ol className="space-y-4 border-l-2 border-emerald-200/70 ml-3 pl-5">
+              {therapist.career.map((job, idx) => (
+                <li key={idx} className="relative space-y-1">
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 h-2.5 rounded-full bg-[#34b086] absolute -left-[26px] top-1.5 ring-4 ring-white"
+                  />
+                  <span className="text-[11px] font-mono font-bold text-pastel-gradient block">
+                    {job.period}
+                  </span>
+                  <h3 className="text-sm font-bold text-slate-800 leading-snug">{job.position}</h3>
+                  <p className="text-xs font-semibold text-slate-600">{job.institution}</p>
+                  <p className="text-xs text-slate-500 leading-relaxed">{job.detail}</p>
+                </li>
+              ))}
+            </ol>
+          </MotionCard>
+
+          {/* Sertifikasi & Lisensi */}
+          <MotionCard
+            tilt={false}
+            className="bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4"
+          >
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-emerald-50 text-[#34b086]">
+                <Award className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-lg font-extrabold text-slate-800">
+                Sertifikasi &amp; Pelatihan Klinis
+              </h2>
+            </div>
+
+            <ul className="space-y-2.5">
+              {therapist.certifications.map((cert, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-600">
+                  <CheckCircle2
+                    className="w-4 h-4 text-[#34b086] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>{cert}</span>
+                </li>
+              ))}
+            </ul>
+          </MotionCard>
+
+          {/* Fokus Penanganan Medis */}
+          <MotionCard
+            tilt={false}
+            className="bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4"
+          >
+            <div className="flex items-center gap-3">
+              <span className="p-2.5 rounded-xl bg-emerald-50 text-[#34b086]">
+                <Activity className="w-5 h-5" aria-hidden="true" />
+              </span>
+              <h2 className="text-lg font-extrabold text-slate-800">Fokus Penanganan Klinis</h2>
+            </div>
+
+            <ul className="space-y-2.5">
+              {therapist.clinicalFocus.map((item, idx) => (
+                <li key={idx} className="flex items-start gap-2.5 text-xs sm:text-sm text-slate-600">
+                  <CheckCircle2
+                    className="w-4 h-4 text-[#34b086] shrink-0 mt-0.5"
+                    aria-hidden="true"
+                  />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </MotionCard>
+        </ScrollStaggerGroup>
+
+        {/* Other Therapists Quick Switcher */}
+        <div className="pt-4 space-y-4">
+          <h2 className="text-base font-extrabold text-slate-800">
+            Mitra Dokter &amp; Fisioterapis Lainnya
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            {otherTherapists.map((other) => (
+              <MotionCard
+                key={other.id}
+                className="bg-white/90 border border-slate-100 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm"
+              >
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <img
+                    src={other.imageUrl}
+                    alt={other.name}
+                    width="48"
+                    height="48"
+                    loading="lazy"
+                    className="w-12 h-12 rounded-2xl object-cover border border-slate-100 shrink-0"
+                  />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-slate-800 truncate">{other.name}</h3>
+                    <p className="text-xs text-slate-500 truncate">{other.role}</p>
+                  </div>
+                </div>
+                <Link
+                  to={`/terapis/${other.slug}`}
+                  className="shrink-0 text-xs font-bold text-[#34b086] flex items-center gap-1"
+                >
+                  <span className="text-pastel-gradient">Lihat CV</span>
+                  <ArrowRight className="card-arrow w-3.5 h-3.5" aria-hidden="true" />
+                </Link>
+              </MotionCard>
+            ))}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }

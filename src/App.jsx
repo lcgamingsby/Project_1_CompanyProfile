@@ -7,7 +7,13 @@ import { Footer } from './components/Footer';
 import { BookingModal } from './components/BookingModal';
 import { ChatWidget } from './components/ChatWidget';
 import { HomePage } from './pages/HomePage';
-import { ServicesPage, BlogPage, ContactPage, LoginPage } from './pages/SubPages';
+import {
+  ServicesPage,
+  BlogPage,
+  ContactPage,
+  LoginPage,
+  TherapistDetailPage,
+} from './pages/SubPages';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -66,6 +72,10 @@ export default function App() {
             <Route
               path="/layanan/:slug"
               element={<ServicesPage onOpenBooking={handleOpenBooking} />}
+            />
+            <Route
+              path="/terapis/:slug"
+              element={<TherapistDetailPage onOpenBooking={handleOpenBooking} />}
             />
             <Route path="/blog" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
             <Route path="/blog/:slug" element={<BlogPage onOpenBooking={handleOpenBooking} />} />

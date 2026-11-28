@@ -9,9 +9,9 @@ export const BRAND = {
   location: 'Jakarta & Surabaya, Indonesia',
   whatsappDisplay: '081803435906',
   whatsappLink: 'https://wa.me/6281803435906',
+  bookingWhatsappNumber: '62895411247365', // Nomor dummy sementara untuk form pemesanan WA
   //notificationNumber: '+62 851-0000-4567',
   email: 'care@kinetra.id',
-  //playStoreUrl: '#aplikasi',
 };
 
 export const HERO_STATS = [
@@ -137,12 +137,12 @@ export const SERVICES = [
 ];
 
 export const SERVICE_PILLS = [
-  { label: 'Nyeri & Cedera', slug: 'fisioterapi-nyeri-punggung-leher' },
-  { label: 'Stroke & Saraf', slug: 'fisioterapi-stroke-di-rumah' },
+  { label: 'Managemen Nyeri', slug: 'fisioterapi-nyeri-punggung-leher' },
+  { label: 'Rehabilitasi Stroke & Saraf', slug: 'fisioterapi-stroke-di-rumah' },
   { label: 'Cedera Olahraga', slug: 'fisioterapi-cedera-olahraga' },
-  { label: 'Tumbuh Kembang Anak', slug: 'fisioterapi-anak' },
-  { label: 'Perawatan Lansia', slug: 'fisioterapi-lansia-di-rumah' },
-  { label: 'Jantung & Pernapasan', slug: 'fisioterapi-jantung-paru' },
+  { label: 'Rehabilitasi Lansia', slug: 'fisioterapi-anak' },
+  { label: 'Recovery Olahraga', slug: 'fisioterapi-lansia-di-rumah' },
+  { label: 'Wellness & Performance', slug: 'fisioterapi-jantung-paru' },
   { label: 'Konsultasi Online', slug: 'konsultasi-fisioterapi-online', highlight: true },
 ];
 
@@ -169,84 +169,178 @@ export const PROMOTIONS = [
 
 export const THERAPISTS = [
   {
-    id: 'th-1',
-    name: 'Arian Yusuf Saputra, S.Ft., Ftr',
+    id: 'prac-1',
+    slug: 'dr-hendra-wijaya-spkfr',
+    name: 'dr. Hendra Wijaya, Sp.KFR',
+    role: 'Dokter Spesialis Kedokteran Fisik & Rehabilitasi',
+    strNumber: 'STR-3511601422108841',
+    specialtyLabel: 'Rehabilitasi Medik, Nyeri Tulang Belakang & Pasca Operasi',
+    gender: 'Laki-laki',
+    rating: '5.0',
+    reviewsCount: 164,
+    experienceYears: 8,
+    price: 350000,
+    location: 'Surabaya (Klinik & Homecare)',
+    scheduleSummary: 'Senin – Sabtu • 09:00 – 19:00 WIB',
+    imageUrl:
+      'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&h=400&q=80',
+    summary:
+      'Dokter Spesialis Kedokteran Fisik dan Rehabilitasi (Sp.KFR) dengan pengalaman klinis lebih dari 8 tahun dalam evaluasi komprehensif gangguan muskuloskeletal, manajemen nyeri saraf kejepit (HNP) non-bedah, serta perencanaan program pemulihan pasca operasi ortopedi dan stroke.',
+    education: [
+      {
+        period: '2015 – 2019',
+        degree: 'Spesialis Kedokteran Fisik & Rehabilitasi (Sp.KFR)',
+        institution: 'Fakultas Kedokteran Universitas Airlangga, Surabaya',
+      },
+      {
+        period: '2008 – 2014',
+        degree: 'Pendidikan Dokter Umum (dr.)',
+        institution: 'Fakultas Kedokteran Universitas Airlangga, Surabaya',
+      },
+    ],
+    career: [
+      {
+        period: '2022 – Sekarang',
+        position: 'Dokter Konsultan Rehabilitasi Medik',
+        institution: 'Kinetra Physiotherapy Surabaya',
+        detail: 'Memimpin asesmen diagnostik fungsional dan supervisi protokol pemulihan pasien homecare & klinik.',
+      },
+      {
+        period: '2019 – 2022',
+        position: 'Dokter Spesialis Rehabilitasi Medik',
+        institution: 'RS Rujukan Orthopedi & Rehabilitasi Jawa Timur',
+        detail: 'Menangani rehabilitasi terpadu pasca rekonstruksi sendi lutut, panggul, dan tulang belakang.',
+      },
+    ],
+    certifications: [
+      'Anggota Resmi Perhimpunan Dokter Spesialis Kedokteran Fisik & Rehabilitasi Indonesia (PERDOSRI)',
+      'Certified Interventional Pain Sonography & Musculoskeletal Ultrasound Workshop',
+      'Advanced Neurorehabilitation & Spasticity Management Course',
+    ],
+    clinicalFocus: [
+      'Asesmen & tata laksana saraf kejepit (HNP) servikal dan lumbal',
+      'Program pemulihan terarah pasca operasi tulang & sendi (TKR/THR/ACL)',
+      'Evaluasi fungsi gerak & pencegahan komplikasi pasca-stroke',
+      'Manajemen nyeri sendi degeneratif (Osteoarthritis)',
+    ],
+  },
+  {
+    id: 'prac-2',
+    slug: 'ftr-arian-yusuf-saputra',
+    name: 'Ftr. Arian Yusuf Saputra, S.Ft.',
+    role: 'Fisioterapis Spesialis Muskuloskeletal & Olahraga',
     strNumber: 'AF00001992629855',
-    specialtyLabel: 'Fisioterapi Muskuloskeletal, Neuromuskular, Olahraga, Geriatri',
+    specialtyLabel: 'Cedera Olahraga, Recovery Atlet, Managemen Nyeri & Wellness',
     gender: 'Laki-laki',
     rating: '4.9',
-    reviewsCount: 120,
-    experienceYears: 3,
-    price: 200000,
+    reviewsCount: 128,
+    experienceYears: 5,
+    price: 225000,
+    location: 'Surabaya (Homecare & Klinik)',
+    scheduleSummary: 'Senin – Minggu • 08:00 – 20:00 WIB',
     imageUrl:
-      'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=256&h=256&q=80',
+      'https://images.unsplash.com/photo-1612349317150-e413f6a5b16d?auto=format&fit=crop&w=400&h=400&q=80',
+    summary:
+      'Fisioterapis profesional berlisensi STR aktif yang berfokus pada rehabilitasi cedera olahraga, terapi manual ortopedi, serta optimalisasi performa fisik atlet maupun individu aktif agar kembali bergerak bebas nyeri.',
+    education: [
+      {
+        period: '2020 – 2021',
+        degree: 'Pendidikan Profesi Fisioterapis (Ftr.)',
+        institution: 'Universitas Muhammadiyah Surakarta',
+      },
+      {
+        period: '2016 – 2020',
+        degree: 'Sarjana Fisioterapi (S.Ft.)',
+        institution: 'Universitas Muhammadiyah Surakarta',
+      },
+    ],
+    career: [
+      {
+        period: '2023 – Sekarang',
+        position: 'Senior Sports & Musculoskeletal Physiotherapist',
+        institution: 'Kinetra Physiotherapy Surabaya',
+        detail: 'Menangani sesi homecare maupun klinik untuk kasus cedera ligamen, otot, dan program return-to-sport.',
+      },
+      {
+        period: '2021 – 2023',
+        position: 'Fisioterapis Tim & Klinik Olahraga',
+        institution: 'Sports Performance & Rehab Center Surabaya',
+        detail: 'Mendampingi pemulihan atlet lari, futsal, dan basket dari fase akut hingga kembali bertanding.',
+      },
+    ],
+    certifications: [
+      'Anggota Ikatan Fisioterapi Indonesia (IFI) — STR Aktif',
+      'Certified Mulligan Concept Manual Therapy (Upper & Lower Quadrant)',
+      'Certified Dry Needling & Myofascial Release Practitioner',
+      'FIFA Diploma in Football & Sports Medicine',
+    ],
+    clinicalFocus: [
+      'Rehabilitasi cedera ACL, meniskus, ankle sprain, dan strain hamstring',
+      'Sports recovery, myofascial release, dan pencegahan cedera berulang',
+      'Koreksi postur kerja, nyeri leher, dan frozen shoulder',
+      'Penguatan kekuatan otot, power, dan agility latihan fungsional',
+    ],
   },
   {
-    id: 'th-2',
-    name: 'Bima Fajar Pratista, S.Tr.Kes',
-    strNumber: 'BP00001884512093',
-    specialtyLabel: 'Fisioterapi Cedera Olahraga, Muskuloskeletal, Pasca Operasi',
-    gender: 'Laki-laki',
-    rating: '4.9',
-    reviewsCount: 98,
-    experienceYears: 2,
-    price: 185000,
-    imageUrl:
-      'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=256&h=256&q=80',
-  },
-  {
-    id: 'th-3',
-    name: 'Ervina Dewi Ramadhanti, S.Tr.Kes., Ftr',
+    id: 'prac-3',
+    slug: 'ftr-ervina-dewi-ramadhanti',
+    name: 'Ftr. Ervina Dewi Ramadhanti, S.Tr.Kes.',
+    role: 'Fisioterapis Spesialis Stroke, Saraf & Geriatri',
     strNumber: 'NO00000055463286',
-    specialtyLabel: 'Fisioterapi Pediatri, Muskuloskeletal, Neuromuskular, Geriatri',
+    specialtyLabel: 'Rehabilitasi Stroke & Saraf, Perawatan Lansia (Geriatri)',
     gender: 'Perempuan',
     rating: '5.0',
     reviewsCount: 145,
-    experienceYears: 5,
-    price: 260000,
+    experienceYears: 6,
+    price: 250000,
+    location: 'Surabaya (Homecare & Klinik)',
+    scheduleSummary: 'Senin – Sabtu • 08:00 – 18:30 WIB',
     imageUrl:
-      'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=256&h=256&q=80',
-  },
-  {
-    id: 'th-4',
-    name: 'Raihan Banun Aqwiya, S.Ft',
-    strNumber: 'GE00001971132493',
-    specialtyLabel: 'Fisioterapi Muskuloskeletal, Neuromuskular, Olahraga, Geriatri',
-    gender: 'Laki-laki',
-    rating: '4.9',
-    reviewsCount: 112,
-    experienceYears: 4,
-    price: 240000,
-    imageUrl:
-      'https://images.unsplash.com/photo-1537368910025-700350fe46c7?auto=format&fit=crop&w=256&h=256&q=80',
-  },
-  {
-    id: 'th-5',
-    name: 'Teguh Alif Romadhon, S.Tr.Fis',
-    strNumber: 'MU00002065448886',
-    specialtyLabel: 'Fisioterapi Neuromuskular & Rehabilitasi Stroke',
-    gender: 'Laki-laki',
-    rating: '4.9',
-    reviewsCount: 120,
-    experienceYears: 3,
-    price: 200000,
-    imageUrl:
-      'https://ui-avatars.com/api/?name=Teguh+Alif&background=0284C7&color=fff&size=256&bold=true',
-  },
-  {
-    id: 'th-6',
-    name: 'Fitriani Sri Rahayu, S.Tr.Fis',
-    strNumber: 'HC00000566302265',
-    specialtyLabel: 'Fisioterapi Muskuloskeletal, Neuromuskular, Olahraga, Geriatri',
-    gender: 'Perempuan',
-    rating: '4.9',
-    reviewsCount: 134,
-    experienceYears: 4,
-    price: 215000,
-    imageUrl:
-      'https://images.unsplash.com/photo-1559839734-2b71ea197ec2?auto=format&fit=crop&w=256&h=256&q=80',
+      'https://images.unsplash.com/photo-1594824476967-48c8b964273f?auto=format&fit=crop&w=400&h=400&q=80',
+    summary:
+      'Fisioterapis klinis berpengalaman 6 tahun dalam pendampingan intensif rehabilitasi neurologi pasca-stroke dan fisioterapi geriatri (lansia) di rumah dengan pendekatan sabar, terukur, dan komunikatif bersama keluarga pasien.',
+    education: [
+      {
+        period: '2019 – 2020',
+        degree: 'Pendidikan Profesi Fisioterapis (Ftr.)',
+        institution: 'Poltekkes Kemenkes Surakarta',
+      },
+      {
+        period: '2015 – 2019',
+        degree: 'Sarjana Terapan Kesehatan Fisioterapi (S.Tr.Kes.)',
+        institution: 'Poltekkes Kemenkes Surakarta',
+      },
+    ],
+    career: [
+      {
+        period: '2022 – Sekarang',
+        position: 'Lead Neuro & Geriatric Homecare Physiotherapist',
+        institution: 'Kinetra Physiotherapy Surabaya',
+        detail: 'Merancang program neuro-restorasi rumah dan pemantauan berkala buku SOAP digital pasien stroke & lansia.',
+      },
+      {
+        period: '2020 – 2022',
+        position: 'Fisioterapis Instalasi Rehabilitasi Medik',
+        institution: 'Rumah Sakit Umum Swasta Surabaya',
+        detail: 'Melayani terapi latihan motorik pasien stroke, Parkinson, gangguan keseimbangan, dan tirah baring lama.',
+      },
+    ],
+    certifications: [
+      'Anggota Ikatan Fisioterapi Indonesia (IFI) — STR Aktif',
+      'Basic & Intermediate Bobath / Neuro-Developmental Treatment (NDT) Concept',
+      'Proprioceptive Neuromuscular Facilitation (PNF) Clinical Certification',
+      'Geriatric Balance & Fall Prevention Specialist Workshop',
+    ],
+    clinicalFocus: [
+      'Pemulihan kontrol gerak lengan, tungkai, dan latihan jalan pasca-stroke',
+      'Rehabilitasi gangguan saraf (Parkinson, Bell’s Palsy, neuropati)',
+      'Latihan keseimbangan, penguatan tungkai, & pencegahan jatuh pada lansia',
+      'Edukasi keluarga/caregiver untuk ergonomi dan latihan mandiri aman di rumah',
+    ],
   },
 ];
+
+export const BOOKING_PRACTITIONERS = THERAPISTS;
 
 export const HOW_IT_WORKS = [
   {
@@ -399,40 +493,118 @@ export const MAIN_FEATURES = [
     badgeBg: 'bg-amber-100 text-amber-600',
     title: 'Buku Rekam Medis SOAP',
     description:
-      'Lacak setiap perkembangan sendi, skala nyeri, dan latihan motorik secara berkala lewat laporan medis standar klinis pasca-terapi yang terintegrasi di HP Anda.',
+      'Lacak setiap perkembangan sendi, skala nyeri, dan latihan motorik secara berkala lewat laporan medis standar klinis pasca-terapi yang terdokumentasi secara digital.',
   },
 ];
 
+export const GOOGLE_MAPS_REVIEWS = {
+  placeName: 'Kinetra Physiotherapy — Layanan Fisioterapi Homecare Surabaya',
+  mapsUrl: 'https://maps.app.goo.gl/qDQtzcLeUcuRoZ237',
+  ratingScore: '5.0',
+  ratingLabel: 'Sangat Memuaskan',
+  locationLabel: 'Surabaya, Jawa Timur',
+};
+
+// Catatan: Silakan sesuaikan nama, waktu, dan isi teks di bawah ini dengan teks ulasan terbaru dari Google Maps Anda
 export const TESTIMONIALS = [
   {
-    id: 'testi-1',
-    name: 'Bapak Ahmad',
-    role: 'Pasien Pasca-Stroke',
+    id: 'gmap-review-1',
+    name: 'Ahmad Pratama',
+    initials: 'AP',
+    avatarBg: 'bg-emerald-600',
+    badge: 'Ulasan Google Maps',
+    timeAgo: '2 minggu lalu',
     rating: 5,
     content:
-      'Fisioterapis sangat sabar dan profesional. Setelah 3 minggu sesi di rumah, saya sudah bisa menggerakkan tangan kanan saya lagi.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?q=80&w=150&h=150&fit=crop',
+      'Pelayanan fisioterapi ke rumah sangat membantu, tidak perlu repot keluar rumah atau antre di klinik. Terapis ramah, sabar membimbing latihan pasca-stroke, dan datang tepat waktu di area Surabaya.',
   },
   {
-    id: 'testi-2',
-    name: 'Ibu Siti Mariam',
-    role: 'Pasien Nyeri Lutut',
+    id: 'gmap-review-2',
+    name: 'Rina Kusumawardhani',
+    initials: 'RK',
+    avatarBg: 'bg-teal-600',
+    badge: 'Local Guide · Ulasan Google',
+    timeAgo: '3 minggu lalu',
     rating: 5,
     content:
-      'Sangat praktis karena tidak perlu ngantri di klinik. Terapis datang tepat waktu dan membawa alat lengkap. Nyeri lutut saya jauh berkurang.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=150&h=150&fit=crop',
+      'Panggil fisioterapis untuk ibu saya yang lansia agar latihan keseimbangan dan penguatan kaki di rumah. Terapisnya sangat telaten, komunikatif, dan ibu jadi jauh lebih percaya diri saat berjalan.',
   },
   {
-    id: 'testi-3',
+    id: 'gmap-review-3',
+    name: 'Dimas Prasetyo',
+    initials: 'DP',
+    avatarBg: 'bg-sky-600',
+    badge: 'Ulasan Google Maps',
+    timeAgo: 'Sebulan lalu',
+    rating: 5,
+    content:
+      'Keluhan saraf kejepit pinggang bawah sudah mengganggu kerja berbulan-bulan. Setelah beberapa sesi manajemen nyeri dan latihan core yang diajarkan terapis Kinetra, nyeri menjalar berkurang drastis.',
+  },
+  {
+    id: 'gmap-review-4',
+    name: 'Siti Mariam',
+    initials: 'SM',
+    avatarBg: 'bg-emerald-700',
+    badge: 'Local Guide · Ulasan Google',
+    timeAgo: 'Sebulan lalu',
+    rating: 5,
+    content:
+      'Sangat praktis panggil fisioterapis langsung ke rumah. Terapis membawa perlengkapan terapi lengkap, penjelasannya detail dan mudah dipahami keluarga, keluhan nyeri lutut dan pinggang jauh membaik.',
+  },
+  {
+    id: 'gmap-review-5',
+    name: 'Hendra Gunawan',
+    initials: 'HG',
+    avatarBg: 'bg-cyan-600',
+    badge: 'Ulasan Google Maps',
+    timeAgo: '2 bulan lalu',
+    rating: 5,
+    content:
+      'Ambil sesi recovery olahraga sehabis event lari jarak jauh. Penanganan otot betis dan hamstring sangat terasa bedanya, badan kembali segar tanpa pegal berkepanjangan.',
+  },
+  {
+    id: 'gmap-review-6',
+    name: 'Lestari Wulandari',
+    initials: 'LW',
+    avatarBg: 'bg-teal-700',
+    badge: 'Ulasan Google Maps',
+    timeAgo: '2 bulan lalu',
+    rating: 5,
+    content:
+      'Bahu kanan sempat kaku susah diangkat (frozen shoulder). Terapis memberikan terapi manual bertahap yang nyaman dan PR peregangan harian yang jelas, sekarang jangkauan gerak tangan sudah jauh lebih leluasa.',
+  },
+  {
+    id: 'gmap-review-7',
     name: 'Andi Wijaya',
-    role: 'Atlet Lari',
+    initials: 'AW',
+    avatarBg: 'bg-sky-700',
+    badge: 'Local Guide · Ulasan Google',
+    timeAgo: '3 bulan lalu',
     rating: 5,
     content:
-      'Penanganan cedera hamstring yang sangat cepat. Terapis mengerti betul anatomi olahraga. Saya bisa kembali latihan dalam 2 minggu.',
-    imageUrl:
-      'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?q=80&w=150&h=150&fit=crop',
+      'Admin responsif saat penjadwalan, fisioterapisnya profesional dan ber-STR resmi. Penanganan cedera olahraga dan edukasi latihan mandirinya sangat efektif sehingga pemulihan terasa jauh lebih cepat.',
+  },
+  {
+    id: 'gmap-review-8',
+    name: 'Bambang Suryanto',
+    initials: 'BS',
+    avatarBg: 'bg-emerald-600',
+    badge: 'Ulasan Google Maps',
+    timeAgo: '3 bulan lalu',
+    rating: 5,
+    content:
+      'Keluarga sangat terbantu dengan adanya jadwal homecare fleksibel sampai malam hari. Perkembangan gerak tangan dan pola jalan ayah dicatat rapi setiap selesai sesi terapi.',
+  },
+  {
+    id: 'gmap-review-9',
+    name: 'Nadia Putri Rahayu',
+    initials: 'NP',
+    avatarBg: 'bg-cyan-700',
+    badge: 'Ulasan Google Maps',
+    timeAgo: '4 bulan lalu',
+    rating: 5,
+    content:
+      'Sesi wellness dan koreksi postur buat pekerja kantoran yang sering duduk di depan laptop seharian sangat direkomendasikan. Leher dan punggung atas terasa jauh lebih ringan.',
   },
 ];
 
@@ -453,24 +625,18 @@ export const FAQS = [
     id: 'faq-3',
     question: 'Bisakah catatan terapi dibagikan ke dokter saya?',
     answer:
-      'Bisa. Setelah setiap sesi, fisioterapis mengisi rekam medis digital (catatan SOAP: Subjective, Objective, Assessment, Plan) di aplikasi. Dari halaman Perkembangan, Anda dapat membuat tautan berbagi yang aman dan berbatas waktu, atau mengunduh laporan PDF, untuk diberikan kepada dokter yang merawat Anda.',
+      'Bisa. Setelah setiap sesi, fisioterapis mengisi rekam medis digital (catatan SOAP: Subjective, Objective, Assessment, Plan). Anda dapat membuat tautan berbagi yang aman dan berbatas waktu, atau mengunduh laporan PDF melalui portal pasien di website untuk diberikan kepada dokter yang merawat Anda.',
   },
   {
     id: 'faq-4',
     question: 'Bagaimana cara melakukan penjadwalan dan pemesanan?',
     answer:
-      'Anda dapat memilih spesialisasi keluhan medis di aplikasi/website, melihat ketersediaan waktu luang fisioterapis yang cocok secara real-time, dan langsung mem-booking slot waktu tersebut. Tidak ada lagi tanya-jawab manual lewat WhatsApp yang memakan waktu lama. Konfirmasi pemesanan dilakukan secara instan.',
+      'Anda dapat memilih spesialisasi keluhan medis di website, melihat ketersediaan waktu luang fisioterapis yang cocok secara real-time, dan langsung mem-booking slot waktu tersebut. Konfirmasi pemesanan dilakukan secara cepat dan praktis.',
   },
   {
     id: 'faq-5',
     question: 'Bagaimana jika saya ingin membatalkan atau mengubah jadwal sesi?',
     answer:
       'Kami memakai Aturan 6 Jam. Ubah jadwal gratis dari Riwayat Pesanan paling lambat 6 jam sebelum sesi (maksimal 2 kali). Pembatalan 6 jam atau lebih sebelum jadwal mendapat refund 100%; kurang dari 6 jam refund 50% (sisanya kompensasi terapis). Setelah terapis berangkat atau sesi dimulai, pembatalan hanya melalui admin.',
-  },
-  {
-    id: 'faq-6',
-    question: 'Apakah Kinetra punya aplikasi mobile?',
-    answer:
-      'Ada. Aplikasi mobile Kinetra untuk Android dirancang memudahkan Anda memesan fisioterapis ke rumah, konsultasi video, memantau catatan SOAP, dan menerima pengingat jadwal. Pengguna iPhone maupun desktop tetap dapat memesan langsung melalui website resmi Kinetra.',
   },
 ];
