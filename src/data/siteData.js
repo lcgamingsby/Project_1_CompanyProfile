@@ -45,8 +45,8 @@ export const SERVICES = [
     slug: 'fisioterapi-stroke-di-rumah',
     icon: 'Brain',
     imageUrl: '/rehabilitasi_stroke_saraf.jpg',
-    imageScale: 'scale-[1.24]',
-    catalogImageScale: 'scale-[1.48]',
+    imageScale: 'scale-[1.06]',
+    catalogImageScale: 'scale-[1.08]',
     description: 'Rehabilitasi neuromuskular untuk pasien stroke, Parkinson, dan gangguan saraf lainnya.',
     fullDescription:
       'Pendampingan intensif pemulihan fungsi gerak, keseimbangan duduk-berdiri, koordinasi motorik halus, dan latihan jalan bagi pasien pasca-stroke iskemik maupun hemoragik, Parkinson, serta neuropati perifer.',
