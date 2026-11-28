@@ -6,7 +6,7 @@ export const BRAND = {
   tagline: 'REHAB I ENHANCE I PREVENT I WELLNESS',
   legalName: 'PT Kinetra Fisioterapi Indonesia',
   registrationNo: 'AHU-0088421-AH.01.01 Tahun 2026',
-  location: 'Jakarta & Surabaya, Indonesia',
+  location: 'Surabaya, Indonesia',
   whatsappDisplay: '081803435906',
   whatsappLink: 'https://wa.me/6281803435906',
   bookingWhatsappNumber: '62895411247365', // Nomor dummy sementara untuk form pemesanan WA

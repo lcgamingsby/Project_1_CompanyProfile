@@ -5,7 +5,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { BookingModal } from './components/BookingModal';
-import { ChatWidget } from './components/ChatWidget';
 import { HomePage } from './pages/HomePage';
 import {
   ServicesPage,
@@ -96,8 +95,6 @@ export default function App() {
           initialSelection={selectedService}
           onNotify={showToast}
         />
-
-        <ChatWidget onOpenBooking={handleOpenBooking} />
 
         {toastMessage && (
           <div

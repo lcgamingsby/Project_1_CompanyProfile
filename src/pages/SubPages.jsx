@@ -396,18 +396,10 @@ export function BlogPage({ onOpenBooking }) {
   );
 }
 
-export function ContactPage({ onNotify }) {
-  const [sent, setSent] = useState(false);
-
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    setSent(true);
-    if (onNotify) onNotify('Pesan simulasi berhasil terkirim ke tim layanan pasien!');
-  };
-
+export function ContactPage() {
   return (
     <div className="pt-28 pb-20 bg-transparent min-h-screen">
-      <div className="max-w-5xl mx-auto px-6 space-y-12">
+      <div className="max-w-4xl mx-auto px-6 space-y-12">
         <div className="text-center max-w-2xl mx-auto space-y-3">
           <WordReveal
             as="span"
@@ -428,85 +420,52 @@ export function ContactPage({ onNotify }) {
           />
         </div>
 
-        <ScrollStaggerGroup className="grid grid-cols-1 md:grid-cols-5 gap-8">
-          <div className="md:col-span-2 space-y-4">
-            <MotionCard className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-4">
-              <div className="flex items-start gap-3">
-                <Phone className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <h2 className="text-sm font-bold text-slate-800">WhatsApp Admin Resmi</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">{BRAND.whatsappDisplay}</p>
-                </div>
+        <ScrollStaggerGroup className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <MotionCard className="bg-white/95 p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-5">
+            <div className="flex items-start gap-3">
+              <Phone className="w-5 h-5 text-[#34b086] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <h2 className="text-sm font-bold text-slate-800">WhatsApp Admin Resmi</h2>
+                <a
+                  href={BRAND.whatsappLink}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs font-semibold text-pastel-gradient hover:underline mt-0.5 inline-block"
+                >
+                  {BRAND.whatsappDisplay}
+                </a>
               </div>
-              <div className="flex items-start gap-3">
-                <Mail className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <h2 className="text-sm font-bold text-slate-800">Email Dukungan</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">{BRAND.email}</p>
-                </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Mail className="w-5 h-5 text-[#34b086] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <h2 className="text-sm font-bold text-slate-800">Email Dukungan</h2>
+                <p className="text-xs text-slate-500 mt-0.5">{BRAND.email}</p>
               </div>
-              <div className="flex items-start gap-3">
-                <MapPin className="w-5 h-5 text-sky-600 shrink-0 mt-0.5" aria-hidden="true" />
-                <div>
-                  <h2 className="text-sm font-bold text-slate-800">Operasional</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Senin – Minggu, 08.00 – 20.00 WIB ({BRAND.location})
-                  </p>
-                </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <MapPin className="w-5 h-5 text-[#34b086] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <h2 className="text-sm font-bold text-slate-800">Operasional</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Senin – Minggu, 08.00 – 23.00 WIB (Surabaya)
+                </p>
               </div>
-            </MotionCard>
+            </div>
+          </MotionCard>
 
-            <MotionCard className="bg-white p-6 rounded-2xl border border-slate-100 shadow-sm space-y-2">
+          <MotionCard className="bg-white/95 p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3 flex flex-col justify-between">
+            <div className="space-y-2">
               <h2 className="text-sm font-bold text-slate-800">Ringkasan Aturan Refund 6 Jam</h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
                 Perubahan jadwal gratis maksimal 6 jam sebelum sesi dimulai. Pembatalan ≥ 6 jam
                 mendapatkan pengembalian dana 100%.
               </p>
-            </MotionCard>
-          </div>
-
-          <MotionCard
-            as="form"
-            tilt={false}
-            onSubmit={handleSubmit}
-            className="md:col-span-3 bg-white p-8 rounded-3xl border border-slate-100 shadow-sm space-y-4"
-          >
-            <h2 className="text-lg font-extrabold text-slate-800">Kirim Pesan (Dummy Form)</h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-slate-600">Nama Lengkap</span>
-                <input
-                  type="text"
-                  required
-                  placeholder="Nama Anda"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500"
-                />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs font-semibold text-slate-600">Nomor WhatsApp</span>
-                <input
-                  type="tel"
-                  required
-                  placeholder="0812xxxx"
-                  className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500"
-                />
-              </label>
             </div>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Keluhan / Pertanyaan</span>
-              <textarea
-                rows={4}
-                required
-                placeholder="Ceritakan kebutuhan fisioterapi Anda..."
-                className="w-full px-3.5 py-2.5 text-sm rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500"
-              />
-            </label>
-            <button
-              type="submit"
-              className="px-6 py-3 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 active:scale-95 text-white text-sm font-bold shadow-md hover:shadow-lg transition-all cursor-pointer"
-            >
-              {sent ? 'Terkirim ✓' : 'Kirim Pesan'}
-            </button>
+            <p className="text-[11px] text-slate-400 pt-3 border-t border-slate-100">
+              Untuk perubahan jadwal atau pertanyaan mendesak, silakan hubungi langsung melalui
+              WhatsApp Admin Resmi kami.
+            </p>
           </MotionCard>
         </ScrollStaggerGroup>
       </div>
