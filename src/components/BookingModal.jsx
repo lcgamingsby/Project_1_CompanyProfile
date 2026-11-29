@@ -107,10 +107,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
   const [chiefComplaint, setChiefComplaint] = useState('');
   const [allergyNotes, setAllergyNotes] = useState('');
 
-  const serviceOptions = useMemo(
-    () => [...SERVICES.map((s) => s.name), 'Konsultasi Fisioterapi Online'],
-    []
-  );
+  const serviceOptions = useMemo(() => SERVICES.map((s) => s.name), []);
 
   useEffect(() => {
     if (!isOpen) return;

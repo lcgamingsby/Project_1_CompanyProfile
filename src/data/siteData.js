@@ -28,11 +28,12 @@ export const SERVICES = [
     imageUrl: '/managemen_nyeri.jpg',
     imageScale: 'scale-[1.16] sm:scale-[1.04] md:scale-100',
     catalogImageScale: 'scale-[1.68]',
-    description: 'Penanganan nyeri sendi, otot, saraf kejepit, dan pemulihan pasca operasi.',
+    description:
+      'Identifikasi dan pengelolaan nyeri otot, sendi, serta saraf untuk memulihkan fungsi gerak secara optimal.',
     fullDescription:
       'Fisioterapi Manajemen Nyeri adalah layanan fisioterapi yang berfokus pada identifikasi, penanganan, dan pengelolaan nyeri akibat gangguan otot, sendi, saraf, maupun jaringan tubuh lainnya. Melalui pendekatan berbasis evidence-based practice, fisioterapi membantu mengurangi nyeri, meningkatkan fungsi gerak, serta mengembalikan kemampuan beraktivitas secara optimal.',
-    duration: '60 Menit / Sesi',
-    priceRange: 'Rp 230.000 – Rp 250.000',
+    duration: '45 – 60 Menit / Sesi',
+    priceRange: 'Rp 250.000 – Rp 300.000',
     highlights: [
       'Asesmen postur, rentang gerak sendi (ROM), dan skala nyeri',
       'Terapi manual, mobilisasi sendi, dan modalitas elektroterapi portabel',
@@ -85,11 +86,12 @@ export const SERVICES = [
     imageUrl: '/rehabilitasi_stroke_saraf.jpg',
     imageScale: 'scale-[1.06]',
     catalogImageScale: 'scale-[1.08]',
-    description: 'Rehabilitasi neuromuskular untuk pasien stroke, Parkinson, dan gangguan saraf lainnya.',
+    description:
+      'Pemulihan fungsi gerak, keseimbangan, dan kemandirian aktivitas bagi pasien stroke serta gangguan saraf.',
     fullDescription:
       'Fisioterapi Rehabilitasi Saraf merupakan layanan fisioterapi yang berfokus pada pemulihan dan optimalisasi fungsi gerak pada individu dengan gangguan sistem saraf pusat maupun saraf tepi. Melalui program rehabilitasi yang terstruktur dan disesuaikan dengan kondisi masing-masing pasien, fisioterapi bertujuan meningkatkan kekuatan otot, keseimbangan, koordinasi, kemampuan berjalan, serta kemandirian dalam melakukan aktivitas sehari-hari. Layanan ini bertujuan membantu pasien memperoleh kembali kemampuan fungsional yang terganggu akibat stroke maupun kondisi neurologis lainnya melalui program rehabilitasi yang terstruktur, individual, dan berbasis evidence-based practice.',
-    duration: '60 – 75 Menit / Sesi',
-    priceRange: 'Rp 240.000 – Rp 260.000',
+    duration: '45 – 60 Menit / Sesi',
+    priceRange: 'Rp 250.000 – Rp 300.000',
     highlights: [
       'Latihan neuro-restorasi & fasilitasi gerak fungsional bertahap',
       'Edukasi keluarga dan caregiver untuk transfer & pencegahan kaku sendi',
@@ -143,11 +145,12 @@ export const SERVICES = [
     imageUrl: '/cedera_olahraga.jpg',
     imageScale: 'scale-[1.22]',
     catalogImageScale: 'scale-[1.36]',
-    description: 'Pemulihan cedera ACL, keseleo, dan peningkatan performa atlet.',
+    description:
+      'Penanganan dan pemulihan cedera olahraga guna mengembalikan kekuatan, stabilitas, serta kesiapan berolahraga.',
     fullDescription:
       'Layanan fisioterapi yang berfokus pada pencegahan, pemeriksaan, penanganan, dan pemulihan gangguan fungsi gerak akibat aktivitas olahraga. Melalui program rehabilitasi yang terstruktur dan individual, fisioterapi bertujuan mengurangi keluhan, mengembalikan kekuatan, mobilitas, stabilitas, dan kemampuan fungsional, serta mempersiapkan individu untuk kembali beraktivitas maupun berolahraga secara aman dan optimal.',
-    duration: '60 Menit / Sesi',
-    priceRange: 'Rp 240.000 – Rp 260.000',
+    duration: '45 – 60 Menit / Sesi',
+    priceRange: 'Rp 250.000 – Rp 300.000',
     highlights: [
       'Manajemen bengkak, nyeri akut, dan penguatan otot spesifik cabang olahraga',
       'Latihan proprioseptif, kelincahan, dan pencegahan cedera berulang',
@@ -204,11 +207,12 @@ export const SERVICES = [
     imageUrl: '/rehabilitasi_lansia.jpg',
     imageScale: 'scale-[1.2]',
     catalogImageScale: 'scale-[1.28]',
-    description: 'Fisioterapi pediatrik untuk keterlambatan gerak, cerebral palsy, dan postur anak.',
+    description:
+      'Latihan kekuatan otot, keseimbangan, dan mobilitas lansia untuk mencegah jatuh serta menjaga kemandirian harian.',
     fullDescription:
       'Layanan fisioterapi yang berfokus pada pemeliharaan, peningkatan, dan pemulihan kemampuan gerak serta fungsi fisik pada individu lanjut usia. Melalui pemeriksaan fungsional dan program latihan yang disesuaikan dengan kondisi masing-masing individu, fisioterapi bertujuan menjaga kekuatan otot, meningkatkan keseimbangan, mobilitas, koordinasi, serta mengurangi risiko jatuh agar lansia dapat menjalankan aktivitas sehari-hari secara mandiri, aman, dan optimal.',
     duration: '45 – 60 Menit / Sesi',
-    priceRange: 'Rp 235.000 – Rp 260.000',
+    priceRange: 'Rp 250.000 – Rp 300.000',
     highlights: [
       'Stimulasi motorik berbasis bermain agar anak nyaman dan kooperatif',
       'Koreksi pola jalan (in-toeing, tiptoe walking) dan postur tubuh',
@@ -262,11 +266,12 @@ export const SERVICES = [
     imageUrl: '/recovery.jpg',
     imageScale: 'scale-[1.2]',
     catalogImageScale: 'scale-[1.28]',
-    description: 'Praktik Fisioterapi berupa pemulihan setelah olahraga, peningkatan kekuatan otot.',
+    description:
+      'Pemulihan kondisi fisik dan kelelahan otot pasca aktivitas berlebih agar tubuh kembali bugar secara optimal.',
     fullDescription:
       'Fisioterapi Recovery merupakan layanan fisioterapi yang berfokus pada pemulihan kondisi fisik dan fungsi gerak setelah mengalami cedera, aktivitas fisik yang berlebihan, kelelahan otot, maupun kondisi pascaoperasi. Melalui pemeriksaan, terapi manual, latihan terapeutik, dan program pemulihan yang disesuaikan dengan kebutuhan individu, Kinetra Physiotherapy membantu mengoptimalkan proses pemulihan, mengembalikan kemampuan fungsional, serta mempersiapkan tubuh untuk kembali beraktivitas secara optimal.',
-    duration: '60 Menit / Sesi',
-    priceRange: 'Rp 230.000 – Rp 250.000',
+    duration: '60 – 90 Menit / Sesi',
+    priceRange: 'Rp 300.000 – Rp 350.000',
     highlights: [
       'Skrining risiko jatuh & latihan keseimbangan dinamis yang aman',
       'Penanganan kekakuan sendi degeneratif & kelemahan otot akibat tirah baring',
@@ -315,11 +320,12 @@ export const SERVICES = [
     imageUrl: '/wellness.jpg',
     imageScale: 'scale-[1.2]',
     catalogImageScale: 'scale-[1.28]',
-    description: 'Peningkatan kekuatan sprint speed, power, agility, sweta kemampuan kembali bertanding,menjaga fleksibilitas, mobilitas, dan keseimbangan otot.',
+    description:
+      'Optimalisasi kebugaran, fleksibilitas, dan kapasitas fisik untuk menunjang aktivitas harian maupun performa olahraga.',
     fullDescription:
       'Fisioterapi Wellness & Performance merupakan layanan fisioterapi yang berfokus pada pemeliharaan kesehatan fisik, optimalisasi fungsi gerak, peningkatan kebugaran, serta pengembangan kemampuan fisik untuk mendukung aktivitas sehari-hari maupun performa olahraga. Melalui pemeriksaan kondisi fisik dan program latihan yang terstruktur serta individual, Kinetra Physiotherapy membantu individu meningkatkan kekuatan, fleksibilitas, mobilitas, keseimbangan, daya tahan, dan kapasitas fisik agar dapat menjalani aktivitas secara lebih sehat, aktif, dan optimal.',
     duration: '45 – 60 Menit / Sesi',
-    priceRange: 'Rp 240.000 – Rp 260.000',
+    priceRange: 'Rp 250.000 – Rp 300.000',
     highlights: [
       'Breathing retraining, postural drainage, dan teknik batuk efektif',
       'Pemantauan saturasi oksigen & nadi selama latihan ketahanan ringan',
@@ -377,7 +383,6 @@ export const SERVICE_PILLS = [
   { label: 'Rehabilitasi Lansia', slug: 'fisioterapi-anak' },
   { label: 'Recovery Olahraga', slug: 'fisioterapi-lansia-di-rumah' },
   { label: 'Wellness & Performance', slug: 'fisioterapi-jantung-paru' },
-  { label: 'Konsultasi Online', slug: 'konsultasi-fisioterapi-online', highlight: true },
 ];
 
 export const PROMOTIONS = [

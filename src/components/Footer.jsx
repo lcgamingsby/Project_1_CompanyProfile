@@ -52,14 +52,6 @@ export function Footer() {
                 </Link>
               </li>
             ))}
-            <li>
-              <Link
-                className="hover:text-emerald-400 transition-colors"
-                to="/layanan/konsultasi-fisioterapi-online"
-              >
-                Konsultasi Fisioterapi Online
-              </Link>
-            </li>
           </ul>
         </div>
 

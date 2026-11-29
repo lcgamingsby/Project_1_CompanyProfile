@@ -38,34 +38,11 @@ const ICON_MAP = {
 export function ServicesPage({ onOpenBooking }) {
   const { slug } = useParams();
 
-  const onlineService = {
-    id: 'srv-online',
-    name: 'Konsultasi Fisioterapi Online',
-    slug: 'konsultasi-fisioterapi-online',
-    icon: 'Video',
-    imageUrl:
-      'https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=800&q=80',
-    imageScale: 'scale-[1.08]',
-    catalogImageScale: 'scale-[1.08]',
-    description:
-      'Konsultasi jarak jauh via video call untuk asesmen awal, edukasi ergonomi, dan panduan latihan mandiri.',
-    fullDescription:
-      'Berada di luar area jangkauan homecare atau ingin berkonsultasi cepat mengenai nyeri otot/sendi? Sesi tele-fisioterapi memungkinkan fisioterapis berlisensi STR melakukan asesmen gerak visual via video serta menyusun program latihan mandiri terstruktur secara digital.',
-    duration: '30 – 45 Menit / Sesi Video',
-    priceRange: 'Rp 95.000 – Rp 135.000',
-    highlights: [
-      'Evaluasi gerak fungsional secara live lewat kamera smartphone/laptop',
-      'Program latihan rumah personal beserta panduan repetisi aman',
-      'Rangkuman catatan medis SOAP digital pasca-konsultasi',
-    ],
-  };
-
-  const allServices = [...SERVICES, onlineService];
+  const allServices = SERVICES;
   const activeService = slug ? allServices.find((s) => s.slug === slug) : null;
 
   if (slug && activeService) {
-    const DetailIcon =
-      activeService.icon === 'Video' ? Video : ICON_MAP[activeService.icon] || Activity;
+    const DetailIcon = ICON_MAP[activeService.icon] || Activity;
     return (
       <div className="pt-28 pb-20 bg-transparent min-h-screen">
         <div className="max-w-4xl mx-auto px-6 space-y-8">
@@ -94,12 +71,25 @@ export function ServicesPage({ onOpenBooking }) {
                 text={activeService.name}
               />
 
-              <WordReveal
-                as="p"
-                className="text-sm md:text-base text-slate-600 leading-relaxed"
-                stagger={0.025}
-                text={activeService.fullDescription}
-              />
+              <div className="space-y-3">
+                <WordReveal
+                  as="p"
+                  className="text-sm md:text-base text-slate-600 leading-relaxed"
+                  stagger={0.025}
+                  text={activeService.fullDescription}
+                />
+                <p className="flex items-start sm:items-center gap-2 text-xs font-medium text-slate-500 leading-relaxed pt-0.5">
+                  <ShieldCheck
+                    className="w-3.5 h-3.5 text-[#34b086] shrink-0 mt-0.5 sm:mt-0"
+                    aria-hidden="true"
+                  />
+                  <span>
+                    <strong className="font-semibold text-slate-700">Standar Mutu Klinis:</strong>{' '}
+                    Fisioterapis kompeten &amp; terverifikasi STR resmi · Dokumentasi rekam medis
+                    digital · Transparansi biaya sebelum pemesanan
+                  </span>
+                </p>
+              </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                 <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
@@ -121,75 +111,47 @@ export function ServicesPage({ onOpenBooking }) {
                 </div>
               </div>
 
-              {/* Nested Boxes Inside Main Card: Full-width 2-Column Checklist + Full-width Assurance Below */}
-              {(activeService.whoNeedsIt || activeService.assuranceBox) && (
-                <div className="space-y-5 pt-1">
-                  {activeService.whoNeedsIt && (
-                    <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
-                      <div className="space-y-1">
-                        <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient block">
-                          Indikasi Layanan
-                        </span>
-                        <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
-                          Siapa yang Membutuhkan Layanan Ini?
-                        </h2>
-                      </div>
+              {/* Nested Box Inside Main Card: Full-width 2-Column Checklist */}
+              {activeService.whoNeedsIt && (
+                <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient block">
+                      Indikasi Layanan
+                    </span>
+                    <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+                      Siapa yang Membutuhkan Layanan Ini?
+                    </h2>
+                  </div>
 
-                      <ul
-                        role="list"
-                        className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
-                          activeService.whoNeedsIt.length === 7 ||
-                          activeService.whoNeedsIt.length === 8
-                            ? 'sm:grid-rows-4 sm:grid-flow-col'
-                            : activeService.whoNeedsIt.length === 5 ||
-                                activeService.whoNeedsIt.length === 6
-                              ? 'sm:grid-rows-3 sm:grid-flow-col'
-                              : activeService.whoNeedsIt.length === 3 ||
-                                  activeService.whoNeedsIt.length === 4
-                                ? 'sm:grid-rows-2 sm:grid-flow-col'
-                                : ''
-                        }`}
+                  <ul
+                    role="list"
+                    className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
+                      activeService.whoNeedsIt.length === 7 ||
+                      activeService.whoNeedsIt.length === 8
+                        ? 'sm:grid-rows-4 sm:grid-flow-col'
+                        : activeService.whoNeedsIt.length === 5 ||
+                            activeService.whoNeedsIt.length === 6
+                          ? 'sm:grid-rows-3 sm:grid-flow-col'
+                          : activeService.whoNeedsIt.length === 3 ||
+                              activeService.whoNeedsIt.length === 4
+                            ? 'sm:grid-rows-2 sm:grid-flow-col'
+                            : ''
+                    }`}
+                  >
+                    {activeService.whoNeedsIt.map((item, idx) => (
+                      <li
+                        key={idx}
+                        className="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-emerald-100/90 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs"
                       >
-                        {activeService.whoNeedsIt.map((item, idx) => (
-                          <li
-                            key={idx}
-                            className="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-emerald-100/90 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs"
-                          >
-                            <Check
-                              strokeWidth={2.75}
-                              className="w-4 h-4 text-[#34b086] shrink-0 mt-0.5"
-                              aria-hidden="true"
-                            />
-                            <span className="font-medium">{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {activeService.assuranceBox && (
-                    <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
-                      <div className="space-y-3">
-                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200/70 text-xs font-bold w-fit">
-                          <ShieldCheck
-                            className="w-4 h-4 text-[#34b086] shrink-0"
-                            aria-hidden="true"
-                          />
-                          <span className="text-pastel-gradient">Standar Mutu &amp; Transparansi</span>
-                        </div>
-
-                        <p className="text-sm sm:text-base font-extrabold text-slate-800 leading-relaxed">
-                          {activeService.assuranceBox.primary}
-                        </p>
-                      </div>
-
-                      <div className="p-4 rounded-xl bg-white border border-emerald-100/90 shadow-2xs">
-                        <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed">
-                          {activeService.assuranceBox.secondary}
-                        </p>
-                      </div>
-                    </div>
-                  )}
+                        <Check
+                          strokeWidth={2.75}
+                          className="w-4 h-4 text-[#34b086] shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                        <span className="font-medium">{item}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 
@@ -261,7 +223,7 @@ export function ServicesPage({ onOpenBooking }) {
             as="h1"
             className="text-3xl md:text-4xl font-extrabold text-slate-800"
             stagger={0.06}
-            text="Layanan Fisioterapi Homecare & Online"
+            text="Layanan Fisioterapi Homecare"
           />
           <WordReveal
             as="p"
@@ -590,7 +552,7 @@ export function LoginPage({ onNotify }) {
   const handleDummyLogin = (e) => {
     e.preventDefault();
     if (onNotify) {
-      onNotify(`Mode Dummy ${BRAND.shortName}: Sistem autentikasi backend belum diaktifkan.`);
+      onNotify(`Portal Mitra Terapis ${BRAND.shortName}: Sistem autentikasi backend belum diaktifkan.`);
     }
   };
 
@@ -599,48 +561,62 @@ export function LoginPage({ onNotify }) {
       <ScrollStaggerGroup className="max-w-md w-full">
         <MotionCard
           tilt={false}
-          className="bg-white/95 border border-slate-100 rounded-3xl shadow-xl w-full p-8 space-y-6"
+          className="bg-white/95 border border-slate-200/80 rounded-3xl shadow-xl w-full p-8 space-y-6"
         >
           <div className="text-center space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-100 text-[11px] font-bold">
               <ShieldCheck className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-              <span className="text-pastel-gradient">Portal Pasien &amp; Mitra STR</span>
+              <span className="text-pastel-gradient">Portal Resmi Mitra Fisioterapis STR</span>
             </div>
             <WordReveal
               as="h1"
               className="text-2xl font-extrabold text-slate-800"
               stagger={0.06}
-              text={`Masuk ke ${BRAND.shortName}`}
+              text="Masuk sebagai Terapis"
             />
-            <p className="text-xs text-slate-500">
-              Pantau jadwal kunjungan homecare dan buku rekam medis SOAP digital Anda.
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Kelola jadwal kunjungan homecare, asesmen pasien, dan dokumentasi rekam medis digital
+              Kinetra Physio.
             </p>
           </div>
 
-          <form onSubmit={handleDummyLogin} className="space-y-4">
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Email atau Nomor HP</span>
+          <form method="post" action="#login-terapis" onSubmit={handleDummyLogin} className="space-y-4">
+            <div className="space-y-1">
+              <label htmlFor="therapist-identifier" className="block text-xs font-semibold text-slate-600">
+                Email Terdaftar atau Nomor STR / HP
+              </label>
               <input
+                id="therapist-identifier"
+                name="username"
                 type="text"
+                autoComplete="username"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
                 placeholder="nama@email.com"
-                className="w-full px-4 py-3 text-sm rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500"
+                className="w-full px-4 py-3 min-h-[48px] text-base rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
               />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-semibold text-slate-600">Kata Sandi</span>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="therapist-password" className="block text-xs font-semibold text-slate-600">
+                Kata Sandi
+              </label>
               <input
+                id="therapist-password"
+                name="password"
                 type="password"
+                autoComplete="current-password"
                 required
                 placeholder="••••••••"
-                className="w-full px-4 py-3 text-sm rounded-xl bg-slate-50 border border-slate-200 focus:border-sky-500"
+                className="w-full px-4 py-3 min-h-[48px] text-base rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
               />
-            </label>
+            </div>
             <button
               type="submit"
-              className="w-full py-3.5 rounded-xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 active:scale-[0.98] text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+              className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] text-white text-sm font-bold shadow-md transition-all cursor-pointer"
             >
-              Masuk (Simulasi Dummy)
+              Masuk Portal Terapis
             </button>
           </form>
 

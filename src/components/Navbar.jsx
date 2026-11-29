@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ShieldCheck } from 'lucide-react';
+import { Menu, X, ShieldCheck, Stethoscope } from 'lucide-react';
 import { BRAND } from '../data/siteData';
 
 function KinetraWordmark() {
@@ -32,7 +32,7 @@ function KinetraWordmark() {
   );
 }
 
-export function Navbar({ onOpenBooking }) {
+export function Navbar({ onOpenBooking, currentTherapist }) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
@@ -214,15 +214,17 @@ export function Navbar({ onOpenBooking }) {
           </div>
 
           <div className="hidden lg:flex items-center gap-3 xl:gap-4 lg:justify-self-end">
-            {/* <Link
-              to="/login"
-              aria-current={location.pathname === '/login' ? 'page' : undefined}
-              className={`px-5 py-2.5 bg-white border hover:bg-slate-50 text-slate-700 text-sm font-bold rounded-xl transition-all shadow-sm ${
-                location.pathname === '/login' ? 'border-sky-500 ring-2 ring-sky-100' : 'border-slate-200'
-              }`}
-            >
-              Masuk
-            </Link> */}
+            {isHomePage && (
+              <Link
+                to={currentTherapist ? '/portal-terapis' : '/login'}
+                className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
+              >
+                <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                <span className="text-pastel-gradient">
+                  {currentTherapist ? 'Dashboard Terapis' : 'Masuk Terapis'}
+                </span>
+              </Link>
+            )}
           </div>
 
           <button
@@ -353,13 +355,18 @@ export function Navbar({ onOpenBooking }) {
                 <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
                 <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
               </div>
-              {/* <Link
-                to="/login"
-                onClick={closeMobileDrawer}
-                className="block w-full text-center py-3 rounded-xl border border-slate-200 font-bold text-sm text-slate-700 hover:bg-slate-50"
-              >
-                Masuk Akun
-              </Link> */}
+              {isHomePage && (
+                <Link
+                  to={currentTherapist ? '/portal-terapis' : '/login'}
+                  onClick={closeMobileDrawer}
+                  className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
+                >
+                  <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  <span className="text-pastel-gradient">
+                    {currentTherapist ? 'Dashboard Terapis' : 'Masuk Terapis'}
+                  </span>
+                </Link>
+              )}
             </div>
           </nav>
         </div>

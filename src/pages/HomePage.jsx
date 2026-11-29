@@ -142,7 +142,7 @@ export function HomePage({ onOpenBooking }) {
           <div className="space-y-3">
             <WordReveal
               as="h1"
-              className="text-lg sm:text-2xl md:text-3xl lg:text-4xl font-extrabold tracking-tight text-slate-800 leading-snug max-w-4xl mx-auto text-balance"
+              className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl xl:text-[3.35rem] font-extrabold tracking-tight text-slate-800 leading-[1.18] max-w-5xl mx-auto text-balance"
               stagger={0.07}
               duration={0.75}
               once

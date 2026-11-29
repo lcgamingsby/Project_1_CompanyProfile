@@ -10,9 +10,17 @@ import {
   ServicesPage,
   BlogPage,
   ContactPage,
-  LoginPage,
   TherapistDetailPage,
 } from './pages/SubPages';
+import {
+  LoginTherapistPage,
+  RegisterTherapistPage,
+  TherapistDashboardPage,
+} from './pages/TherapistAuthPages';
+import {
+  getActiveTherapistSession,
+  subscribeTherapistSession,
+} from './lib/therapistAuth';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -36,6 +44,21 @@ export default function App() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [selectedService, setSelectedService] = useState(null);
   const [toastMessage, setToastMessage] = useState(null);
+  const [currentTherapist, setCurrentTherapist] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    getActiveTherapistSession().then((sessionUser) => {
+      if (active) setCurrentTherapist(sessionUser);
+    });
+    const unsubscribe = subscribeTherapistSession((sessionUser) => {
+      if (active) setCurrentTherapist(sessionUser);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   const handleOpenBooking = (serviceName = null) => {
     setSelectedService(serviceName);
@@ -56,7 +79,7 @@ export default function App() {
     <BrowserRouter>
       <ScrollManager />
       <div className="flex flex-col min-h-screen bg-pastel-page">
-        <Navbar onOpenBooking={handleOpenBooking} />
+        <Navbar onOpenBooking={handleOpenBooking} currentTherapist={currentTherapist} />
 
         <main className="flex-1">
           <Routes>
@@ -79,7 +102,46 @@ export default function App() {
             <Route path="/blog" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
             <Route path="/blog/:slug" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
             <Route path="/contact" element={<ContactPage onNotify={showToast} />} />
-            <Route path="/login" element={<LoginPage onNotify={showToast} />} />
+            <Route
+              path="/login"
+              element={
+                <LoginTherapistPage
+                  currentTherapist={currentTherapist}
+                  onAuthSuccess={setCurrentTherapist}
+                  onNotify={showToast}
+                />
+              }
+            />
+            <Route
+              path="/daftar-terapis"
+              element={
+                <RegisterTherapistPage
+                  currentTherapist={currentTherapist}
+                  onAuthSuccess={setCurrentTherapist}
+                  onNotify={showToast}
+                />
+              }
+            />
+            <Route
+              path="/register"
+              element={
+                <RegisterTherapistPage
+                  currentTherapist={currentTherapist}
+                  onAuthSuccess={setCurrentTherapist}
+                  onNotify={showToast}
+                />
+              }
+            />
+            <Route
+              path="/portal-terapis"
+              element={
+                <TherapistDashboardPage
+                  currentTherapist={currentTherapist}
+                  onLogoutSuccess={() => setCurrentTherapist(null)}
+                  onNotify={showToast}
+                />
+              }
+            />
             <Route
               path="*"
               element={<HomePage onOpenBooking={handleOpenBooking} onNotify={showToast} />}
