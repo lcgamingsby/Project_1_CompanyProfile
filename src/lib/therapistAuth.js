@@ -1,78 +1,67 @@
 import { supabase, isSupabaseConfigured } from './supabaseClient';
-
-const LOCAL_USERS_KEY = 'kinetra_local_therapists_v1';
-const LOCAL_SESSION_KEY = 'kinetra_local_therapist_session_v1';
-const localListeners = new Set();
+import {
+  assertSafeDatabaseText,
+  detectSqlInjectionAttempt,
+  deriveComboPasswordHash,
+  inspectAndValidateJwt,
+  purgeAllAuthTokensAndSession,
+} from './securityUtils';
 
 export function isValidGmailAddress(email) {
   const normalized = String(email || '').trim().toLowerCase();
+  if (normalized.length > 100 || detectSqlInjectionAttempt(normalized)) return false;
   return /^[a-z0-9._%+-]+@gmail\.com$/.test(normalized);
 }
 
 export function normalizeWhatsappNumber(raw) {
-  const digitsAndPlus = String(raw || '').trim().replace(/[^\d+]/g, '');
-  return digitsAndPlus;
+  return String(raw || '').trim().replace(/[^\d+]/g, '');
 }
 
 export function isValidWhatsappNumber(raw) {
-  const digitsOnly = String(raw || '').replace(/\D/g, '');
-  return digitsOnly.length >= 9 && digitsOnly.length <= 15;
+  if (detectSqlInjectionAttempt(raw)) return false;
+  const cleaned = normalizeWhatsappNumber(raw);
+  return /^\+?[0-9]{9,15}$/.test(cleaned);
 }
 
-async function hashPasswordSHA256(password) {
-  if (typeof window !== 'undefined' && window.crypto?.subtle) {
-    const encoder = new TextEncoder();
-    const data = encoder.encode(`kinetra-salt:${password}`);
-    const digest = await window.crypto.subtle.digest('SHA-256', data);
-    return Array.from(new Uint8Array(digest))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-  }
-  return btoa(unescape(encodeURIComponent(password)));
-}
-
-function readLocalUsers() {
-  try {
-    const raw = localStorage.getItem(LOCAL_USERS_KEY);
-    return raw ? JSON.parse(raw) : [];
-  } catch {
-    return [];
+function assertSupabaseReady() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error(
+      'Koneksi database belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY sudah diisi di .env, lalu restart terminal `npm run dev`.'
+    );
   }
 }
 
-function writeLocalUsers(users) {
-  localStorage.setItem(LOCAL_USERS_KEY, JSON.stringify(users));
-}
+async function buildVerifiedSessionProfile(session) {
+  if (!session?.access_token || !session?.user) return null;
 
-function readLocalSession() {
-  try {
-    const raw = localStorage.getItem(LOCAL_SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
+  const jwtCheck = inspectAndValidateJwt(session.access_token);
+  if (!jwtCheck.valid || jwtCheck.sub !== session.user.id) {
+    // Jika token kedaluwarsa, coba refresh satu kali sebelum memutus sesi
+    if (jwtCheck.reason === 'expired_jwt' && supabase) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      if (refreshed?.session?.access_token) {
+        const retryCheck = inspectAndValidateJwt(refreshed.session.access_token);
+        if (retryCheck.valid && retryCheck.sub === refreshed.session.user.id) {
+          return mapSupabaseUserWithJwt(refreshed.session.user, retryCheck);
+        }
+      }
+    }
+    purgeAllAuthTokensAndSession();
     return null;
   }
+
+  return mapSupabaseUserWithJwt(session.user, jwtCheck);
 }
 
-function writeLocalSession(sessionUser) {
-  if (sessionUser) {
-    localStorage.setItem(LOCAL_SESSION_KEY, JSON.stringify(sessionUser));
-  } else {
-    localStorage.removeItem(LOCAL_SESSION_KEY);
-  }
-  localListeners.forEach((cb) => cb(sessionUser));
-}
+async function mapSupabaseUserWithJwt(authUser, jwtMeta) {
+  if (!authUser || !supabase) return null;
 
-async function mapSupabaseUser(authUser) {
-  if (!authUser) return null;
-  let profile = null;
-  if (supabase) {
-    const { data } = await supabase
-      .from('therapist_profiles')
-      .select('full_name, email, whatsapp, str_number, specialty, is_verified, created_at')
-      .eq('id', authUser.id)
-      .maybeSingle();
-    profile = data;
-  }
+  const { data: profile } = await supabase
+    .from('therapist_profiles')
+    .select('full_name, email, whatsapp, str_number, specialty, is_verified, created_at')
+    .eq('id', authUser.id)
+    .maybeSingle();
+
   return {
     id: authUser.id,
     fullName: profile?.full_name || authUser.user_metadata?.full_name || 'Mitra Fisioterapis',
@@ -81,17 +70,22 @@ async function mapSupabaseUser(authUser) {
     strNumber: profile?.str_number || null,
     isVerified: Boolean(profile?.is_verified),
     createdAt: profile?.created_at || authUser.created_at,
-    provider: 'supabase',
+    jwtExpiresAt: jwtMeta?.expiresAt || null,
   };
 }
 
 export async function registerTherapist({ fullName, email, whatsapp, password }) {
-  const cleanName = String(fullName || '').trim();
-  const cleanEmail = String(email || '').trim().toLowerCase();
+  assertSupabaseReady();
+
+  const cleanName = assertSafeDatabaseText('Nama Lengkap', fullName, 120);
+  const cleanEmail = assertSafeDatabaseText('Email', email, 100).toLowerCase();
+  if (detectSqlInjectionAttempt(whatsapp)) {
+    throw new Error('Format Nomor WhatsApp ditolak oleh sistem keamanan.');
+  }
   const cleanWhatsapp = normalizeWhatsappNumber(whatsapp);
 
-  if (!cleanName) {
-    throw new Error('Nama lengkap beserta gelar wajib diisi.');
+  if (cleanName.length < 2) {
+    throw new Error('Nama lengkap beserta gelar wajib diisi dengan benar.');
   }
   if (!isValidGmailAddress(cleanEmail)) {
     throw new Error('Pendaftaran hanya menerima alamat email dengan domain @gmail.com.');
@@ -103,75 +97,65 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
     throw new Error('Kata sandi wajib memiliki panjang minimal 6 karakter.');
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signUp({
-      email: cleanEmail,
-      password,
-      options: {
-        data: {
-          full_name: cleanName,
-          whatsapp: cleanWhatsapp,
-          role: 'therapist',
-        },
+  // Enkripsi berlapis: PBKDF2-HMAC-SHA-256 + SHA-256 di sisi klien sebelum Bcrypt di server
+  const derivedPassword = await deriveComboPasswordHash(cleanEmail, password);
+
+  const { data, error } = await supabase.auth.signUp({
+    email: cleanEmail,
+    password: derivedPassword,
+    options: {
+      data: {
+        full_name: cleanName,
+        whatsapp: cleanWhatsapp,
+        role: 'therapist',
       },
-    });
+    },
+  });
 
-    if (error) {
-      if (/already registered/i.test(error.message)) {
-        throw new Error('Alamat email Gmail tersebut sudah terdaftar. Silakan masuk.');
-      }
-      throw new Error(error.message || 'Gagal mendaftarkan akun terapis.');
+  if (error) {
+    if (/already registered/i.test(error.message)) {
+      throw new Error('Alamat email Gmail tersebut sudah terdaftar. Silakan masuk.');
     }
-
-    if (data?.session && data?.user) {
-      await supabase.from('therapist_profiles').upsert(
-        {
-          id: data.user.id,
-          full_name: cleanName,
-          email: cleanEmail,
-          whatsapp: cleanWhatsapp,
-        },
-        { onConflict: 'id' }
+    if (/rate limit/i.test(error.message)) {
+      throw new Error(
+        'Batas pengiriman email verifikasi tercapai sementara. Coba beberapa saat lagi atau nonaktifkan Confirm Email di pengaturan Auth Supabase.'
       );
-      // Sign out auto-session agar pengguna diarahkan untuk login secara eksplisit di halaman /login
-      await supabase.auth.signOut();
-      return {
-        requiresEmailVerification: false,
-      };
     }
+    throw new Error(error.message || 'Gagal mendaftarkan akun terapis ke database.');
+  }
 
+  // Deteksi respons tersamar ketika Confirm Email aktif & email sudah terdaftar sebelumnya
+  if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
+    throw new Error('Alamat email Gmail tersebut sudah pernah didaftarkan. Silakan masuk atau cek kotak masuk Gmail Anda.');
+  }
+
+  if (data?.session && data?.user) {
+    await supabase.from('therapist_profiles').upsert(
+      {
+        id: data.user.id,
+        full_name: cleanName,
+        email: cleanEmail,
+        whatsapp: cleanWhatsapp,
+      },
+      { onConflict: 'id' }
+    );
+    // Hapus sesi sementara pasca-registrasi agar pengguna login resmi melalui halaman /login
+    await logoutTherapist();
     return {
-      requiresEmailVerification: true,
+      requiresEmailVerification: false,
     };
   }
 
-  // Fallback penyimpanan lokal apabila variabel .env Supabase belum diisi
-  const users = readLocalUsers();
-  if (users.some((u) => u.email === cleanEmail)) {
-    throw new Error('Alamat email Gmail tersebut sudah terdaftar. Silakan masuk.');
-  }
-
-  const passwordHash = await hashPasswordSHA256(password);
-  const newUser = {
-    id: `local-${Date.now()}`,
-    fullName: cleanName,
-    email: cleanEmail,
-    whatsapp: cleanWhatsapp,
-    passwordHash,
-    isVerified: false,
-    createdAt: new Date().toISOString(),
-    provider: 'local',
-  };
-
-  writeLocalUsers([...users, newUser]);
-
+  purgeAllAuthTokensAndSession();
   return {
-    requiresEmailVerification: false,
+    requiresEmailVerification: true,
   };
 }
 
 export async function loginTherapist({ email, password }) {
-  const cleanEmail = String(email || '').trim().toLowerCase();
+  assertSupabaseReady();
+
+  const cleanEmail = assertSafeDatabaseText('Email', email, 100).toLowerCase();
 
   if (!isValidGmailAddress(cleanEmail)) {
     throw new Error('Gunakan alamat email @gmail.com yang terdaftar.');
@@ -180,80 +164,69 @@ export async function loginTherapist({ email, password }) {
     throw new Error('Kata sandi minimal terdiri dari 6 karakter.');
   }
 
-  if (isSupabaseConfigured && supabase) {
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: cleanEmail,
-      password,
-    });
+  const derivedPassword = await deriveComboPasswordHash(cleanEmail, password);
 
-    if (error) {
-      if (/invalid login credentials/i.test(error.message)) {
-        throw new Error('Email atau kata sandi salah. Pastikan akun sudah terdaftar.');
-      }
-      if (/email not confirmed/i.test(error.message)) {
-        throw new Error('Email belum dikonfirmasi. Silakan cek kotak masuk Gmail Anda.');
-      }
-      throw new Error(error.message || 'Gagal masuk ke portal terapis.');
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email: cleanEmail,
+    password: derivedPassword,
+  });
+
+  if (error) {
+    if (/invalid login credentials/i.test(error.message)) {
+      throw new Error('Email atau kata sandi salah. Pastikan akun sudah terdaftar dan terverifikasi.');
     }
-
-    const userProfile = await mapSupabaseUser(data.user);
-    return userProfile;
+    if (/email not confirmed/i.test(error.message)) {
+      throw new Error('Email belum dikonfirmasi. Silakan klik tautan verifikasi di kotak masuk Gmail Anda.');
+    }
+    throw new Error(error.message || 'Gagal masuk ke portal terapis.');
   }
 
-  const users = readLocalUsers();
-  const matched = users.find((u) => u.email === cleanEmail);
-  if (!matched) {
-    throw new Error('Akun dengan email Gmail tersebut belum ditemukan. Silakan daftar akun terlebih dahulu.');
+  const verifiedProfile = await buildVerifiedSessionProfile(data.session);
+  if (!verifiedProfile) {
+    throw new Error('Token sesi autentikasi tidak valid. Silakan coba masuk kembali.');
   }
 
-  const passwordHash = await hashPasswordSHA256(password);
-  if (matched.passwordHash !== passwordHash) {
-    throw new Error('Kata sandi yang Anda masukkan tidak sesuai.');
-  }
+  // Catat waktu login terakhir menggunakan parameter terikat (anti-SQLi)
+  await supabase
+    .from('therapist_profiles')
+    .update({ last_login_at: new Date().toISOString() })
+    .eq('id', verifiedProfile.id);
 
-  const sessionProfile = {
-    id: matched.id,
-    fullName: matched.fullName,
-    email: matched.email,
-    whatsapp: matched.whatsapp,
-    isVerified: matched.isVerified,
-    createdAt: matched.createdAt,
-    provider: 'local',
-  };
-  writeLocalSession(sessionProfile);
-  return sessionProfile;
+  return verifiedProfile;
 }
 
 export async function logoutTherapist() {
-  if (isSupabaseConfigured && supabase) {
-    await supabase.auth.signOut();
-    return;
+  try {
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut();
+    }
+  } finally {
+    // Autoclear seluruh JWT token, sessionStorage, localStorage, dan cookie sesi
+    purgeAllAuthTokensAndSession();
   }
-  writeLocalSession(null);
 }
 
 export async function getActiveTherapistSession() {
-  if (isSupabaseConfigured && supabase) {
-    const { data } = await supabase.auth.getSession();
-    if (!data?.session?.user) return null;
-    return mapSupabaseUser(data.session.user);
-  }
-  return readLocalSession();
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data } = await supabase.auth.getSession();
+  if (!data?.session) return null;
+  return buildVerifiedSessionProfile(data.session);
 }
 
 export function subscribeTherapistSession(callback) {
-  if (isSupabaseConfigured && supabase) {
-    const { data } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session?.user) {
-        const mapped = await mapSupabaseUser(session.user);
-        callback(mapped);
-      } else {
-        callback(null);
-      }
-    });
-    return () => data.subscription.unsubscribe();
+  if (!isSupabaseConfigured || !supabase) {
+    return () => {};
   }
 
-  localListeners.add(callback);
-  return () => localListeners.delete(callback);
+  const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
+    if (event === 'SIGNED_OUT' || !session) {
+      purgeAllAuthTokensAndSession();
+      callback(null);
+      return;
+    }
+    const verified = await buildVerifiedSessionProfile(session);
+    callback(verified);
+  });
+
+  return () => data.subscription.unsubscribe();
 }

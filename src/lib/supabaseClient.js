@@ -23,11 +23,18 @@ export const isSupabaseConfigured = Boolean(
     !supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
 );
 
+const safeSessionStorage =
+  typeof window !== 'undefined' && window.sessionStorage ? window.sessionStorage : undefined;
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
+        storage: safeSessionStorage,
+        storageKey: 'kinetra_therapist_jwt_session',
         persistSession: true,
         autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: 'pkce',
       },
     })
   : null;

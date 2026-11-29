@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { BRAND, SERVICES, BOOKING_PRACTITIONERS } from '../data/siteData';
+import { sanitizeTextInput } from '../lib/securityUtils';
 
 const TIME_SLOTS_24H = [
   '08:00',
@@ -195,20 +196,20 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
   const handleSubmit = (e) => {
     e.preventDefault();
     const formElement = e.currentTarget;
-    const cleanFullName = fullName.trim();
+    const cleanFullName = sanitizeTextInput(fullName, 100);
     if (!cleanFullName) {
       setNameError('Mohon masukkan nama lengkap pasien atau pemesan.');
       if (fullNameRef.current) fullNameRef.current.focus();
       return;
     }
 
-    const cleanAge = normalizeAgeValue(age) || '-';
-    const cleanAddress = fullAddress.trim() || 'Surabaya';
-    const cleanOccupation = occupation.trim() || '-';
+    const cleanAge = sanitizeTextInput(normalizeAgeValue(age), 30) || '-';
+    const cleanAddress = sanitizeTextInput(fullAddress, 300) || 'Surabaya';
+    const cleanOccupation = sanitizeTextInput(occupation, 100) || '-';
     const cleanTime = bookingTime || '09:00';
-    const cleanComplaint = chiefComplaint.trim() || '-';
-    const cleanNotes = allergyNotes.trim()
-      ? allergyNotes.trim()
+    const cleanComplaint = sanitizeTextInput(chiefComplaint, 400) || '-';
+    const cleanNotes = sanitizeTextInput(allergyNotes, 400)
+      ? sanitizeTextInput(allergyNotes, 400)
       : 'Tidak ada riwayat penyakit penyerta / alergi / infeksius';
 
     const inquiryMessage = [

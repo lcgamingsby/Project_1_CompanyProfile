@@ -20,6 +20,7 @@ import {
   loginTherapist,
   logoutTherapist,
 } from '../lib/therapistAuth';
+import { detectSqlInjectionAttempt } from '../lib/securityUtils';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 export function RegisterTherapistPage({ currentTherapist, onNotify }) {
@@ -109,12 +110,18 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
     const nextErrors = {};
     if (!fullName.trim()) {
       nextErrors.fullName = 'Nama lengkap beserta gelar wajib diisi.';
+    } else if (detectSqlInjectionAttempt(fullName)) {
+      nextErrors.fullName = 'Input mengandung pola karakter terlarang (Anti-SQL Injection aktif).';
     }
-    if (!isValidGmailAddress(email)) {
+    if (detectSqlInjectionAttempt(email)) {
+      nextErrors.email = 'Input mengandung pola karakter terlarang (Anti-SQL Injection aktif).';
+    } else if (!isValidGmailAddress(email)) {
       nextErrors.email =
         'Wajib menggunakan alamat email berakhiran @gmail.com (contoh: nama@gmail.com).';
     }
-    if (!isValidWhatsappNumber(whatsapp)) {
+    if (detectSqlInjectionAttempt(whatsapp)) {
+      nextErrors.whatsapp = 'Input mengandung pola karakter terlarang (Anti-SQL Injection aktif).';
+    } else if (!isValidWhatsappNumber(whatsapp)) {
       nextErrors.whatsapp = 'Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).';
     }
     if (password.length < 6) {
@@ -511,7 +518,11 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
     if (submitting) return;
 
     let hasErr = false;
-    if (!isValidGmailAddress(email)) {
+    if (detectSqlInjectionAttempt(email)) {
+      setEmailError('Input ditolak oleh proteksi keamanan Anti-SQL Injection.');
+      emailRef.current?.focus();
+      hasErr = true;
+    } else if (!isValidGmailAddress(email)) {
       setEmailError('Gunakan alamat email @gmail.com yang terdaftar.');
       emailRef.current?.focus();
       hasErr = true;
@@ -720,8 +731,29 @@ export function TherapistDashboardPage({ currentTherapist, onLogoutSuccess, onNo
   useEffect(() => {
     if (!currentTherapist) {
       navigate('/login', { replace: true });
+      return undefined;
     }
-  }, [currentTherapist, navigate]);
+
+    if (currentTherapist.jwtExpiresAt) {
+      const msUntilExpiry = currentTherapist.jwtExpiresAt - Date.now();
+      if (msUntilExpiry <= 0) {
+        logoutTherapist().then(() => {
+          if (onLogoutSuccess) onLogoutSuccess();
+          navigate('/login', { replace: true });
+        });
+        return undefined;
+      }
+      const expiryTimer = setTimeout(async () => {
+        await logoutTherapist();
+        if (onLogoutSuccess) onLogoutSuccess();
+        if (onNotify) onNotify('Sesi JWT Anda telah berakhir otomatis demi keamanan.');
+        navigate('/login', { replace: true });
+      }, msUntilExpiry);
+      return () => clearTimeout(expiryTimer);
+    }
+
+    return undefined;
+  }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
 
   if (!currentTherapist) {
     return null;
