@@ -100,10 +100,14 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
   // Enkripsi berlapis: PBKDF2-HMAC-SHA-256 + SHA-256 di sisi klien sebelum Bcrypt di server
   const derivedPassword = await deriveComboPasswordHash(cleanEmail, password);
 
+  const redirectLoginUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/login?verified=1` : undefined;
+
   const { data, error } = await supabase.auth.signUp({
     email: cleanEmail,
     password: derivedPassword,
     options: {
+      emailRedirectTo: redirectLoginUrl,
       data: {
         full_name: cleanName,
         whatsapp: cleanWhatsapp,

@@ -501,11 +501,15 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const registrationSuccessBanner = location.state?.registeredEmail
-    ? location.state?.requiresEmailVerification
-      ? `Pendaftaran berhasil untuk ${location.state.registeredEmail}! Silakan konfirmasi tautan di kotak masuk Gmail Anda terlebih dahulu (bila diminta), lalu masuk di bawah ini.`
-      : `Pendaftaran akun berhasil! Silakan masuk menggunakan email ${location.state.registeredEmail} dan kata sandi Anda.`
-    : '';
+  const isVerifiedRedirect = new URLSearchParams(location.search).get('verified') === '1';
+
+  const registrationSuccessBanner = isVerifiedRedirect
+    ? 'Verifikasi email berhasil! Akun terapis Anda sudah aktif, silakan masuk menggunakan email dan kata sandi Anda.'
+    : location.state?.registeredEmail
+      ? location.state?.requiresEmailVerification
+        ? `Pendaftaran berhasil untuk ${location.state.registeredEmail}! Silakan konfirmasi tautan di kotak masuk Gmail Anda terlebih dahulu (bila diminta), lalu masuk di bawah ini.`
+        : `Pendaftaran akun berhasil! Silakan masuk menggunakan email ${location.state.registeredEmail} dan kata sandi Anda.`
+      : '';
 
   useEffect(() => {
     if (currentTherapist) {

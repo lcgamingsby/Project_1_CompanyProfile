@@ -18,9 +18,9 @@ export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
     supabasePublishableKey &&
     !isSecretKeyAccidentallyUsed &&
-    !supabaseUrl.includes('PROJECT_ID_ANDA') &&
-    !supabasePublishableKey.includes('ISI_PUBLISHABLE_KEY_ANDA') &&
-    !supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
+    !supabaseUrl.includes('euxxjibgrzqleulktsoe') &&
+    !supabasePublishableKey.includes('sb_publishable_ezYbNklXtxkkWEmyP3e1Gg_H0sPNRUX') &&
+    !supabasePublishableKey.includes('sb_publishable_ezYbNklXtxkkWEmyP3e1Gg_H0sPNRUX')
 );
 
 const safeSessionStorage =
@@ -33,8 +33,7 @@ export const supabase = isSupabaseConfigured
         storageKey: 'kinetra_therapist_jwt_session',
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
-        flowType: 'pkce',
+        detectSessionInUrl: false,
       },
     })
   : null;

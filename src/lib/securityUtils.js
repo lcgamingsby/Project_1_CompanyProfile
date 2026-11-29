@@ -51,15 +51,7 @@ function decodeBase64UrlJson(segment) {
   return JSON.parse(jsonStr);
 }
 
-/**
- * Kombo Keamanan Password Berlapis:
- * 1. Client-side: Salted SHA-256 + PBKDF2-HMAC-SHA-256 (100.000 iterasi, 256-bit)
- *    menghasilkan digest 47-byte (`kp1$<43-char-base64url>`) sehingga password asli
- *    tidak pernah dikirim dalam bentuk plaintext melalui jaringan, sekaligus muat
- *    utuh 100% di dalam batas blok 72-byte Bcrypt tanpa pemotongan bit.
- * 2. Server-side (Supabase Auth): Digest tersebut kembali di-hash menggunakan
- *    algoritma Bcrypt + random salt sebelum disimpan ke `auth.users`.
- */
+
 export async function deriveComboPasswordHash(email, rawPassword) {
   const normalizedEmail = String(email || '').trim().toLowerCase();
   const passwordStr = String(rawPassword || '');
