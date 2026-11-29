@@ -4,9 +4,11 @@ import {
   Calendar,
   Clock,
   User,
+  Users,
+  Briefcase,
   Stethoscope,
   MapPin,
-  Home,
+  Activity,
   AlertCircle,
   Send,
   X,
@@ -45,6 +47,8 @@ const TIME_SLOTS_24H = [
   '22:00',
 ];
 
+const GENDER_OPTIONS = ['Laki-laki', 'Perempuan'];
+
 function getTomorrowISO() {
   const d = new Date();
   d.setDate(d.getDate() + 1);
@@ -77,6 +81,14 @@ function formatIndonesianDate(isoDate) {
   }).format(dateObj);
 }
 
+function normalizeAgeValue(raw) {
+  const trimmed = raw.trim();
+  if (/^\d{1,3}$/.test(trimmed)) {
+    return `${trimmed} Tahun`;
+  }
+  return trimmed;
+}
+
 export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
   const dialogRef = useRef(null);
   const fullNameRef = useRef(null);
@@ -84,12 +96,15 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
 
   const [fullName, setFullName] = useState('');
   const [nameError, setNameError] = useState('');
+  const [age, setAge] = useState('');
+  const [gender, setGender] = useState(GENDER_OPTIONS[0]);
+  const [fullAddress, setFullAddress] = useState('');
+  const [occupation, setOccupation] = useState('');
   const [selectedService, setSelectedService] = useState(SERVICES[0].name);
   const [bookingDate, setBookingDate] = useState(getTomorrowISO);
   const [bookingTime, setBookingTime] = useState('09:00');
   const [practitioner, setPractitioner] = useState(BOOKING_PRACTITIONERS[0].name);
-  const [bookingType, setBookingType] = useState('homecare');
-  const [homeAddressNote, setHomeAddressNote] = useState('Surabaya');
+  const [chiefComplaint, setChiefComplaint] = useState('');
   const [allergyNotes, setAllergyNotes] = useState('');
 
   const serviceOptions = useMemo(
@@ -137,14 +152,6 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
 
   const formattedDate = useMemo(() => formatIndonesianDate(bookingDate), [bookingDate]);
 
-  const formattedBookingType = useMemo(() => {
-    if (bookingType === 'homecare') {
-      const area = homeAddressNote.trim() || 'Surabaya';
-      return `Datang ke Rumah / Homecare (${area})`;
-    }
-    return 'Datang ke Lokasi Klinik (Surabaya)';
-  }, [bookingType, homeAddressNote]);
-
   const handleNameChange = (e) => {
     const val = e.target.value;
     setFullName(val);
@@ -159,18 +166,32 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
     }
   };
 
+  const handleAgeInputChange = (e) => {
+    setAge(e.target.value);
+  };
+
+  const handleAgeBlur = () => {
+    const normalized = normalizeAgeValue(age);
+    if (normalized !== age) {
+      setAge(normalized);
+    }
+  };
+
   const resetFormToDefault = (formElement) => {
     if (formElement) {
       formElement.reset();
     }
     setFullName('');
     setNameError('');
+    setAge('');
+    setGender(GENDER_OPTIONS[0]);
+    setFullAddress('');
+    setOccupation('');
     setSelectedService(SERVICES[0].name);
     setBookingDate(getTomorrowISO());
     setBookingTime('09:00');
     setPractitioner(BOOKING_PRACTITIONERS[0].name);
-    setBookingType('homecare');
-    setHomeAddressNote('Surabaya');
+    setChiefComplaint('');
     setAllergyNotes('');
   };
 
@@ -184,25 +205,33 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
       return;
     }
 
+    const cleanAge = normalizeAgeValue(age) || '-';
+    const cleanAddress = fullAddress.trim() || 'Surabaya';
+    const cleanOccupation = occupation.trim() || '-';
     const cleanTime = bookingTime || '09:00';
+    const cleanComplaint = chiefComplaint.trim() || '-';
     const cleanNotes = allergyNotes.trim()
       ? allergyNotes.trim()
-      : 'Tidak ada riwayat alergi / catatan khusus';
+      : 'Tidak ada riwayat penyakit penyerta / alergi / infeksius';
 
     const inquiryMessage = [
       `Halo Admin ${BRAND.shortName} Physiotherapy,`,
       '',
-      `Perkenalkan, saya ${cleanFullName} ingin menanyakan ketersediaan jadwal layanan fisioterapi dengan rincian rencana pemesanan berikut:`,
+      `Perkenalkan, saya ${cleanFullName} ingin menanyakan ketersediaan jadwal layanan fisioterapi homecare dengan rincian data pasien & rencana pemesanan berikut:`,
       '',
       `• Nama Lengkap: ${cleanFullName}`,
+      `• Umur: ${cleanAge}`,
+      `• Jenis Kelamin: ${gender}`,
+      `• Alamat Lengkap: ${cleanAddress}`,
+      `• Pekerjaan: ${cleanOccupation}`,
       `• Layanan: ${selectedService}`,
       `• Hari & Tanggal: ${formattedDate}`,
       `• Jam Rencana: Pukul ${cleanTime} WIB`,
       `• Pilihan Terapis / Dokter: ${practitioner}`,
-      `• Tipe Pemesanan: ${formattedBookingType}`,
-      `• Catatan Alergi / Penting: ${cleanNotes}`,
+      `• Keluhan Utama: ${cleanComplaint}`,
+      `• Riwayat Medis / Alergi / Infeksius: ${cleanNotes}`,
       '',
-      'Apakah untuk jadwal, tipe layanan, serta terapis/dokter tersebut saat ini masih tersedia? Mohon konfirmasi ketersediaannya beserta informasi langkah pemesanan selanjutnya. Terima kasih.',
+      'Apakah untuk jadwal, layanan kunjungan rumah, serta terapis/dokter tersebut saat ini masih tersedia? Mohon konfirmasi ketersediaannya beserta informasi langkah pemesanan selanjutnya. Terima kasih.',
     ].join('\n');
 
     const waPhone = BRAND.bookingWhatsappNumber || '6281234567890';
@@ -219,12 +248,16 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
 
   const fullNameFieldId = `${baseId}-full-name`;
   const fullNameErrId = `${baseId}-full-name-err`;
+  const ageFieldId = `${baseId}-age`;
+  const addressFieldId = `${baseId}-full-address`;
+  const occupationFieldId = `${baseId}-occupation`;
   const serviceFieldId = `${baseId}-service`;
   const dateFieldId = `${baseId}-date`;
   const timeFieldId = `${baseId}-time`;
   const timeHelpId = `${baseId}-time-help`;
-  const homeAreaId = `${baseId}-home-area`;
-  const notesFieldId = `${baseId}-notes`;
+  const complaintFieldId = `${baseId}-chief-complaint`;
+  const notesFieldId = `${baseId}-medical-history`;
+  const notesHelpId = `${baseId}-medical-history-help`;
 
   return (
     <dialog
@@ -247,7 +280,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
                 Formulir Cek Ketersediaan Jadwal
               </h3>
               <p className="text-slate-500 text-xs mt-0.5">
-                Lengkapi rincian berikut untuk membuat pesan konfirmasi slot otomatis.
+                Lengkapi data kunjungan rumah berikut untuk konfirmasi jadwal otomatis via WhatsApp.
               </p>
             </div>
           </div>
@@ -267,7 +300,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
           action="#cek-jadwal"
           aria-labelledby="booking-modal-title"
           onSubmit={handleSubmit}
-          className="p-6 sm:p-8 space-y-6"
+          className="p-6 sm:p-8 space-y-5"
         >
           {/* Nama Lengkap Pasien / Pemesan */}
           <div className="space-y-1.5">
@@ -309,6 +342,126 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
             )}
           </div>
 
+          {/* Umur Pasien */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor={ageFieldId}
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+            >
+              <User className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+              <span>
+                Umur Pasien <span aria-hidden="true" className="text-rose-500">*</span>
+              </span>
+            </label>
+            <input
+              type="text"
+              id={ageFieldId}
+              name="patient_age"
+              inputMode="numeric"
+              enterKeyHint="next"
+              maxLength={30}
+              required
+              placeholder="Masukkan umur pasien (contoh: 45 Tahun)"
+              value={age}
+              onChange={handleAgeInputChange}
+              onBlur={handleAgeBlur}
+              className="w-full px-3.5 py-2.5 min-h-[48px] text-base text-slate-800 font-medium bg-slate-50 rounded-xl border border-slate-300 focus:border-[#34b086]"
+            />
+          </div>
+
+          {/* Pilihan Gender (di bawah Umur) */}
+          <fieldset className="space-y-1.5 border-0 p-0 m-0">
+            <legend className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider mb-1">
+              <Users className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+              <span>
+                Jenis Kelamin / Gender <span aria-hidden="true" className="text-rose-500">*</span>
+              </span>
+            </legend>
+            <div className="grid grid-cols-2 gap-3">
+              {GENDER_OPTIONS.map((opt) => {
+                const genderId = `${baseId}-gender-${opt}`;
+                const isSelected = gender === opt;
+                return (
+                  <div
+                    key={opt}
+                    className={`flex items-center gap-2.5 px-3.5 py-3 min-h-[48px] rounded-xl border transition-colors ${
+                      isSelected
+                        ? 'bg-emerald-50/60 border-[#43c39b]'
+                        : 'bg-slate-50/70 border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      id={genderId}
+                      name="gender"
+                      value={opt}
+                      checked={isSelected}
+                      onChange={() => setGender(opt)}
+                      className="w-4 h-4 accent-[#34b086] shrink-0 cursor-pointer"
+                    />
+                    <label
+                      htmlFor={genderId}
+                      className="flex-1 text-sm font-bold text-slate-800 cursor-pointer"
+                    >
+                      {opt}
+                    </label>
+                  </div>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Alamat Lengkap (di bawah Gender) */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor={addressFieldId}
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+            >
+              <MapPin className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+              <span>
+                Alamat Lengkap <span aria-hidden="true" className="text-rose-500">*</span>
+              </span>
+            </label>
+            <textarea
+              id={addressFieldId}
+              name="full_address"
+              rows={2}
+              autoComplete="street-address"
+              maxLength={300}
+              required
+              value={fullAddress}
+              onChange={(e) => setFullAddress(e.target.value)}
+              placeholder="Contoh: Jl. Dharmawangsa No. 14, Kel. Airlangga, Kec. Gubeng, Surabaya"
+              className="w-full px-3.5 py-2.5 text-base text-slate-800 bg-slate-50 rounded-xl border border-slate-300 focus:border-[#34b086] resize-y"
+            />
+          </div>
+
+          {/* Pekerjaan (di bawah Alamat Lengkap) */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor={occupationFieldId}
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+            >
+              <Briefcase className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+              <span>
+                Pekerjaan <span aria-hidden="true" className="text-rose-500">*</span>
+              </span>
+            </label>
+            <input
+              type="text"
+              id={occupationFieldId}
+              name="occupation"
+              autoComplete="organization-title"
+              enterKeyHint="next"
+              maxLength={100}
+              required
+              value={occupation}
+              onChange={(e) => setOccupation(e.target.value)}
+              placeholder="Contoh: Karyawan Swasta, Wiraswasta, Ibu Rumah Tangga, Pelajar/Atlet"
+              className="w-full px-3.5 py-2.5 min-h-[48px] text-base text-slate-800 font-medium bg-slate-50 rounded-xl border border-slate-300 focus:border-[#34b086]"
+            />
+          </div>
+
           {/* Kategori Layanan (6+ options -> <select>) */}
           <div className="space-y-1.5">
             <label
@@ -333,7 +486,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
             </select>
           </div>
 
-          {/* 1 & 2. Pilihan Hari/Kalender & Jam (Format 24-Jam 08:00 – 22:00) */}
+          {/* Pilihan Hari/Kalender & Jam (Format 24-Jam 08:00 – 22:00) */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <label
@@ -391,7 +544,7 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
             </div>
           </div>
 
-          {/* 3. Pilihan Terapis atau Dokter (3 Opsi -> Radio Group per Decision Matrix) */}
+          {/* Pilihan Terapis atau Dokter (3 Opsi -> Radio Group) */}
           <fieldset className="space-y-2 border-0 p-0 m-0">
             <legend className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
               <Stethoscope className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
@@ -431,106 +584,50 @@ export function BookingModal({ isOpen, onClose, initialSelection, onNotify }) {
             </div>
           </fieldset>
 
-          {/* 4. Tipe Pemesanan: Datang ke Rumah vs Datang ke Lokasi (Surabaya) */}
-          <fieldset className="space-y-2.5 border-0 p-0 m-0">
-            <legend className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              <MapPin className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+          {/* Keluhan Utama (sebelum Riwayat Medis / Alergi) */}
+          <div className="space-y-1.5">
+            <label
+              htmlFor={complaintFieldId}
+              className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+            >
+              <Activity className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
               <span>
-                Tipe Pemesanan <span aria-hidden="true" className="text-rose-500">*</span>
+                Keluhan Utama <span aria-hidden="true" className="text-rose-500">*</span>
               </span>
-            </legend>
+            </label>
+            <textarea
+              id={complaintFieldId}
+              name="chief_complaint"
+              rows={2}
+              required
+              value={chiefComplaint}
+              onChange={(e) => setChiefComplaint(e.target.value)}
+              placeholder="Contoh: Nyeri pinggang bawah menjalar ke paha kanan sejak 2 minggu lalu saat membungkuk..."
+              className="w-full px-3.5 py-2.5 text-base text-slate-800 bg-slate-50 rounded-xl border border-slate-300 focus:border-[#34b086] resize-y"
+            />
+          </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div
-                className={`flex items-start gap-2.5 p-3.5 rounded-xl border transition-colors ${
-                  bookingType === 'homecare'
-                    ? 'bg-emerald-50/60 border-[#43c39b]'
-                    : 'bg-slate-50/70 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <input
-                  type="radio"
-                  id={`${baseId}-type-home`}
-                  name="booking_type"
-                  value="homecare"
-                  checked={bookingType === 'homecare'}
-                  onChange={() => setBookingType('homecare')}
-                  className="mt-0.5 w-4 h-4 accent-[#34b086] shrink-0 cursor-pointer"
-                />
-                <label htmlFor={`${baseId}-type-home`} className="cursor-pointer leading-snug">
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-                    <Home className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-                    <span>Datang ke Rumah</span>
-                  </span>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
-                    Terapis berkunjung ke alamat Anda (Surabaya)
-                  </span>
-                </label>
-              </div>
-
-              <div
-                className={`flex items-start gap-2.5 p-3.5 rounded-xl border transition-colors ${
-                  bookingType === 'clinic'
-                    ? 'bg-emerald-50/60 border-[#43c39b]'
-                    : 'bg-slate-50/70 border-slate-300 hover:bg-slate-50'
-                }`}
-              >
-                <input
-                  type="radio"
-                  id={`${baseId}-type-clinic`}
-                  name="booking_type"
-                  value="clinic"
-                  checked={bookingType === 'clinic'}
-                  onChange={() => setBookingType('clinic')}
-                  className="mt-0.5 w-4 h-4 accent-[#34b086] shrink-0 cursor-pointer"
-                />
-                <label htmlFor={`${baseId}-type-clinic`} className="cursor-pointer leading-snug">
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-slate-800">
-                    <MapPin className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-                    <span>Datang ke Lokasi</span>
-                  </span>
-                  <span className="block text-[11px] text-slate-500 mt-0.5">
-                    Kunjungan ke cabang klinik: Surabaya
-                  </span>
-                </label>
-              </div>
-            </div>
-
-            {bookingType === 'homecare' && (
-              <div className="pt-1 space-y-1">
-                <label htmlFor={homeAreaId} className="block text-xs font-semibold text-slate-600">
-                  Area / Kecamatan Rumah (Surabaya)
-                </label>
-                <input
-                  type="text"
-                  id={homeAreaId}
-                  name="home_area"
-                  autoComplete="address-level2"
-                  value={homeAddressNote}
-                  onChange={(e) => setHomeAddressNote(e.target.value)}
-                  placeholder="Contoh: Surabaya Timur / Gubeng"
-                  className="w-full px-3.5 py-2.5 min-h-[46px] text-base text-slate-800 bg-slate-50 rounded-xl border border-slate-300 focus:border-[#34b086]"
-                />
-              </div>
-            )}
-          </fieldset>
-
-          {/* 5. Catatan Alergi atau Catatan Penting */}
+          {/* Riwayat Penyakit / Alergi / Infeksius */}
           <div className="space-y-1.5">
             <label
               htmlFor={notesFieldId}
               className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
             >
-              <AlertCircle className="w-3.5 h-3.5 text-amber-500" aria-hidden="true" />
-              <span>Catatan Alergi / Catatan Medis Penting (Opsional)</span>
+              <AlertCircle className="w-3.5 h-3.5 text-amber-500 shrink-0" aria-hidden="true" />
+              <span>Riwayat Medis, Alergi &amp; Penyakit Infeksius (Opsional)</span>
             </label>
+            <span id={notesHelpId} className="block text-[11px] text-slate-500 leading-relaxed">
+              Cantumkan riwayat penyakit penyerta (terkait keluhan maupun tidak), alergi, atau
+              kondisi infeksius (seperti TB, HIV, Hepatitis, dll.).
+            </span>
             <textarea
               id={notesFieldId}
-              name="allergy_notes"
+              name="medical_history"
               rows={2}
+              aria-describedby={notesHelpId}
               value={allergyNotes}
               onChange={(e) => setAllergyNotes(e.target.value)}
-              placeholder="Contoh: Alergi gel dingin/plester kinesio, riwayat pasang pen lutut kiri, atau tekanan darah tinggi..."
+              placeholder="Contoh: Tidak ada / Riwayat hipertensi, diabetes, TB dalam pengobatan, alergi plester kinesio, atau pasca pasang pen..."
               className="w-full px-3.5 py-2.5 text-base text-slate-800 bg-slate-50 rounded-xl border border-slate-300 focus:border-[#34b086] resize-y"
             />
           </div>

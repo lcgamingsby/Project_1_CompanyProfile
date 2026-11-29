@@ -9,9 +9,9 @@ export const BRAND = {
   location: 'Surabaya, Indonesia',
   whatsappDisplay: '081803435906',
   whatsappLink: 'https://wa.me/6281803435906',
-  bookingWhatsappNumber: '62895411247365', // Nomor dummy sementara untuk form pemesanan WA
+  bookingWhatsappNumber: '6281803435906',
   //notificationNumber: '+62 851-0000-4567',
-  email: 'care@kinetra.id',
+  email: 'physiokinetra.id@gmail.com',
 };
 
 export const HERO_STATS = [
@@ -30,13 +30,51 @@ export const SERVICES = [
     catalogImageScale: 'scale-[1.68]',
     description: 'Penanganan nyeri sendi, otot, saraf kejepit, dan pemulihan pasca operasi.',
     fullDescription:
-      'Program rehabilitasi muskuloskeletal terarah di rumah untuk mengatasi HNP (saraf kejepit), nyeri punggung bawah (low back pain), nyeri leher, frozen shoulder, osteoarthritis lutut, hingga pemulihan pasca operasi ortopedi.',
+      'Fisioterapi Manajemen Nyeri adalah layanan fisioterapi yang berfokus pada identifikasi, penanganan, dan pengelolaan nyeri akibat gangguan otot, sendi, saraf, maupun jaringan tubuh lainnya. Melalui pendekatan berbasis evidence-based practice, fisioterapi membantu mengurangi nyeri, meningkatkan fungsi gerak, serta mengembalikan kemampuan beraktivitas secara optimal.',
     duration: '60 Menit / Sesi',
     priceRange: 'Rp 230.000 – Rp 250.000',
     highlights: [
       'Asesmen postur, rentang gerak sendi (ROM), dan skala nyeri',
       'Terapi manual, mobilisasi sendi, dan modalitas elektroterapi portabel',
       'Program latihan mandiri di rumah terpantau lewat rekam medis SOAP',
+    ],
+    whoNeedsIt: [
+      'Gangguan nyeri otot, sendi, maupun jaringan tubuh lainnya.',
+      'Efek nyeri menjalar dan kesemutan pada tangan atau kaki.',
+      'Nyeri dan kaku tangan atau kaki, nyeri hilang timbul.',
+    ],
+    assuranceBox: {
+      primary:
+        'Semua fisioterapis terverifikasi STR · rekam medis digital · harga tampil sebelum memesan',
+      secondary:
+        'Fisioterapis kompeten dan terverifikasi · Dokumentasi medis digital · Transparansi biaya sebelum pemesanan',
+    },
+    sessionSteps: [
+      {
+        title: 'Pemeriksaan dan Asesmen Fisioterapi',
+        description:
+          'Fisioterapis melakukan pemeriksaan menyeluruh terhadap keluhan, kekuatan otot, mobilitas sendi, keseimbangan, serta kemampuan fungsional untuk mengetahui kebutuhan dan kondisi pasien.',
+      },
+      {
+        title: 'Program Terapi Personal',
+        description:
+          'Setiap pasien mendapatkan program fisioterapi yang disesuaikan dengan hasil pemeriksaan, tujuan pemulihan, kondisi fisik, dan kebutuhan aktivitas sehari-hari.',
+      },
+      {
+        title: 'Intervensi dan Latihan Terapeutik',
+        description:
+          'Pelaksanaan terapi melalui latihan terapeutik, terapi manual, edukasi, dan modalitas fisioterapi sesuai indikasi untuk membantu mengoptimalkan fungsi gerak.',
+      },
+      {
+        title: 'Edukasi dan Pendampingan',
+        description:
+          'Pasien dan keluarga mendapatkan edukasi mengenai kondisi, aktivitas yang dianjurkan, strategi pengelolaan keluhan, serta latihan mandiri di rumah.',
+      },
+      {
+        title: 'Evaluasi dan Monitoring Progres',
+        description:
+          'Perkembangan pasien didokumentasikan melalui rekam medis digital dan dievaluasi secara berkala untuk menyesuaikan program terapi berdasarkan hasil yang dicapai.',
+      },
     ],
   },
   {
@@ -49,13 +87,52 @@ export const SERVICES = [
     catalogImageScale: 'scale-[1.08]',
     description: 'Rehabilitasi neuromuskular untuk pasien stroke, Parkinson, dan gangguan saraf lainnya.',
     fullDescription:
-      'Pendampingan intensif pemulihan fungsi gerak, keseimbangan duduk-berdiri, koordinasi motorik halus, dan latihan jalan bagi pasien pasca-stroke iskemik maupun hemoragik, Parkinson, serta neuropati perifer.',
+      'Fisioterapi Rehabilitasi Saraf merupakan layanan fisioterapi yang berfokus pada pemulihan dan optimalisasi fungsi gerak pada individu dengan gangguan sistem saraf pusat maupun saraf tepi. Melalui program rehabilitasi yang terstruktur dan disesuaikan dengan kondisi masing-masing pasien, fisioterapi bertujuan meningkatkan kekuatan otot, keseimbangan, koordinasi, kemampuan berjalan, serta kemandirian dalam melakukan aktivitas sehari-hari. Layanan ini bertujuan membantu pasien memperoleh kembali kemampuan fungsional yang terganggu akibat stroke maupun kondisi neurologis lainnya melalui program rehabilitasi yang terstruktur, individual, dan berbasis evidence-based practice.',
     duration: '60 – 75 Menit / Sesi',
     priceRange: 'Rp 240.000 – Rp 260.000',
     highlights: [
       'Latihan neuro-restorasi & fasilitasi gerak fungsional bertahap',
       'Edukasi keluarga dan caregiver untuk transfer & pencegahan kaku sendi',
       'Evaluasi progres mingguan terstruktur di buku SOAP digital',
+    ],
+    whoNeedsIt: [
+      'Kelemahan atau kelumpuhan anggota gerak pada satu sisi tubuh (hemiparesis/hemiplegia).',
+      'Gangguan keseimbangan, koordinasi, dan pola berjalan.',
+      'Gangguan fungsi gerak dan kontrol tubuh setelah cedera kepala.',
+      'Gangguan neurologis atau saraf lainnya.',
+    ],
+    assuranceBox: {
+      primary:
+        'Semua fisioterapis terverifikasi STR · rekam medis digital · harga tampil sebelum memesan',
+      secondary:
+        'Fisioterapis kompeten dan terverifikasi · Dokumentasi medis digital · Transparansi biaya sebelum pemesanan',
+    },
+    sessionSteps: [
+      {
+        title: 'Pemeriksaan dan Asesmen Fisioterapi',
+        description:
+          'Fisioterapis melakukan pemeriksaan menyeluruh terhadap keluhan, kekuatan otot, mobilitas sendi, keseimbangan, serta kemampuan fungsional untuk mengetahui kebutuhan dan kondisi pasien.',
+      },
+      {
+        title: 'Program Terapi Personal',
+        description:
+          'Setiap pasien mendapatkan program fisioterapi yang disesuaikan dengan hasil pemeriksaan, tujuan pemulihan, kondisi fisik, dan kebutuhan aktivitas sehari-hari.',
+      },
+      {
+        title: 'Intervensi dan Latihan Terapeutik',
+        description:
+          'Pelaksanaan terapi melalui latihan terapeutik, terapi manual, edukasi, dan modalitas fisioterapi sesuai indikasi untuk membantu mengoptimalkan fungsi gerak.',
+      },
+      {
+        title: 'Edukasi dan Pendampingan',
+        description:
+          'Pasien dan keluarga mendapatkan edukasi mengenai kondisi, aktivitas yang dianjurkan, strategi pengelolaan keluhan, serta latihan mandiri di rumah.',
+      },
+      {
+        title: 'Evaluasi dan Monitoring Progres',
+        description:
+          'Perkembangan pasien didokumentasikan melalui rekam medis digital dan dievaluasi secara berkala untuk menyesuaikan program terapi berdasarkan hasil yang dicapai.',
+      },
     ],
   },
   {
@@ -68,13 +145,55 @@ export const SERVICES = [
     catalogImageScale: 'scale-[1.36]',
     description: 'Pemulihan cedera ACL, keseleo, dan peningkatan performa atlet.',
     fullDescription:
-      'Penanganan spesifik cedera olahraga akut maupun kronis seperti rekonstruksi pasca-ACL, sprain pergelangan kaki, strain hamstring, runner’s knee, dan program return-to-sport berbasis bukti klinis.',
+      'Layanan fisioterapi yang berfokus pada pencegahan, pemeriksaan, penanganan, dan pemulihan gangguan fungsi gerak akibat aktivitas olahraga. Melalui program rehabilitasi yang terstruktur dan individual, fisioterapi bertujuan mengurangi keluhan, mengembalikan kekuatan, mobilitas, stabilitas, dan kemampuan fungsional, serta mempersiapkan individu untuk kembali beraktivitas maupun berolahraga secara aman dan optimal.',
     duration: '60 Menit / Sesi',
     priceRange: 'Rp 240.000 – Rp 260.000',
     highlights: [
       'Manajemen bengkak, nyeri akut, dan penguatan otot spesifik cabang olahraga',
       'Latihan proprioseptif, kelincahan, dan pencegahan cedera berulang',
       'Tes kesiapan fungsional sebelum kembali berolahraga penuh',
+    ],
+    whoNeedsItColumns: 2,
+    whoNeedsIt: [
+      'Cedera otot (muscle strain), cedera ligamen dan meniskus lutut.',
+      'Sprain atau keseleo pergelangan kaki.',
+      'Nyeri bahu dan cedera setelah olahraga.',
+      'Nyeri lutut akibat aktivitas olahraga.',
+      'Cedera akibat penggunaan berlebihan (overuse injury).',
+      'Rehabilitasi pascaoperasi ortopedi dan olahraga.',
+    ],
+    assuranceBox: {
+      primary:
+        'Semua fisioterapis terverifikasi STR · rekam medis digital · harga tampil sebelum memesan',
+      secondary:
+        'Fisioterapis kompeten dan terverifikasi · Dokumentasi medis digital · Transparansi biaya sebelum pemesanan',
+    },
+    sessionSteps: [
+      {
+        title: 'Pemeriksaan dan Asesmen Fisioterapi',
+        description:
+          'Fisioterapis melakukan pemeriksaan menyeluruh terhadap keluhan, kekuatan otot, mobilitas sendi, keseimbangan, serta kemampuan fungsional untuk mengetahui kebutuhan dan kondisi pasien.',
+      },
+      {
+        title: 'Program Terapi Personal',
+        description:
+          'Setiap pasien mendapatkan program fisioterapi yang disesuaikan dengan hasil pemeriksaan, tujuan pemulihan, kondisi fisik, dan kebutuhan aktivitas sehari-hari.',
+      },
+      {
+        title: 'Intervensi dan Latihan Terapeutik',
+        description:
+          'Pelaksanaan terapi melalui latihan terapeutik, terapi manual, edukasi, dan modalitas fisioterapi sesuai indikasi untuk membantu mengoptimalkan fungsi gerak.',
+      },
+      {
+        title: 'Edukasi dan Pendampingan',
+        description:
+          'Pasien dan keluarga mendapatkan edukasi mengenai kondisi, aktivitas yang dianjurkan, strategi pengelolaan keluhan, serta latihan mandiri di rumah.',
+      },
+      {
+        title: 'Evaluasi dan Monitoring Progres',
+        description:
+          'Perkembangan pasien didokumentasikan melalui rekam medis digital dan dievaluasi secara berkala untuk menyesuaikan program terapi berdasarkan hasil yang dicapai.',
+      },
     ],
   },
   {
@@ -87,13 +206,52 @@ export const SERVICES = [
     catalogImageScale: 'scale-[1.28]',
     description: 'Fisioterapi pediatrik untuk keterlambatan gerak, cerebral palsy, dan postur anak.',
     fullDescription:
-      'Pendekatan fisioterapi pediatrik yang ramah dan menyenangkan di lingkungan rumah yang familiar bagi si kecil untuk mendukung milestone motorik kasar, koreksi postur (skoliosis/flat foot), tortikolis, dan cerebral palsy.',
+      'Layanan fisioterapi yang berfokus pada pemeliharaan, peningkatan, dan pemulihan kemampuan gerak serta fungsi fisik pada individu lanjut usia. Melalui pemeriksaan fungsional dan program latihan yang disesuaikan dengan kondisi masing-masing individu, fisioterapi bertujuan menjaga kekuatan otot, meningkatkan keseimbangan, mobilitas, koordinasi, serta mengurangi risiko jatuh agar lansia dapat menjalankan aktivitas sehari-hari secara mandiri, aman, dan optimal.',
     duration: '45 – 60 Menit / Sesi',
     priceRange: 'Rp 235.000 – Rp 260.000',
     highlights: [
       'Stimulasi motorik berbasis bermain agar anak nyaman dan kooperatif',
       'Koreksi pola jalan (in-toeing, tiptoe walking) dan postur tubuh',
       'Panduan stimulasi harian praktis untuk orang tua di rumah',
+    ],
+    whoNeedsIt: [
+      'Penurunan kekuatan otot (muscle weakness).',
+      'Gangguan keseimbangan dan risiko jatuh.',
+      'Kesulitan berjalan dan berpindah posisi.',
+      'Penurunan kemampuan aktivitas sehari-hari (ADL).',
+    ],
+    assuranceBox: {
+      primary:
+        'Semua fisioterapis terverifikasi STR · rekam medis digital · harga tampil sebelum memesan',
+      secondary:
+        'Fisioterapis kompeten dan terverifikasi · Dokumentasi medis digital · Transparansi biaya sebelum pemesanan',
+    },
+    sessionSteps: [
+      {
+        title: 'Pemeriksaan dan Asesmen Fisioterapi',
+        description:
+          'Fisioterapis melakukan pemeriksaan menyeluruh terhadap keluhan, kekuatan otot, mobilitas sendi, keseimbangan, serta kemampuan fungsional untuk mengetahui kebutuhan dan kondisi pasien.',
+      },
+      {
+        title: 'Program Terapi Personal',
+        description:
+          'Setiap pasien mendapatkan program fisioterapi yang disesuaikan dengan hasil pemeriksaan, tujuan pemulihan, kondisi fisik, dan kebutuhan aktivitas sehari-hari.',
+      },
+      {
+        title: 'Intervensi dan Latihan Terapeutik',
+        description:
+          'Pelaksanaan terapi melalui latihan terapeutik, terapi manual, edukasi, dan modalitas fisioterapi sesuai indikasi untuk membantu mengoptimalkan fungsi gerak.',
+      },
+      {
+        title: 'Edukasi dan Pendampingan',
+        description:
+          'Pasien dan keluarga mendapatkan edukasi mengenai kondisi, aktivitas yang dianjurkan, strategi pengelolaan keluhan, serta latihan mandiri di rumah.',
+      },
+      {
+        title: 'Evaluasi dan Monitoring Progres',
+        description:
+          'Perkembangan pasien didokumentasikan melalui rekam medis digital dan dievaluasi secara berkala untuk menyesuaikan program terapi berdasarkan hasil yang dicapai.',
+      },
     ],
   },
   {
@@ -106,13 +264,47 @@ export const SERVICES = [
     catalogImageScale: 'scale-[1.28]',
     description: 'Praktik Fisioterapi berupa pemulihan setelah olahraga, peningkatan kekuatan otot.',
     fullDescription:
-      'Layanan fisioterapi geriatri untuk membantu orang tua tercinta tetap mandiri, aktif, dan aman beraktivitas di rumah melalui latihan kekuatan otot tungkai, latihan keseimbangan, dan modifikasi ergonomi ruang.',
+      'Fisioterapi Recovery merupakan layanan fisioterapi yang berfokus pada pemulihan kondisi fisik dan fungsi gerak setelah mengalami cedera, aktivitas fisik yang berlebihan, kelelahan otot, maupun kondisi pascaoperasi. Melalui pemeriksaan, terapi manual, latihan terapeutik, dan program pemulihan yang disesuaikan dengan kebutuhan individu, Kinetra Physiotherapy membantu mengoptimalkan proses pemulihan, mengembalikan kemampuan fungsional, serta mempersiapkan tubuh untuk kembali beraktivitas secara optimal.',
     duration: '60 Menit / Sesi',
     priceRange: 'Rp 230.000 – Rp 250.000',
     highlights: [
       'Skrining risiko jatuh & latihan keseimbangan dinamis yang aman',
       'Penanganan kekakuan sendi degeneratif & kelemahan otot akibat tirah baring',
       'Saran penataan lingkungan rumah ramah lansia',
+    ],
+    whoNeedsIt: ['Kelelahan otot akibat aktivitas atau olahraga.'],
+    assuranceBox: {
+      primary:
+        'Semua fisioterapis terverifikasi STR · rekam medis digital · harga tampil sebelum memesan',
+      secondary:
+        'Fisioterapis kompeten dan terverifikasi · Dokumentasi medis digital · Transparansi biaya sebelum pemesanan',
+    },
+    sessionSteps: [
+      {
+        title: 'Pemeriksaan dan Asesmen Fisioterapi',
+        description:
+          'Fisioterapis melakukan pemeriksaan menyeluruh terhadap keluhan, kekuatan otot, mobilitas sendi, keseimbangan, serta kemampuan fungsional untuk mengetahui kebutuhan dan kondisi pasien.',
+      },
+      {
+        title: 'Program Terapi Personal',
+        description:
+          'Setiap pasien mendapatkan program fisioterapi yang disesuaikan dengan hasil pemeriksaan, tujuan pemulihan, kondisi fisik, dan kebutuhan aktivitas sehari-hari.',
+      },
+      {
+        title: 'Intervensi dan Latihan Terapeutik',
+        description:
+          'Pelaksanaan terapi melalui intervensi massage/pijat dan modalitas fisioterapi sesuai indikasi untuk membantu mengoptimalkan fungsi gerak.',
+      },
+      {
+        title: 'Edukasi dan Pendampingan',
+        description:
+          'Pasien dan keluarga mendapatkan edukasi mengenai kondisi, aktivitas yang dianjurkan, strategi pengelolaan keluhan, serta latihan mandiri di rumah.',
+      },
+      {
+        title: 'Evaluasi dan Monitoring Progres',
+        description:
+          'Perkembangan pasien didokumentasikan melalui rekam medis digital dan dievaluasi secara berkala untuk menyesuaikan program terapi berdasarkan hasil yang dicapai.',
+      },
     ],
   },
   {
@@ -125,13 +317,55 @@ export const SERVICES = [
     catalogImageScale: 'scale-[1.28]',
     description: 'Peningkatan kekuatan sprint speed, power, agility, sweta kemampuan kembali bertanding,menjaga fleksibilitas, mobilitas, dan keseimbangan otot.',
     fullDescription:
-      'Terapi latihan pernapasan, pembersihan jalan napas (chest physiotherapy), dan peningkatan daya tahan kardiorespirasi bertahap untuk pasien PPOK, asma, pemulihan pasca-pneumonia, maupun pasca-bedah jantung.',
+      'Fisioterapi Wellness & Performance merupakan layanan fisioterapi yang berfokus pada pemeliharaan kesehatan fisik, optimalisasi fungsi gerak, peningkatan kebugaran, serta pengembangan kemampuan fisik untuk mendukung aktivitas sehari-hari maupun performa olahraga. Melalui pemeriksaan kondisi fisik dan program latihan yang terstruktur serta individual, Kinetra Physiotherapy membantu individu meningkatkan kekuatan, fleksibilitas, mobilitas, keseimbangan, daya tahan, dan kapasitas fisik agar dapat menjalani aktivitas secara lebih sehat, aktif, dan optimal.',
     duration: '45 – 60 Menit / Sesi',
     priceRange: 'Rp 240.000 – Rp 260.000',
     highlights: [
       'Breathing retraining, postural drainage, dan teknik batuk efektif',
       'Pemantauan saturasi oksigen & nadi selama latihan ketahanan ringan',
       'Peningkatan kapasitas aktivitas harian tanpa mudah sesak',
+    ],
+    whoNeedsIt: [
+      'Individu yang ingin menjaga kesehatan dan kebugaran tubuh.',
+      'Pekerja dengan aktivitas duduk atau aktivitas berulang.',
+      'Individu yang ingin meningkatkan kekuatan dan fleksibilitas otot.',
+      'Penggemar olahraga dan aktivitas fisik.',
+      'Atlet yang ingin meningkatkan kapasitas dan performa fisik.',
+      'Individu yang ingin mencegah risiko cedera saat beraktivitas.',
+      'Individu yang ingin kembali aktif setelah menyelesaikan rehabilitasi.',
+    ],
+    assuranceBox: {
+      primary:
+        'Semua fisioterapis terverifikasi STR · rekam medis digital · harga tampil sebelum memesan',
+      secondary:
+        'Fisioterapis kompeten dan terverifikasi · Dokumentasi medis digital · Transparansi biaya sebelum pemesanan',
+    },
+    sessionSteps: [
+      {
+        title: 'Pemeriksaan dan Asesmen Fisioterapi',
+        description:
+          'Fisioterapis melakukan pemeriksaan menyeluruh terhadap keluhan, kekuatan otot, mobilitas sendi, keseimbangan, serta kemampuan fungsional untuk mengetahui kebutuhan dan kondisi pasien.',
+      },
+      {
+        title: 'Program Terapi Personal',
+        description:
+          'Setiap pasien mendapatkan program fisioterapi yang disesuaikan dengan hasil pemeriksaan, tujuan pemulihan, kondisi fisik, dan kebutuhan aktivitas sehari-hari.',
+      },
+      {
+        title: 'Intervensi dan Latihan Terapeutik',
+        description:
+          'Pelaksanaan terapi melalui latihan terapeutik, terapi manual, edukasi, dan modalitas fisioterapi sesuai indikasi untuk membantu mengoptimalkan fungsi gerak.',
+      },
+      {
+        title: 'Edukasi dan Pendampingan',
+        description:
+          'Pasien dan keluarga mendapatkan edukasi mengenai kondisi, aktivitas yang dianjurkan, strategi pengelolaan keluhan, serta latihan mandiri di rumah.',
+      },
+      {
+        title: 'Evaluasi dan Monitoring Progres',
+        description:
+          'Perkembangan pasien didokumentasikan melalui rekam medis digital dan dievaluasi secara berkala untuk menyesuaikan program terapi berdasarkan hasil yang dicapai.',
+      },
     ],
   },
 ];
@@ -487,18 +721,10 @@ export const MAIN_FEATURES = [
     description:
       'Sesi fisioterapi dilakukan dengan nyaman di rumah Anda. Menghemat waktu perjalanan dan energi pasien, terutama bagi lansia atau pasca-stroke.',
   },
-  {
-    id: 'feat-2',
-    emoji: '📄',
-    badgeBg: 'bg-amber-100 text-amber-600',
-    title: 'Buku Rekam Medis SOAP',
-    description:
-      'Lacak setiap perkembangan sendi, skala nyeri, dan latihan motorik secara berkala lewat laporan medis standar klinis pasca-terapi yang terdokumentasi secara digital.',
-  },
 ];
 
 export const GOOGLE_MAPS_REVIEWS = {
-  placeName: 'Kinetra Physiotherapy — Layanan Fisioterapi Homecare Surabaya',
+  placeName: 'Fisioterdekat.id - Fisioterapi Ke Rumah Anda Tanpa Antri & Keluar Rumah',
   mapsUrl: 'https://maps.app.goo.gl/qDQtzcLeUcuRoZ237',
   ratingScore: '5.0',
   ratingLabel: 'Sangat Memuaskan',
@@ -573,32 +799,32 @@ export const TESTIMONIALS = [
 export const FAQS = [
   {
     id: 'faq-1',
-    question: 'Berapa biaya satu kali kunjungan fisioterapi homecare di Kinetra?',
+    question: 'Berapa biaya yang perlu dipersiapkan untuk satu kali sesi fisioterapi di rumah?',
     answer:
-      'Biaya kunjungan berkisar antara Rp 185.000 hingga Rp 260.000 per sesi tergantung pada spesialisasi terapi yang dibutuhkan (seperti rehabilitasi pasca-stroke, cedera olahraga, atau fisioterapi lansia). Biaya ini transparan dan sudah mencakup transport terapis ke rumah Anda tanpa biaya tambahan tersembunyi.',
+      'Biaya layanan fisioterapi homecare di Kinetra Physio berkisar antara **Rp250.000–Rp300.000 per sesi**, menyesuaikan dengan kebutuhan dan jenis layanan terapi yang diberikan, seperti rehabilitasi pascastroke, pemulihan cedera olahraga, maupun fisioterapi lansia. Kami menerapkan biaya yang transparan dan informatif. Tarif tersebut sudah termasuk biaya transportasi fisioterapis ke lokasi Anda, sehingga tidak ada biaya tambahan tersembunyi.',
   },
   {
     id: 'faq-2',
-    question: 'Apakah semua fisioterapis di Kinetra bersertifikat resmi?',
+    question: 'Apakah semua fisioterapis di Kinetra Physio bersertifikat resmi?',
     answer:
-      'Ya, mutlak. Keamanan pasien adalah prioritas utama kami. Seluruh mitra fisioterapis yang tergabung dalam ekosistem Kinetra wajib melalui proses verifikasi STR (Surat Tanda Registrasi) aktif dan berpendidikan formal minimal D3/D4/S1 Fisioterapi (S.Ft, Ftr). Anda dapat melihat nomor STR masing-masing terapis di profil mereka.',
+      'Tentu saja, keamanan dan kualitas pelayanan pasien merupakan prioritas utama Kinetra Physio. Setiap fisioterapis yang tergabung dalam tim kami telah melalui proses verifikasi kualifikasi pendidikan formal minimal D3/D4/S1 hingga jenjang Profesi Fisioterapi, serta wajib memiliki Surat Tanda Registrasi (STR) yang masih aktif sesuai ketentuan yang berlaku. Sebagai bentuk transparansi dan komitmen terhadap profesionalisme, informasi kualifikasi dan nomor STR masing-masing fisioterapis dapat Anda lihat melalui profil terapis yang tersedia.',
   },
   {
     id: 'faq-3',
-    question: 'Bisakah catatan terapi dibagikan ke dokter saya?',
+    question: 'Bisakah evaluasi / rekam medis dibagikan ke dokter?',
     answer:
-      'Bisa. Setelah setiap sesi, fisioterapis mengisi rekam medis digital (catatan SOAP: Subjective, Objective, Assessment, Plan). Anda dapat membuat tautan berbagi yang aman dan berbatas waktu, atau mengunduh laporan PDF melalui portal pasien di website untuk diberikan kepada dokter yang merawat Anda.',
+      'Tentu boleh, setelah setiap sesi terapi, fisioterapis akan mendokumentasikan perkembangan dan hasil evaluasi pasien melalui rekam medis digital Kinetra Physio. Laporan hasil terapi selanjutnya akan diberikan kepada pasien atau keluarga dalam format PDF oleh fisioterapis yang bersangkutan. Laporan tersebut dapat digunakan sebagai bahan pemantauan perkembangan terapi maupun dibagikan kepada dokter yang menangani pasien.\n\nDengan demikian, setiap perkembangan terapi terdokumentasi secara sistematis dan mendukung koordinasi yang lebih baik antara pasien, keluarga, fisioterapis, serta dokter yang menangani.',
   },
   {
     id: 'faq-4',
-    question: 'Bagaimana cara melakukan penjadwalan dan pemesanan?',
+    question: 'Bagaimana cara melakukan penjadwalan dan pemesanan di Kinetra Physio?',
     answer:
-      'Anda dapat memilih spesialisasi keluhan medis di website, melihat ketersediaan waktu luang fisioterapis yang cocok secara real-time, dan langsung mem-booking slot waktu tersebut. Konfirmasi pemesanan dilakukan secara cepat dan praktis.',
+      'Proses penjadwalan dan pemesanan layanan Kinetra Physio dapat dilakukan dengan mudah melalui website kami. Anda cukup memilih menu **“Pesan Sekarang”**, kemudian Anda akan diarahkan untuk terhubung dengan admin Kinetra Physio. Selanjutnya, admin akan membantu menginformasikan ketersediaan jadwal fisioterapis yang sesuai dengan kebutuhan dan waktu yang Anda inginkan. Setelah jadwal disepakati, pemesanan akan dikonfirmasi sehingga sesi fisioterapi Anda dapat segera dijadwalkan. Kami berupaya memberikan proses pemesanan yang praktis, cepat, dan mudah agar Anda dapat memperoleh layanan fisioterapi sesuai kebutuhan.',
   },
   {
     id: 'faq-5',
-    question: 'Bagaimana jika saya ingin membatalkan atau mengubah jadwal sesi?',
+    question: 'Bagaimana ketentuan perubahan jadwal atau pembatalan sesi terapi di Kinetra Physio?',
     answer:
-      'Kami memakai Aturan 6 Jam. Ubah jadwal gratis dari Riwayat Pesanan paling lambat 6 jam sebelum sesi (maksimal 2 kali). Pembatalan 6 jam atau lebih sebelum jadwal mendapat refund 100%; kurang dari 6 jam refund 50% (sisanya kompensasi terapis). Setelah terapis berangkat atau sesi dimulai, pembatalan hanya melalui admin.',
+      'Kinetra Physio menerapkan **Kebijakan Perubahan Jadwal dan Pembatalan dengan Aturan 8 Jam** untuk memastikan kenyamanan pasien serta menghargai waktu dan komitmen fisioterapis.\n\n- **Perubahan Jadwal:** Pasien dapat mengubah jadwal tanpa biaya tambahan melalui menu Riwayat Pesanan, paling lambat 8 jam sebelum sesi terapi dimulai.\n- **Pembatalan 8 Jam atau Lebih:** Pembatalan yang dilakukan minimal 8 jam sebelum jadwal terapi berhak mendapatkan pengembalian dana (refund) sebesar 100%.\n- **Pembatalan Kurang dari 8 Jam:** Pembatalan yang dilakukan kurang dari 8 jam sebelum jadwal terapi akan mendapatkan pengembalian dana sebesar 50%. Sisa pembayaran dialokasikan sebagai kompensasi atas waktu dan persiapan fisioterapis.\n- **Terapis Telah Berangkat atau Sesi Dimulai:** Apabila fisioterapis sudah dalam perjalanan menuju lokasi pasien atau sesi terapi telah dimulai, proses pembatalan harus dilakukan melalui admin Kinetra Physio.\n\nKebijakan ini diterapkan untuk menjaga keseimbangan antara fleksibilitas pasien dan penghargaan terhadap waktu serta profesionalisme fisioterapis.',
   },
 ];

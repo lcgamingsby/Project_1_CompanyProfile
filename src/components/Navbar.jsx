@@ -204,15 +204,6 @@ export function Navbar({ onOpenBooking }) {
             >
               Terapis
             </button>
-            <Link
-              to="/blog"
-              aria-current={isBlogActive ? 'page' : undefined}
-              className={`hover-pastel-gradient transition-colors py-1 ${
-                isBlogActive ? 'text-pastel-gradient border-b-2 border-[#43c39b]' : ''
-              }`}
-            >
-              Artikel
-            </Link>
             <button
               type="button"
               onClick={() => scrollToSection('faq')}
@@ -223,7 +214,7 @@ export function Navbar({ onOpenBooking }) {
           </div>
 
           <div className="hidden lg:flex items-center gap-3 xl:gap-4 lg:justify-self-end">
-            <Link
+            {/* <Link
               to="/login"
               aria-current={location.pathname === '/login' ? 'page' : undefined}
               className={`px-5 py-2.5 bg-white border hover:bg-slate-50 text-slate-700 text-sm font-bold rounded-xl transition-all shadow-sm ${
@@ -231,7 +222,7 @@ export function Navbar({ onOpenBooking }) {
               }`}
             >
               Masuk
-            </Link>
+            </Link> */}
           </div>
 
           <button
@@ -333,20 +324,6 @@ export function Navbar({ onOpenBooking }) {
                 </button>
               </li>
               <li>
-                <Link
-                  to="/blog"
-                  onClick={closeMobileDrawer}
-                  aria-current={isBlogActive ? 'page' : undefined}
-                  className={`block px-4 py-3 rounded-xl transition-colors ${
-                    isBlogActive
-                      ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
-                      : 'hover:bg-slate-50'
-                  }`}
-                >
-                  Artikel Kesehatan
-                </Link>
-              </li>
-              <li>
                 <button
                   type="button"
                   onClick={() => scrollToSection('faq')}
@@ -376,13 +353,13 @@ export function Navbar({ onOpenBooking }) {
                 <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
                 <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
               </div>
-              <Link
+              {/* <Link
                 to="/login"
                 onClick={closeMobileDrawer}
                 className="block w-full text-center py-3 rounded-xl border border-slate-200 font-bold text-sm text-slate-700 hover:bg-slate-50"
               >
                 Masuk Akun
-              </Link>
+              </Link> */}
             </div>
           </nav>
         </div>

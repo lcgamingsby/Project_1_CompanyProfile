@@ -8,6 +8,7 @@ import {
   HeartHandshake,
   Wind,
   Video,
+  Check,
   CheckCircle2,
   Clock,
   ArrowLeft,
@@ -79,7 +80,7 @@ export function ServicesPage({ onOpenBooking }) {
           <ScrollStaggerGroup>
             <MotionCard
               tilt={false}
-              className="bg-white/90 border border-slate-100 rounded-3xl p-8 md:p-10 shadow-sm space-y-6"
+              className="bg-white/95 border border-slate-200/80 rounded-3xl p-6 sm:p-8 md:p-10 shadow-sm space-y-6"
             >
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50/70 border border-emerald-100 text-xs font-bold">
                 <DetailIcon className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
@@ -100,17 +101,17 @@ export function ServicesPage({ onOpenBooking }) {
                 text={activeService.fullDescription}
               />
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
                   <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
                     Durasi Sesi
                   </span>
                   <div className="mt-1 flex items-center gap-2 font-bold text-slate-800 text-sm">
-                    <Clock className="w-4 h-4 text-sky-600" aria-hidden="true" />
+                    <Clock className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
                     <span>{activeService.duration}</span>
                   </div>
                 </div>
-                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
+                <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
                   <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
                     Estimasi Biaya Transparan
                   </span>
@@ -120,26 +121,121 @@ export function ServicesPage({ onOpenBooking }) {
                 </div>
               </div>
 
-              <div className="space-y-3 pt-2">
-                <h2 className="text-base font-bold text-slate-800">Cakupan Penanganan Klinis:</h2>
-                <ul className="space-y-2.5">
-                  {activeService.highlights.map((h, i) => (
-                    <li key={i} className="flex items-start gap-2.5 text-sm text-slate-600">
-                      <CheckCircle2
-                        className="w-4 h-4 text-teal-600 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                      <span>{h}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {/* Nested Boxes Inside Main Card: Full-width 2-Column Checklist + Full-width Assurance Below */}
+              {(activeService.whoNeedsIt || activeService.assuranceBox) && (
+                <div className="space-y-5 pt-1">
+                  {activeService.whoNeedsIt && (
+                    <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
+                      <div className="space-y-1">
+                        <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient block">
+                          Indikasi Layanan
+                        </span>
+                        <h2 className="text-base sm:text-lg font-extrabold text-slate-800 leading-snug">
+                          Siapa yang Membutuhkan Layanan Ini?
+                        </h2>
+                      </div>
 
-              <div className="pt-4 flex flex-col sm:flex-row gap-4">
+                      <ul
+                        role="list"
+                        className={`grid grid-cols-1 sm:grid-cols-2 gap-2.5 ${
+                          activeService.whoNeedsIt.length === 7 ||
+                          activeService.whoNeedsIt.length === 8
+                            ? 'sm:grid-rows-4 sm:grid-flow-col'
+                            : activeService.whoNeedsIt.length === 5 ||
+                                activeService.whoNeedsIt.length === 6
+                              ? 'sm:grid-rows-3 sm:grid-flow-col'
+                              : activeService.whoNeedsIt.length === 3 ||
+                                  activeService.whoNeedsIt.length === 4
+                                ? 'sm:grid-rows-2 sm:grid-flow-col'
+                                : ''
+                        }`}
+                      >
+                        {activeService.whoNeedsIt.map((item, idx) => (
+                          <li
+                            key={idx}
+                            className="flex items-start gap-2.5 p-3 rounded-xl bg-white border border-emerald-100/90 text-xs sm:text-sm text-slate-700 leading-relaxed shadow-2xs"
+                          >
+                            <Check
+                              strokeWidth={2.75}
+                              className="w-4 h-4 text-[#34b086] shrink-0 mt-0.5"
+                              aria-hidden="true"
+                            />
+                            <span className="font-medium">{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {activeService.assuranceBox && (
+                    <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 flex flex-col justify-between gap-4">
+                      <div className="space-y-3">
+                        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-emerald-200/70 text-xs font-bold w-fit">
+                          <ShieldCheck
+                            className="w-4 h-4 text-[#34b086] shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="text-pastel-gradient">Standar Mutu &amp; Transparansi</span>
+                        </div>
+
+                        <p className="text-sm sm:text-base font-extrabold text-slate-800 leading-relaxed">
+                          {activeService.assuranceBox.primary}
+                        </p>
+                      </div>
+
+                      <div className="p-4 rounded-xl bg-white border border-emerald-100/90 shadow-2xs">
+                        <p className="text-xs sm:text-sm font-semibold text-slate-700 leading-relaxed">
+                          {activeService.assuranceBox.secondary}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Nested Box Inside Main Card: Apa yang dilakukan saat sesi? */}
+              {activeService.sessionSteps && (
+                <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 md:p-7 space-y-5">
+                  <div className="space-y-1">
+                    <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient block">
+                      Alur Sesi Klinis
+                    </span>
+                    <h2 className="text-lg sm:text-xl font-extrabold text-slate-800">
+                      Apa yang dilakukan saat sesi?
+                    </h2>
+                  </div>
+
+                  <ol className="space-y-3.5">
+                    {activeService.sessionSteps.map((step, idx) => (
+                      <li
+                        key={step.title}
+                        className="flex items-start gap-3.5 p-4 rounded-xl bg-white border border-slate-200/70 shadow-2xs"
+                      >
+                        <span
+                          aria-hidden="true"
+                          className="w-7 h-7 rounded-lg bg-gradient-to-br from-[#5eb5d7] via-[#43c39b] to-[#34b086] text-white font-extrabold text-xs font-mono flex items-center justify-center shrink-0 mt-0.5"
+                        >
+                          {String(idx + 1).padStart(2, '0')}
+                        </span>
+                        <div className="space-y-1">
+                          <h3 className="text-sm sm:text-base font-bold text-slate-800 leading-snug">
+                            {step.title}
+                          </h3>
+                          <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                            {step.description}
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              <div className="pt-2 flex flex-col sm:flex-row gap-4">
                 <button
                   type="button"
                   onClick={() => onOpenBooking(activeService.name)}
-                  className="px-7 py-3.5 rounded-2xl bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 active:scale-95 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
+                  className="px-7 py-3.5 min-h-[48px] rounded-2xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-95 text-white font-bold text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
                 >
                   <span>Jadwalkan {activeService.name}</span>
                   <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -448,23 +544,40 @@ export function ContactPage() {
               <div>
                 <h2 className="text-sm font-bold text-slate-800">Operasional</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Senin – Minggu, 08.00 – 23.00 WIB (Surabaya)
+                  Senin – Minggu, 08.00 – 22.00 WIB (Surabaya)
                 </p>
               </div>
             </div>
           </MotionCard>
 
-          <MotionCard className="bg-white/95 p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-3 flex flex-col justify-between">
-            <div className="space-y-2">
-              <h2 className="text-sm font-bold text-slate-800">Ringkasan Aturan Refund 6 Jam</h2>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                Perubahan jadwal gratis maksimal 6 jam sebelum sesi dimulai. Pembatalan ≥ 6 jam
-                mendapatkan pengembalian dana 100%.
-              </p>
+          <MotionCard className="bg-white/95 p-6 sm:p-7 rounded-2xl border border-slate-200/80 shadow-sm space-y-4 flex flex-col justify-between">
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-slate-800">
+                Ringkasan Kebijakan Perubahan Jadwal &amp; Refund (Aturan 8 Jam)
+              </h2>
+              <ul className="space-y-2 text-xs text-slate-600 leading-relaxed list-disc pl-4">
+                <li>
+                  <strong className="text-slate-800">Perubahan Jadwal:</strong> Tanpa biaya tambahan
+                  maksimal 8 jam sebelum sesi terapi dimulai.
+                </li>
+                <li>
+                  <strong className="text-slate-800">Pembatalan ≥ 8 Jam:</strong> Pengembalian dana
+                  (refund) penuh sebesar 100%.
+                </li>
+                <li>
+                  <strong className="text-slate-800">Pembatalan &lt; 8 Jam:</strong> Pengembalian
+                  dana 50% (sisanya dialokasikan sebagai kompensasi waktu &amp; persiapan
+                  fisioterapis).
+                </li>
+                <li>
+                  <strong className="text-slate-800">Terapis Berangkat / Sesi Dimulai:</strong>{' '}
+                  Proses pembatalan wajib dikonfirmasi langsung melalui admin Kinetra Physio.
+                </li>
+              </ul>
             </div>
             <p className="text-[11px] text-slate-400 pt-3 border-t border-slate-100">
-              Untuk perubahan jadwal atau pertanyaan mendesak, silakan hubungi langsung melalui
-              WhatsApp Admin Resmi kami.
+              Kebijakan ini diterapkan untuk menjaga kenyamanan pasien sekaligus menghargai komitmen
+              waktu fisioterapis.
             </p>
           </MotionCard>
         </ScrollStaggerGroup>

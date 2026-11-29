@@ -6,8 +6,8 @@ import { WordReveal } from './WordReveal';
 
 export function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 pt-16 pb-8 px-6">
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10 border-b border-slate-800 pb-12 mb-8">
+    <footer className="bg-slate-900 text-slate-400 border-t border-slate-800 py-14 px-6">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-10">
         <div className="space-y-4">
           <div className="flex items-center gap-2.5">
             <div className="p-1.5 bg-white rounded-xl shadow-md shrink-0">
@@ -69,11 +69,6 @@ export function Footer() {
           </h2>
           <ul className="space-y-2 text-xs">
             <li>
-              <Link className="hover:text-emerald-400 transition-colors" to="/blog">
-                Artikel Edukasi Kesehatan
-              </Link>
-            </li>
-            <li>
               <a className="hover:text-emerald-400 transition-colors" href="/#faq">
                 Tanya Jawab (FAQ)
               </a>
@@ -123,36 +118,6 @@ export function Footer() {
               </span>
             </li>
           </ul>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 border-t border-slate-800/50 pt-8">
-        <div className="space-y-1 text-center sm:text-left">
-          <p>
-            © 2026 {BRAND.name}, dikelola oleh{' '}
-            <span className="text-slate-300 font-semibold">{BRAND.legalName}</span>. Hak Cipta
-            Dilindungi Undang-Undang.
-          </p>
-          <p className="text-[10px] text-slate-500">
-            Terdaftar di Kementerian Hukum RI No. {BRAND.registrationNo} · {BRAND.location}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-4 items-center justify-center">
-          <Link className="hover:text-slate-300 transition-colors" to="/contact">
-            Kebijakan Privasi
-          </Link>
-          <span>•</span>
-          <Link className="hover:text-slate-300 transition-colors" to="/contact">
-            Syarat &amp; Ketentuan
-          </Link>
-          <span>•</span>
-          <Link className="hover:text-slate-300 transition-colors" to="/contact">
-            Kebijakan Refund
-          </Link>
-          <span>•</span>
-          <Link className="hover:text-slate-300 transition-colors" to="/contact">
-            Kontak
-          </Link>
         </div>
       </div>
     </footer>

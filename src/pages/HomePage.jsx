@@ -15,10 +15,10 @@ import {
   Search,
   Users,
   Calendar,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ExternalLink,
+  Lock,
+  MessageCircle,
 } from 'lucide-react';
 import {
   BRAND,
@@ -27,7 +27,6 @@ import {
   SERVICE_PILLS,
   THERAPISTS,
   HOW_IT_WORKS,
-  ARTICLES,
   MAIN_FEATURES,
   GOOGLE_MAPS_REVIEWS,
   TESTIMONIALS,
@@ -59,8 +58,48 @@ function formatIDR(amount) {
   }).format(amount);
 }
 
+function renderInlineBold(text) {
+  const parts = String(text).split(/(\*\*.*?\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**')) {
+      return (
+        <strong key={idx} className="font-bold text-slate-800">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderFaqAnswer(answer) {
+  const blocks = String(answer).split(/\n\n+/);
+  return blocks.map((block, bIdx) => {
+    const lines = block
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+    if (lines.length > 0 && lines.every((l) => l.startsWith('- '))) {
+      return (
+        <ul
+          key={bIdx}
+          className="list-disc pl-5 space-y-2 text-xs md:text-sm text-slate-600 leading-relaxed font-normal"
+        >
+          {lines.map((line, lIdx) => (
+            <li key={lIdx}>{renderInlineBold(line.slice(2))}</li>
+          ))}
+        </ul>
+      );
+    }
+    return (
+      <p key={bIdx} className="text-xs md:text-sm text-slate-600 leading-relaxed font-normal">
+        {renderInlineBold(block)}
+      </p>
+    );
+  });
+}
+
 export function HomePage({ onOpenBooking }) {
-  const articleTrackRef = useRef(null);
   const faqContainerRef = useRef(null);
   const [allFaqExpanded, setAllFaqExpanded] = useState(false);
   const location = useLocation();
@@ -74,12 +113,6 @@ export function HomePage({ onOpenBooking }) {
       });
     }
   }, [location.state]);
-
-  const scrollArticles = (dir) => {
-    const track = articleTrackRef.current;
-    if (!track) return;
-    track.scrollBy({ left: dir * track.clientWidth * 0.85, behavior: 'smooth' });
-  };
 
   const toggleAllFaqs = () => {
     const container = faqContainerRef.current;
@@ -114,9 +147,9 @@ export function HomePage({ onOpenBooking }) {
               duration={0.75}
               once
               segments={[
-                { text: 'Layanan Profesional Fisioterapi Terdekat ', className: '' },
+                { text: 'Layanan Profesional Fisioterapi Terdekat ke ', className: '' },
                 {
-                  text: 'Ke Rumah Anda',
+                  text: 'Rumah Anda',
                   className: 'text-pastel-gradient',
                 },
               ]}
@@ -132,10 +165,14 @@ export function HomePage({ onOpenBooking }) {
             />
           </div>
 
-          <div className="flex justify-center">
+          <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/85 border border-emerald-200/70 rounded-full text-xs font-bold shadow-sm">
               <ShieldCheck className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
               <span className="text-pastel-gradient">100% Fisioterapis Terverifikasi STR Resmi</span>
+            </div>
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/85 border border-emerald-200/70 rounded-full text-xs font-bold shadow-sm">
+              <Lock className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+              <span className="text-pastel-gradient">100% Privasi &amp; Data Pasien Aman Terpercaya</span>
             </div>
           </div>
 
@@ -145,18 +182,41 @@ export function HomePage({ onOpenBooking }) {
             stagger={0.03}
             delay={0.15}
             once
-            text={`${BRAND.shortName} menghadirkan fisioterapis profesional langsung ke rumah Anda. Terintegrasi dengan rekam medis digital untuk memantau progres pemulihan Anda secara akurat.`}
+            text="Kinetra Physiotherapy menghadirkan layanan fisioterapi profesional yang dirancang sesuai kebutuhan Anda, langsung di rumah. Didukung rekam medis digital untuk memantau setiap progres pemulihan secara terukur dan berkelanjutan."
           />
 
-          <div className="flex items-center justify-center pt-1">
-            <button
-              type="button"
-              onClick={() => onOpenBooking(null)}
-              className="w-full sm:w-auto px-8 py-4 bg-gradient-to-r from-sky-600 to-teal-600 hover:from-sky-700 hover:to-teal-700 active:scale-[0.98] text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] text-sm flex items-center justify-center gap-2 cursor-pointer"
-            >
-              <span>Pesan Fisioterapi</span>
-              <CircleChevronRight className="w-5 h-5 text-sky-100" aria-hidden="true" />
-            </button>
+          <div className="space-y-3 pt-1">
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5">
+              <button
+                type="button"
+                onClick={() => onOpenBooking(null)}
+                className="w-full sm:w-auto px-8 py-4 min-h-[48px] bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] text-white font-bold rounded-2xl transition-all shadow-lg hover:shadow-xl hover:scale-[1.02] text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Pesan Fisioterapi</span>
+                <CircleChevronRight className="w-5 h-5 text-emerald-50" aria-hidden="true" />
+              </button>
+
+              <a
+                href={`https://wa.me/${BRAND.bookingWhatsappNumber || '62895411247365'}?text=${encodeURIComponent(
+                  'Halo Admin Kinetra Physiotherapy, saya ingin konsultasi gratis terlebih dahulu mengenai keluhan fisik saya sebelum menentukan jadwal fisioterapi. Terima kasih.'
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-7 py-4 min-h-[48px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 font-bold rounded-2xl transition-all shadow-sm hover:shadow-md hover:scale-[1.02] text-sm flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <MessageCircle className="w-5 h-5 text-[#34b086] shrink-0" aria-hidden="true" />
+                <span className="text-pastel-gradient">Konsultasi Gratis</span>
+              </a>
+            </div>
+
+            <p className="text-xs sm:text-[13px] text-slate-500 max-w-lg mx-auto leading-relaxed">
+              Belum yakin layanan terapi mana yang paling tepat? Ceritakan keluhan Anda terlebih
+              dahulu bersama tim klinis kami —{' '}
+              <span className="font-semibold text-pastel-gradient">
+                gratis &amp; tanpa komitmen pemesanan
+              </span>
+              .
+            </p>
           </div>
 
           <ScrollStaggerGroup
@@ -281,7 +341,7 @@ export function HomePage({ onOpenBooking }) {
       <section className="py-14 bg-gradient-to-r from-sky-50/35 via-emerald-50/45 to-teal-50/35 border-y border-emerald-100/60">
         <div className="max-w-4xl mx-auto px-6 text-center space-y-3">
           <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient">
-            Standar Klinis Homecare Indonesia
+            Standar Klinis Fisioterapis Home Care
           </span>
           <WordReveal
             as="p"
@@ -289,15 +349,15 @@ export function HomePage({ onOpenBooking }) {
             className="text-xl sm:text-2xl md:text-3xl font-extrabold text-slate-800 leading-snug tracking-tight"
             segments={[
               {
-                text: 'Setiap sesi pemulihan dirancang secara personal oleh fisioterapis berlisensi STR aktif, dipantau lewat ',
+                text: 'Setiap program pemulihan disusun secara individual oleh fisioterapis profesional dengan STR aktif, didokumentasikan melalui ',
                 className: '',
               },
               {
-                text: 'rekam medis SOAP digital ',
+                text: 'rekam medis digital, ',
                 className: 'text-pastel-gradient',
               },
               {
-                text: 'agar keluarga dan dokter dapat melihat progres nyata dari minggu ke minggu.',
+                text: 'serta dievaluasi dan dikomunikasikan secara berkala kepada keluarga maupun dokter terkait.',
                 className: '',
               },
             ]}
@@ -312,13 +372,13 @@ export function HomePage({ onOpenBooking }) {
             <WordReveal
               as="span"
               className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
-              text="Fisioterapis Unggulan"
+              text="Fisioterapis Profesional"
             />
             <WordReveal
               as="h2"
               className="text-3xl font-extrabold text-slate-800"
               stagger={0.06}
-              text="Mitra Fisioterapis Terdekat"
+              text="Mitra Fisioterapis di Kinetra Physio"
             />
             <WordReveal
               as="p"
@@ -475,123 +535,10 @@ export function HomePage({ onOpenBooking }) {
       </section>
       */}
 
-      {/* 6. BLOG & ARTICLES CAROUSEL SECTION */}
-      <section id="articles" className="py-20 bg-emerald-50/20 border-t border-emerald-100/50 scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-6 space-y-12">
-          <div className="text-center max-w-xl mx-auto space-y-3">
-            <WordReveal
-              as="span"
-              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
-              text="Blog & Artikel"
-            />
-            <WordReveal
-              as="h2"
-              className="text-3xl font-extrabold text-slate-800"
-              stagger={0.06}
-              text="Edukasi Kesehatan Rehabilitasi"
-            />
-            <WordReveal
-              as="p"
-              className="text-sm text-slate-500 font-normal"
-              stagger={0.025}
-              text="Pelajari tips pemulihan fisik dan informasi klinis yang disusun oleh pakar kesehatan kami."
-            />
-          </div>
-
-          <div className="relative">
-            <button
-              type="button"
-              aria-label="Artikel sebelumnya"
-              onClick={() => scrollArticles(-1)}
-              className="hidden md:flex absolute -left-5 top-1/3 z-10 w-11 h-11 items-center justify-center rounded-full bg-white border border-slate-200 shadow-md text-slate-600 hover:text-sky-600 hover:border-sky-300 active:scale-95 transition-all cursor-pointer"
-            >
-              <ChevronLeft className="w-5 h-5" aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              aria-label="Artikel berikutnya"
-              onClick={() => scrollArticles(1)}
-              className="hidden md:flex absolute -right-5 top-1/3 z-10 w-11 h-11 items-center justify-center rounded-full bg-white border border-slate-200 shadow-md text-slate-600 hover:text-sky-600 hover:border-sky-300 active:scale-95 transition-all cursor-pointer"
-            >
-              <ChevronRight className="w-5 h-5" aria-hidden="true" />
-            </button>
-
-            <ScrollStaggerGroup
-              as="div"
-              stagger={0.08}
-              className="w-full"
-              selector=".article-card-entry"
-            >
-              <div
-                ref={articleTrackRef}
-                className="article-snap-scroller no-scrollbar flex gap-6 overflow-x-auto snap-x snap-mandatory scroll-smooth py-2 -mx-6 px-6 md:mx-0 md:px-0"
-              >
-                {ARTICLES.map((article) => (
-                  <MotionCard
-                    key={article.id}
-                    as="article"
-                    maxTilt={2.5}
-                    className="article-card-entry snap-start shrink-0 w-[85%] sm:w-[calc(50%-12px)] lg:w-[calc(33.333%-16px)] bg-slate-50 border border-slate-100 rounded-2xl overflow-hidden shadow-sm flex flex-col justify-between"
-                  >
-                    <div className="w-full aspect-[40/21] overflow-hidden bg-slate-200">
-                      <img
-                        src={article.imageUrl}
-                        alt={article.title}
-                        width="600"
-                        height="315"
-                        loading="lazy"
-                        className="card-media-zoom w-full h-full object-cover"
-                      />
-                    </div>
-                    <div className="p-5 space-y-3 flex-1 flex flex-col justify-between">
-                      <div className="space-y-1.5">
-                        <span className="text-[10px] bg-emerald-50/80 border border-emerald-100 px-2 py-0.5 rounded-md font-bold uppercase inline-block">
-                          <span className="text-pastel-gradient">{article.category}</span>
-                        </span>
-                        <h3 className="font-bold text-slate-800 text-sm md:text-base leading-snug line-clamp-3">
-                          <Link
-                            className="hover-pastel-gradient transition-colors"
-                            to={`/blog/${article.slug}`}
-                          >
-                            {article.title}
-                          </Link>
-                        </h3>
-                        <p className="text-xs text-slate-500 leading-relaxed font-normal line-clamp-3">
-                          {article.excerpt}
-                        </p>
-                      </div>
-                      <Link
-                        className="text-xs font-bold text-[#34b086] hover:opacity-80 inline-flex items-center gap-1 pt-1 transition-opacity"
-                        to={`/blog/${article.slug}`}
-                      >
-                        <span className="text-pastel-gradient">Baca selengkapnya</span>
-                        <span className="card-arrow inline-block" aria-hidden="true">
-                          →
-                        </span>
-                      </Link>
-                    </div>
-                  </MotionCard>
-                ))}
-              </div>
-            </ScrollStaggerGroup>
-          </div>
-
-          <div className="text-center">
-            <Link
-              to="/blog"
-              className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border border-emerald-200/80 bg-white/90 text-[#34b086] font-bold text-sm hover:bg-emerald-50/50 hover:border-emerald-300 active:scale-95 transition-all"
-            >
-              <span className="text-pastel-gradient">Lihat Semua Artikel</span>
-              <CircleChevronRight className="w-4 h-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </section>
-
       {/* 7. MAIN FEATURES SECTION */}
-      <section id="features" className="py-20 bg-white/60 scroll-mt-20">
+      <section id="features" className="py-20 bg-white/60 border-t border-emerald-100/50 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
+          <div className="text-center max-w-3xl mx-auto space-y-3">
             <WordReveal
               as="span"
               className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
@@ -601,18 +548,22 @@ export function HomePage({ onOpenBooking }) {
               as="h2"
               className="text-3xl font-extrabold text-slate-800"
               stagger={0.06}
-              text={`Mengapa Memilih ${BRAND.shortName}?`}
+              text="Mengapa Memilih Kinetra Physio?"
             />
             <WordReveal
               as="p"
               className="text-sm text-slate-500 leading-relaxed font-normal"
-              stagger={0.025}
-              text="Fisioterapi membutuhkan perawatan ekstra, kami menjawab kebutuhan tersebut secara digital dan profesional."
+              stagger={0.018}
+              text="KINETRA PHYSIO menghadirkan layanan fisioterapi profesional yang berorientasi pada kebutuhan dan tujuan setiap individu. Dengan pendekatan berbasis Evidence-Based Practice, setiap program dirancang secara personal melalui evaluasi menyeluruh, latihan terarah, serta pemantauan progres secara berkala. Kami tidak hanya berfokus pada pemulihan keluhan, tetapi juga membantu meningkatkan kemampuan fisik, mencegah risiko cedera, dan mengoptimalkan kualitas hidup melalui empat pilar layanan: Rehab, Enhance, Prevent, dan Wellness."
             />
           </div>
 
           <ScrollStaggerGroup
-            className="grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto"
+            className={
+              MAIN_FEATURES.length === 1
+                ? 'max-w-xl mx-auto'
+                : 'grid grid-cols-1 md:grid-cols-2 gap-8 max-w-4xl mx-auto'
+            }
             stagger={0.12}
           >
             {MAIN_FEATURES.map((feat) => (
@@ -699,6 +650,9 @@ export function HomePage({ onOpenBooking }) {
                   </svg>
                 </div>
                 <div className="space-y-1">
+                  <h3 className="text-sm sm:text-base font-extrabold text-slate-800 leading-snug">
+                    {GOOGLE_MAPS_REVIEWS.placeName}
+                  </h3>
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xl sm:text-2xl font-extrabold text-slate-800 font-mono">
                       {GOOGLE_MAPS_REVIEWS.ratingScore}
@@ -889,10 +843,8 @@ export function HomePage({ onOpenBooking }) {
                       <ChevronDown className="faq-chevron w-4 h-4" />
                     </span>
                   </summary>
-                  <div className="border-t border-slate-100 py-5 px-6 bg-slate-50/30">
-                    <p className="text-xs md:text-sm text-slate-600 leading-relaxed font-normal">
-                      {faq.answer}
-                    </p>
+                  <div className="border-t border-slate-100 py-5 px-6 bg-slate-50/30 space-y-3">
+                    {renderFaqAnswer(faq.answer)}
                   </div>
                 </MotionCard>
               ))}
