@@ -402,7 +402,7 @@ export function HomePage({ onOpenBooking }) {
                       width="56"
                       height="56"
                       loading="lazy"
-                      className="card-icon-badge w-14 h-14 rounded-2xl object-cover border border-slate-100 bg-slate-50 shrink-0"
+                      className="card-icon-badge w-14 h-14 rounded-2xl object-cover object-top border border-slate-100 bg-slate-50 shrink-0"
                     />
                     <div className="space-y-1">
                       <span className="inline-flex items-center gap-0.5 text-[9px] bg-emerald-50/80 px-2 py-0.5 rounded-full font-bold border border-emerald-200/60">

@@ -409,58 +409,88 @@ export const PROMOTIONS = [
 export const THERAPISTS = [
   {
     id: 'prac-1',
-    slug: 'dr-hendra-wijaya-spkfr',
-    name: 'dr. Hendra Wijaya, Sp.KFR',
-    role: 'Dokter Spesialis Kedokteran Fisik & Rehabilitasi',
+    slug: 'ftr-tsaniodi-fatra-nur-arintra',
+    name: 'Ftr. Tsaniodi Fatra Nur Arintra., AIFO., CDNP',
+    role: 'Fisioterapis Profesional — Muskuloskeletal, Neurologis & Olahraga',
     strNumber: 'STR-3511601422108841',
-    specialtyLabel: 'Rehabilitasi Medik, Nyeri Tulang Belakang & Pasca Operasi',
+    specialtyLabel: 'Saraf & Tulang Belakang, Pascaoperasi Ortopedi, Stroke & Manajemen Nyeri',
     gender: 'Laki-laki',
     rating: '5.0',
     reviewsCount: 164,
-    experienceYears: 8,
+    experienceYears: 6,
     price: 350000,
     location: 'Surabaya (Klinik & Homecare)',
     scheduleSummary: 'Senin – Sabtu • 09:00 – 19:00 WIB',
-    imageUrl:
-      'https://images.unsplash.com/photo-1622253692010-333f2da6031d?auto=format&fit=crop&w=400&h=400&q=80',
+    imageUrl: '/potrait_odi.png',
     summary:
-      'Dokter Spesialis Kedokteran Fisik dan Rehabilitasi (Sp.KFR) dengan pengalaman klinis lebih dari 8 tahun dalam evaluasi komprehensif gangguan muskuloskeletal, manajemen nyeri saraf kejepit (HNP) non-bedah, serta perencanaan program pemulihan pasca operasi ortopedi dan stroke.',
+      'Fisioterapis profesional berlisensi STR aktif dengan pendekatan berbasis Evidence-Based Practice dalam evaluasi menyeluruh, penatalaksanaan gangguan saraf dan tulang belakang (HNP), rehabilitasi pascaoperasi ortopedi, pemulihan pasca-stroke, serta manajemen nyeri dan optimalisasi fungsi gerak.',
     education: [
       {
-        period: '2015 – 2019',
-        degree: 'Spesialis Kedokteran Fisik & Rehabilitasi (Sp.KFR)',
-        institution: 'Fakultas Kedokteran Universitas Airlangga, Surabaya',
+        period: '2017 – 2020',
+        degree: 'Diploma Tiga Kesehatan Fisioterapi',
+        institution: 'IIK Bhakti Wiyata Kediri',
       },
       {
-        period: '2008 – 2014',
-        degree: 'Pendidikan Dokter Umum (dr.)',
-        institution: 'Fakultas Kedokteran Universitas Airlangga, Surabaya',
+        period: '2021 – 2023',
+        degree: 'Sarjana Terapan Kesehatan Fisioterapi',
+        institution: 'Poltekkes Kemenkes Surakarta',
+      },
+      {
+        period: '2023 – 2024',
+        degree: 'Profesi Fisioterapi',
+        institution: 'Poltekkes Kemenkes Surakarta',
       },
     ],
     career: [
       {
-        period: '2022 – Sekarang',
-        position: 'Dokter Konsultan Rehabilitasi Medik',
-        institution: 'Kinetra Physiotherapy Surabaya',
-        detail: 'Memimpin asesmen diagnostik fungsional dan supervisi protokol pemulihan pasien homecare & klinik.',
+        period: '2020',
+        position: 'Magang Fisioterapi',
+        institution: 'RSPAL Dr. Ramelan Surabaya',
+        detail:
+          'Saya menyelesaikan pencapaian kompetensi dan mampu melakukan pemeriksaan, diagnosa fisioterapi, dan penatalaksanaan fisioterapi pada kasus neuromuskular dan muskuloskeletal.',
       },
       {
-        period: '2019 – 2022',
-        position: 'Dokter Spesialis Rehabilitasi Medik',
-        institution: 'RS Rujukan Orthopedi & Rehabilitasi Jawa Timur',
-        detail: 'Menangani rehabilitasi terpadu pasca rekonstruksi sendi lutut, panggul, dan tulang belakang.',
+        period: '2022',
+        position: 'Magang Fisioterapi',
+        institution: 'RSUP Dr. Sardjito Yogyakarta',
+        detail:
+          'Saya menyelesaikan pencapaian kompetensi dan mampu melakukan pemeriksaan, diagnosa fisioterapi dengan ICF, dan penatalaksanaan fisioterapi pada kasus neuromuskular dan muskuloskeletal.',
+      },
+      {
+        period: '2023 – 2024',
+        position: 'Magang Fisioterapi',
+        institution: 'RSUD Dr. Soetomo Surabaya',
+        detail:
+          'Pada RS ini saya menyelesaikan pencapaian kompetensi dan mampu melakukan pemeriksaan, diagnosa fisioterapi, menentukan kasus, penatalaksanaan fisioterapi, serta memecahkan masalah pada stase muskuloskeletal, sport, geriatric, neuromuskular, cardiovaskuler, cardiopulmonal, integument, pediatric, dan obgyn.',
+      },
+      {
+        period: '2024 – Sekarang',
+        position: 'Fisioterapis',
+        institution: 'Fisiohome Surabaya',
+        detail:
+          'Fisiohome merupakan startup kesehatan platform call visit Fisioterapi (Fisioterapis datang ke rumah) dari Indonesia yang memberikan kemudahan bagi pasien untuk mendapatkan kenyamanan dalam menggunakan jasa pelayanan Fisioterapi di rumah, kapan pun dibutuhkan tanpa harus melalui proses yang rumit dan memakan waktu.',
+      },
+      {
+        period: '2020 – Sekarang',
+        position: 'Fisioterapis',
+        institution: 'Kinetra Physiotherapy',
+        detail:
+          'KINETRA PHYSIO menghadirkan layanan fisioterapi profesional yang berorientasi pada kebutuhan dan tujuan setiap individu. Dengan pendekatan berbasis Evidence-Based Practice, setiap program dirancang secara personal melalui evaluasi menyeluruh, latihan terarah, serta pemantauan progres secara berkala. Kami tidak hanya berfokus pada pemulihan keluhan, tetapi juga membantu meningkatkan kemampuan fisik, mencegah risiko cedera, dan mengoptimalkan kualitas hidup melalui empat pilar layanan: Rehab, Enhance, Prevent, dan Wellness.',
       },
     ],
     certifications: [
-      'Anggota Resmi Perhimpunan Dokter Spesialis Kedokteran Fisik & Rehabilitasi Indonesia (PERDOSRI)',
-      'Certified Interventional Pain Sonography & Musculoskeletal Ultrasound Workshop',
-      'Advanced Neurorehabilitation & Spasticity Management Course',
+      'Certified Dry Needling Practitioner diterbitkan oleh International Physical Therapy Academy (IPTA) (2026)',
+      'Certified Exercise Physiology diterbitkan oleh Badan Nasional Sertifikasi Profesi (BNSP) (2026)',
+      'Workshop Introductory New Bobath Concept for Locomotion in Stroke Patient (2025)',
+      'Workshop Integrating Fundamental Sport Physiotherapy in Football Practical Insights And On-Field Experience (2025)',
+      'Workshop Five Core Movement Level 1 & 2a (2024)',
     ],
     clinicalFocus: [
-      'Asesmen & tata laksana saraf kejepit (HNP) servikal dan lumbal',
-      'Program pemulihan terarah pasca operasi tulang & sendi (TKR/THR/ACL)',
-      'Evaluasi fungsi gerak & pencegahan komplikasi pasca-stroke',
-      'Manajemen nyeri sendi degeneratif (Osteoarthritis)',
+      'Gangguan Saraf dan Tulang Belakang: Asesmen dan program fisioterapi pada gangguan saraf akibat Hernia Nukleus Pulposus (HNP) servikal maupun lumbal.',
+      'Rehabilitasi Pascaoperasi Ortopedi: Program pemulihan fungsi gerak dan kekuatan pascaoperasi penggantian sendi (TKR/THR), rekonstruksi/pascaoperasi ligamen, serta perbaikan meniskus.',
+      'Rehabilitasi Neurologis (Stroke): Evaluasi fungsi motorik, keseimbangan, koordinasi, mobilitas, serta latihan aktivitas fungsional pada pasien pasca-stroke.',
+      'Manajemen Osteoarthritis: Program pengelolaan nyeri, peningkatan mobilitas sendi, penguatan otot, dan pemeliharaan fungsi gerak pada kondisi osteoarthritis.',
+      'Manajemen Nyeri (Pain Management): Asesmen dan intervensi fisioterapi untuk mengurangi nyeri akut maupun kronis, meningkatkan toleransi aktivitas, serta mengoptimalkan fungsi gerak.',
     ],
   },
   {
