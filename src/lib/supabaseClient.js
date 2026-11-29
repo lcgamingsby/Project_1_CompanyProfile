@@ -18,7 +18,7 @@ export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
     supabasePublishableKey &&
     !isSecretKeyAccidentallyUsed &&
-    !supabaseUrl.includes('euxxjibgrzqleulktsoe') &&
+    !supabaseUrl.includes('https://euxxjibgrzqleulktsoe.supabase.co') &&
     !supabasePublishableKey.includes('sb_publishable_ezYbNklXtxkkWEmyP3e1Gg_H0sPNRUX') &&
     !supabasePublishableKey.includes('sb_publishable_ezYbNklXtxkkWEmyP3e1Gg_H0sPNRUX')
 );
