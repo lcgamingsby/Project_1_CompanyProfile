@@ -17,11 +17,39 @@ if (isSecretKeyAccidentallyUsed) {
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
     supabasePublishableKey &&
+    supabaseUrl.startsWith('https://') &&
     !isSecretKeyAccidentallyUsed &&
-    !supabaseUrl.includes('https://euxxjibgrzqleulktsoe.supabase.co') &&
-    !supabasePublishableKey.includes('sb_publishable_ezYbNklXtxkkWEmyP3e1Gg_H0sPNRUX') &&
-    !supabasePublishableKey.includes('sb_publishable_ezYbNklXtxkkWEmyP3e1Gg_H0sPNRUX')
+    !supabaseUrl.includes('PROJECT_ID_ANDA') &&
+    !supabasePublishableKey.includes('ISI_PUBLISHABLE_KEY_ANDA') &&
+    !supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
 );
+
+export function getSupabaseConfigErrorMessage() {
+  if (isSecretKeyAccidentallyUsed) {
+    return 'Terdeteksi Secret Key (sb_secret_...) di frontend. Ganti dengan Publishable Key (sb_publishable_...).';
+  }
+  const missingVars = [];
+  if (!supabaseUrl || supabaseUrl.includes('PROJECT_ID_ANDA')) {
+    missingVars.push('VITE_SUPABASE_URL');
+  }
+  if (
+    !supabasePublishableKey ||
+    supabasePublishableKey.includes('ISI_PUBLISHABLE_KEY_ANDA') ||
+    supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
+  ) {
+    missingVars.push('VITE_SUPABASE_PUBLISHABLE_KEY');
+  }
+
+  const isLocal =
+    typeof window !== 'undefined' &&
+    (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+
+  if (isLocal) {
+    return `Variabel ${missingVars.join(' dan ') || 'Supabase'} belum terbaca di .env. Pastikan sudah diisi lalu restart terminal npm run dev.`;
+  }
+
+  return `Variabel ${missingVars.join(' dan ') || 'Supabase'} belum terbaca di server deployment. Pastikan sudah ditambahkan di Vercel (Settings -> Environment Variables) lalu klik Redeploy.`;
+}
 
 const safeSessionStorage =
   typeof window !== 'undefined' && window.sessionStorage ? window.sessionStorage : undefined;

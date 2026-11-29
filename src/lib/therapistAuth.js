@@ -1,4 +1,4 @@
-import { supabase, isSupabaseConfigured } from './supabaseClient';
+import { supabase, isSupabaseConfigured, getSupabaseConfigErrorMessage } from './supabaseClient';
 import {
   assertSafeDatabaseText,
   detectSqlInjectionAttempt,
@@ -25,9 +25,7 @@ export function isValidWhatsappNumber(raw) {
 
 function assertSupabaseReady() {
   if (!isSupabaseConfigured || !supabase) {
-    throw new Error(
-      'Koneksi database belum terbaca. Pastikan VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY sudah diisi di .env, lalu restart terminal `npm run dev`.'
-    );
+    throw new Error(getSupabaseConfigErrorMessage());
   }
 }
 
