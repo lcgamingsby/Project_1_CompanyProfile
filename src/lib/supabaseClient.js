@@ -7,29 +7,57 @@ const supabasePublishableKey = (
   ''
 ).trim();
 
-const isSecretKeyAccidentallyUsed = supabasePublishableKey.startsWith('sb_secret_');
+function detectServiceRoleJwtInFrontend(key) {
+  if (!key || typeof key !== 'string') return false;
+  if (key.startsWith('sb_secret_')) return true;
+  const parts = key.split('.');
+  if (parts.length !== 3) return false;
+  try {
+    const padded = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const payload = JSON.parse(atob(padded + '='.repeat(padLen)));
+    return payload?.role === 'service_role' || payload?.role === 'supabase_admin';
+  } catch {
+    return false;
+  }
+}
+
+function isValidSupabaseHttpsEndpoint(rawUrl) {
+  if (!rawUrl || rawUrl.includes('PROJECT_ID_ANDA')) return false;
+  try {
+    const parsed = new URL(rawUrl);
+    return (
+      parsed.protocol === 'https:' &&
+      !parsed.username &&
+      !parsed.password &&
+      (parsed.hostname.endsWith('.supabase.co') || parsed.hostname.endsWith('.supabase.in'))
+    );
+  } catch {
+    return false;
+  }
+}
+
+const isSecretKeyAccidentallyUsed = detectServiceRoleJwtInFrontend(supabasePublishableKey);
 if (isSecretKeyAccidentallyUsed) {
   console.error(
-    '[Keamanan Supabase] Jangan gunakan Secret Key (sb_secret_...) di frontend! Gunakan Publishable Key (sb_publishable_...).'
+    '[Keamanan Supabase] Jangan pernah gunakan Secret / Service Role Key di frontend! Gunakan Publishable / Anon Key.'
   );
 }
 
 export const isSupabaseConfigured = Boolean(
-  supabaseUrl &&
+  isValidSupabaseHttpsEndpoint(supabaseUrl) &&
     supabasePublishableKey &&
-    supabaseUrl.startsWith('https://') &&
     !isSecretKeyAccidentallyUsed &&
-    !supabaseUrl.includes('PROJECT_ID_ANDA') &&
     !supabasePublishableKey.includes('ISI_PUBLISHABLE_KEY_ANDA') &&
     !supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
 );
 
 export function getSupabaseConfigErrorMessage() {
   if (isSecretKeyAccidentallyUsed) {
-    return 'Terdeteksi Secret Key (sb_secret_...) di frontend. Ganti dengan Publishable Key (sb_publishable_...).';
+    return 'Terdeteksi Secret / Service Role Key di frontend. Demi keamanan database, ganti segera dengan Publishable / Anon Key.';
   }
   const missingVars = [];
-  if (!supabaseUrl || supabaseUrl.includes('PROJECT_ID_ANDA')) {
+  if (!isValidSupabaseHttpsEndpoint(supabaseUrl)) {
     missingVars.push('VITE_SUPABASE_URL');
   }
   if (
@@ -54,14 +82,49 @@ export function getSupabaseConfigErrorMessage() {
 const safeSessionStorage =
   typeof window !== 'undefined' && window.sessionStorage ? window.sessionStorage : undefined;
 
+const REQUEST_TIMEOUT_MS = 25000;
+
+function secureSupabaseFetch(input, init = {}) {
+  const targetUrl = typeof input === 'string' ? input : input?.url || '';
+  if (targetUrl && !targetUrl.startsWith('https://')) {
+    return Promise.reject(new Error('Koneksi ke backend diblokir karena bukan protokol HTTPS.'));
+  }
+
+  if (!init.signal && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+    return fetch(input, {
+      ...init,
+      credentials: 'omit',
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+  }
+
+  return fetch(input, {
+    ...init,
+    credentials: 'omit',
+  });
+}
+
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabasePublishableKey, {
       auth: {
+        flowType: 'pkce',
         storage: safeSessionStorage,
         storageKey: 'kinetra_therapist_jwt_session',
         persistSession: true,
         autoRefreshToken: true,
         detectSessionInUrl: false,
+      },
+      global: {
+        headers: {
+          'X-Client-Info': 'kinetra-physio-web/1.0',
+        },
+        fetch: secureSupabaseFetch,
+      },
+      realtime: {
+        params: {
+          eventsPerSecond: 10,
+        },
+        heartbeatIntervalMs: 15000,
       },
     })
   : null;

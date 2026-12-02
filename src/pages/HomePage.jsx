@@ -9,14 +9,13 @@ import {
   Baby,
   HeartHandshake,
   Wind,
-  Star,
+  Clock,
   Award,
   ArrowRight,
   Search,
   Users,
   Calendar,
   ChevronDown,
-  ExternalLink,
   Lock,
   MessageCircle,
 } from 'lucide-react';
@@ -28,8 +27,6 @@ import {
   THERAPISTS,
   HOW_IT_WORKS,
   MAIN_FEATURES,
-  GOOGLE_MAPS_REVIEWS,
-  TESTIMONIALS,
   FAQS,
 } from '../data/siteData';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
@@ -99,7 +96,7 @@ function renderFaqAnswer(answer) {
   });
 }
 
-export function HomePage({ onOpenBooking }) {
+export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
   const faqContainerRef = useRef(null);
   const [allFaqExpanded, setAllFaqExpanded] = useState(false);
   const location = useLocation();
@@ -388,8 +385,17 @@ export function HomePage({ onOpenBooking }) {
             />
           </div>
 
-          <ScrollStaggerGroup className="grid grid-cols-1 md:grid-cols-3 gap-6" stagger={0.08}>
-            {THERAPISTS.map((therapist) => (
+          <ScrollStaggerGroup
+            className={`grid gap-6 ${
+              therapists.length === 1
+                ? 'grid-cols-1 max-w-md mx-auto'
+                : therapists.length === 2
+                  ? 'grid-cols-1 md:grid-cols-2 max-w-3xl mx-auto'
+                  : 'grid-cols-1 md:grid-cols-3'
+            }`}
+            stagger={0.08}
+          >
+            {therapists.map((therapist) => (
               <MotionCard
                 key={therapist.id}
                 className="bg-white border border-slate-100 rounded-2xl p-5 shadow-sm flex flex-col justify-between h-full"
@@ -428,18 +434,14 @@ export function HomePage({ onOpenBooking }) {
                       </span>
                     </div>
 
-                    <div className="flex items-center justify-between text-slate-500 border-t border-slate-50 pt-2.5 mt-2">
-                      <div className="flex items-center gap-1">
-                        <Star
-                          className="w-3.5 h-3.5 text-amber-400 fill-amber-400"
-                          aria-hidden="true"
-                        />
-                        <span className="font-semibold text-slate-700 text-[11px]">
-                          {therapist.rating}
+                    <div className="flex items-center justify-between gap-2 text-slate-500 border-t border-slate-50 pt-2.5 mt-2">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <Clock className="w-3.5 h-3.5 text-[#34b086] shrink-0" aria-hidden="true" />
+                        <span className="font-semibold text-slate-700 text-[11px] truncate">
+                          {therapist.hoursLabel || therapist.scheduleSummary || '08:00 – 20:00 WIB'}
                         </span>
-                        <span className="text-[10px]">({therapist.reviewsCount} ulasan)</span>
                       </div>
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center gap-1 shrink-0">
                         <Award className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                         <span className="font-semibold text-slate-700 text-[11px]">
                           {therapist.experienceYears} Thn
@@ -592,198 +594,6 @@ export function HomePage({ onOpenBooking }) {
               </MotionCard>
             ))}
           </ScrollStaggerGroup>
-        </div>
-      </section>
-
-      {/* 8. PATIENT TESTIMONIALS SECTION (GOOGLE MAPS REVIEWS) */}
-      <section id="testimonials" className="py-20 bg-emerald-50/20 scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-6 space-y-10">
-          <div className="text-center max-w-2xl mx-auto space-y-3">
-            <WordReveal
-              as="span"
-              className="text-xs font-bold text-pastel-gradient uppercase tracking-widest block"
-              text="Ulasan Google Maps"
-            />
-            <WordReveal
-              as="h2"
-              className="text-3xl font-extrabold text-slate-800"
-              stagger={0.06}
-              text="Apa Kata Mereka Tentang Kami?"
-            />
-            <WordReveal
-              as="p"
-              className="text-sm text-slate-500 font-normal leading-relaxed"
-              stagger={0.025}
-              text="Pengalaman nyata pasien layanan fisioterapi kami yang tercatat pada halaman ulasan Google Maps."
-            />
-          </div>
-
-          {/* Google Maps Rating Summary Banner */}
-          <ScrollStaggerGroup className="w-full">
-            <MotionCard
-              tilt={false}
-              className="bg-white border border-slate-200/80 rounded-2xl p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-5"
-            >
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-slate-50 border border-slate-200/80 flex items-center justify-center shrink-0">
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="w-6 h-6"
-                    aria-hidden="true"
-                  >
-                    <path
-                      fill="#4285F4"
-                      d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                    />
-                    <path
-                      fill="#34A853"
-                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                    />
-                    <path
-                      fill="#FBBC05"
-                      d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                    />
-                    <path
-                      fill="#EA4335"
-                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                    />
-                  </svg>
-                </div>
-                <div className="space-y-1">
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-800 leading-snug">
-                    {GOOGLE_MAPS_REVIEWS.placeName}
-                  </h3>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-xl sm:text-2xl font-extrabold text-slate-800 font-mono">
-                      {GOOGLE_MAPS_REVIEWS.ratingScore}
-                    </span>
-                    <span className="visually-hidden"> dari 5 bintang</span>
-                    <span className="flex items-center gap-0.5 text-amber-400" aria-hidden="true">
-                      {[...Array(5)].map((_, idx) => (
-                        <Star key={idx} className="w-4 h-4 fill-current" />
-                      ))}
-                    </span>
-                    <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50/80 border border-emerald-200/70">
-                      <span className="text-pastel-gradient">{GOOGLE_MAPS_REVIEWS.ratingLabel}</span>
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-500">
-                    Berdasarkan penilaian pasien di{' '}
-                    <strong className="font-semibold text-slate-700">Google Maps</strong> ·{' '}
-                    {GOOGLE_MAPS_REVIEWS.locationLabel}
-                  </p>
-                </div>
-              </div>
-
-              <a
-                href={GOOGLE_MAPS_REVIEWS.mapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-3 min-h-[44px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] text-white text-xs sm:text-sm font-bold shadow-sm transition-all shrink-0"
-              >
-                <span>Lihat Semua Ulasan di Google Maps</span>
-                <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
-              </a>
-            </MotionCard>
-          </ScrollStaggerGroup>
-
-          {/* Invisible Infinite Horizontal Scroll Reviews */}
-          <div className="reviews-marquee">
-            <div className="reviews-marquee-track">
-              {[0, 1].map((dupIdx) => (
-                <div
-                  key={dupIdx}
-                  aria-hidden={dupIdx === 1 ? 'true' : undefined}
-                  className={`reviews-marquee-group ${dupIdx === 1 ? 'reviews-marquee-duplicate' : ''}`}
-                >
-                  {TESTIMONIALS.map((item) => (
-                    <MotionCard
-                      key={`${dupIdx}-${item.id}`}
-                      as="article"
-                      maxTilt={2}
-                      className="w-[300px] sm:w-[360px] shrink-0 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200/80 shadow-xs flex flex-col gap-4"
-                    >
-                      <header className="space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-center gap-3 min-w-0">
-                            {item.avatarUrl ? (
-                              <img
-                                src={item.avatarUrl}
-                                alt=""
-                                width="40"
-                                height="40"
-                                loading="lazy"
-                                className="card-icon-badge w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                              />
-                            ) : (
-                              <span
-                                aria-hidden="true"
-                                className={`card-icon-badge w-10 h-10 rounded-full ${item.avatarBg || 'bg-emerald-600'} text-white font-bold text-sm flex items-center justify-center shrink-0 shadow-xs`}
-                              >
-                                {item.initials}
-                              </span>
-                            )}
-                            <div className="min-w-0">
-                              <h3 className="font-bold text-slate-800 text-sm leading-snug truncate">
-                                {item.name}
-                              </h3>
-                              <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
-                                {item.badge}
-                              </p>
-                            </div>
-                          </div>
-
-                          <svg
-                            viewBox="0 0 24 24"
-                            className="w-4 h-4 shrink-0 mt-1 opacity-90"
-                            aria-hidden="true"
-                          >
-                            <path
-                              fill="#4285F4"
-                              d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
-                            />
-                            <path
-                              fill="#34A853"
-                              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
-                            />
-                            <path
-                              fill="#FBBC05"
-                              d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
-                            />
-                            <path
-                              fill="#EA4335"
-                              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
-                            />
-                          </svg>
-                        </div>
-
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="flex text-amber-400" aria-hidden="true">
-                            {[...Array(item.rating)].map((_, idx) => (
-                              <Star key={idx} className="w-3.5 h-3.5 fill-current" />
-                            ))}
-                          </span>
-                          <span className="visually-hidden">{item.rating} dari 5 bintang</span>
-                          <span className="text-[11px] text-slate-500 font-medium">
-                            {item.timeAgo}
-                          </span>
-                          {item.isNew && (
-                            <span className="text-[10px] font-bold tracking-wide px-1.5 py-0.5 rounded border border-slate-300 text-slate-600 uppercase leading-none">
-                              BARU
-                            </span>
-                          )}
-                        </div>
-                      </header>
-
-                      <p className="text-xs sm:text-[13px] text-slate-600 leading-relaxed font-normal whitespace-pre-line flex-1">
-                        {item.content}
-                      </p>
-                    </MotionCard>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </section>
 

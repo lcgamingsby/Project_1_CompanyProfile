@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Menu, X, ShieldCheck, Stethoscope } from 'lucide-react';
+import { Menu, X, ShieldCheck, Stethoscope, User } from 'lucide-react';
 import { BRAND } from '../data/siteData';
+import { getPortalPathForRole } from '../lib/therapistAuth';
 
 function KinetraWordmark() {
   return (
@@ -213,16 +214,32 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
             </button>
           </div>
 
-          <div className="hidden lg:flex items-center gap-3 xl:gap-4 lg:justify-self-end">
-            {isHomePage && (
+          <div className="hidden lg:flex items-center gap-2.5 xl:gap-3 lg:justify-self-end">
+            {currentTherapist ? (
               <Link
-                to={currentTherapist ? '/portal-terapis' : '/login'}
+                to={getPortalPathForRole(currentTherapist.accountRole)}
                 className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
               >
-                <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                {currentTherapist.accountRole === 'customer' ? (
+                  <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                ) : (
+                  <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                )}
                 <span className="text-pastel-gradient">
-                  {currentTherapist ? 'Dashboard Terapis' : 'Masuk Terapis'}
+                  {currentTherapist.accountRole === 'admin'
+                    ? 'Dashboard Admin'
+                    : currentTherapist.accountRole === 'customer'
+                      ? 'Dashboard Pelanggan'
+                      : 'Dashboard Terapis'}
                 </span>
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
+              >
+                <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                <span className="text-pastel-gradient">Masuk Akun</span>
               </Link>
             )}
           </div>
@@ -355,16 +372,33 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                 <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
                 <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
               </div>
-              {isHomePage && (
+              {currentTherapist ? (
                 <Link
-                  to={currentTherapist ? '/portal-terapis' : '/login'}
+                  to={getPortalPathForRole(currentTherapist.accountRole)}
                   onClick={closeMobileDrawer}
                   className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
                 >
-                  <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  {currentTherapist.accountRole === 'customer' ? (
+                    <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  )}
                   <span className="text-pastel-gradient">
-                    {currentTherapist ? 'Dashboard Terapis' : 'Masuk Terapis'}
+                    {currentTherapist.accountRole === 'admin'
+                      ? 'Dashboard Admin'
+                      : currentTherapist.accountRole === 'customer'
+                        ? 'Dashboard Pelanggan'
+                        : 'Dashboard Terapis'}
                   </span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  onClick={closeMobileDrawer}
+                  className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
+                >
+                  <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  <span className="text-pastel-gradient">Masuk Akun</span>
                 </Link>
               )}
             </div>

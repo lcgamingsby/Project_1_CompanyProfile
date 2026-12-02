@@ -431,5 +431,205 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
+/* ============================================================================
+   Accessible Horizontal Scrollable Tablist (Therapist Portal)
+   ============================================================================ */
+@property --tab-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --tab-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
+.portal-tablist {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  scroll-snap-type: inline proximity;
+  scroll-padding-inline: 2rem;
+  border-block-end: 1px solid #e2e8f0;
+  --fade-size: 2rem;
+}
+
+.portal-tablist::-webkit-scrollbar {
+  display: none;
+}
+
+@supports (animation-timeline: scroll(self inline)) {
+  .portal-tablist {
+    mask:
+      linear-gradient(black, black) no-clip subtract,
+      linear-gradient(to right, black, transparent) 0 0 / var(--tab-fade-start) 100% no-repeat no-clip,
+      linear-gradient(to right, transparent, black) 100% 0 / var(--tab-fade-end) 100% no-repeat no-clip;
+    animation: portal-tab-fade-start linear both, portal-tab-fade-end linear both;
+    animation-timeline: scroll(self inline);
+    animation-range: 0 var(--fade-size), calc(100% - var(--fade-size)) 100%;
+  }
+}
+
+@keyframes portal-tab-fade-start {
+  to {
+    --tab-fade-start: var(--fade-size);
+  }
+}
+
+@keyframes portal-tab-fade-end {
+  from {
+    --tab-fade-end: var(--fade-size);
+  }
+}
+
+.portal-tab {
+  position: relative;
+  flex: none;
+  scroll-snap-align: start;
+  color: #64748b;
+  transition: color 0.18s ease;
+}
+
+.portal-tab:hover {
+  color: #0f172a;
+}
+
+.portal-tab[aria-selected='true'] {
+  color: #0f766e;
+}
+
+:root {
+  --kinetra-brand-accent: #0f766e;
+  color-scheme: light;
+}
+
+body {
+  accent-color: var(--kinetra-brand-accent);
+}
+
+@supports not (accent-color: #0f766e) {
+  input[type='checkbox'].brand-check-fallback {
+    position: absolute !important;
+    clip-path: inset(50%) !important;
+    overflow: hidden !important;
+    width: 1px !important;
+    height: 1px !important;
+    margin: -1px !important;
+    padding: 0 !important;
+    border: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  label.brand-check-label {
+    position: relative;
+    padding-left: 1.85rem;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  input[type='checkbox'].brand-check-fallback + span::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 1.15rem;
+    height: 1.15rem;
+    border: 2px solid #94a3b8;
+    background: #ffffff;
+    border-radius: 4px;
+    box-sizing: border-box;
+  }
+
+  input[type='checkbox'].brand-check-fallback:focus-visible + span::before {
+    outline: 2px solid #0f172a;
+    outline-offset: 2px;
+  }
+
+  input[type='checkbox'].brand-check-fallback:checked + span::before {
+    background-color: var(--kinetra-brand-accent);
+    border-color: var(--kinetra-brand-accent);
+  }
+
+  input[type='checkbox'].brand-check-fallback:checked + span::after {
+    content: '✓';
+    position: absolute;
+    left: 0.22rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+}
+
+.portal-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #34b086;
+}
+
+/* Top-Layer Floating Toast Notifications (popover="manual" + discrete transitions + reflow-safe) */
+.kinetra-toast-item {
+  position: fixed;
+  inset: var(--toast-top, 4.75rem) 1rem auto auto;
+  margin: 0;
+  padding: 0;
+  width: min(23.5rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
+}
+
+.kinetra-toast-item:is(:popover-open, .\:popover-open) {
+  display: block;
+}
+
+@supports not selector(:popover-open) {
+  .kinetra-toast-item {
+    z-index: 9999;
+    display: block;
+  }
+}
+
+@media (max-width: 420px) {
+  .kinetra-toast-item {
+    inset: var(--toast-top, 4.5rem) 0.75rem auto 0.75rem;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .kinetra-toast-item {
+    transition:
+      top 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.22s ease-out,
+      translate 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+      display 0.22s,
+      overlay 0.22s;
+    transition-behavior: allow-discrete;
+  }
+
+  .kinetra-toast-item:is(:popover-open, .\:popover-open) {
+    opacity: 1;
+    translate: 0 0;
+
+    @starting-style {
+      opacity: 0;
+      translate: 18px -6px;
+    }
+  }
+
+  .kinetra-toast-item:not(:is(:popover-open, .\:popover-open)) {
+    opacity: 0;
+    translate: 18px -6px;
+  }
+}
+
+
+
 
 

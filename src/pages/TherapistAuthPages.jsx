@@ -10,21 +10,24 @@ import {
   EyeOff,
   AlertCircle,
   CheckCircle2,
-  LogOut,
-  Stethoscope,
+  Smartphone,
 } from 'lucide-react';
 import {
+  getPortalPathForRole,
   isValidGmailAddress,
   isValidWhatsappNumber,
+  registerCustomer,
   registerTherapist,
   loginTherapist,
   logoutTherapist,
+  verifyLoginTotpCode,
 } from '../lib/therapistAuth';
 import { detectSqlInjectionAttempt } from '../lib/securityUtils';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 export function RegisterTherapistPage({ currentTherapist, onNotify }) {
   const navigate = useNavigate();
+  const mountedAtRef = useRef(Date.now());
 
   const fullNameRef = useRef(null);
   const emailRef = useRef(null);
@@ -44,9 +47,14 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
+  // State Verifikasi Dua Langkah (Aplikasi Authenticator / TOTP)
+  const [mfaChallenge, setMfaChallenge] = useState(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [verifyingTotp, setVerifyingTotp] = useState(false);
+
   useEffect(() => {
     if (currentTherapist) {
-      navigate('/portal-terapis', { replace: true });
+      navigate(getPortalPathForRole(currentTherapist.accountRole), { replace: true });
     }
   }, [currentTherapist, navigate]);
 
@@ -106,6 +114,10 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
+    if (Date.now() - mountedAtRef.current < 300) {
+      setFormError('Permintaan otomatis terdeteksi terlalu cepat. Silakan ulangi sebentar lagi.');
+      return;
+    }
 
     const nextErrors = {};
     if (!fullName.trim()) {
@@ -133,11 +145,25 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
 
     if (Object.keys(nextErrors).length > 0) {
       setErrors(nextErrors);
+      const firstErr =
+        nextErrors.fullName ||
+        nextErrors.email ||
+        nextErrors.whatsapp ||
+        nextErrors.password ||
+        nextErrors.confirmPassword;
       if (nextErrors.fullName) fullNameRef.current?.focus();
       else if (nextErrors.email) emailRef.current?.focus();
       else if (nextErrors.whatsapp) whatsappRef.current?.focus();
       else if (nextErrors.password) passwordRef.current?.focus();
       else if (nextErrors.confirmPassword) confirmRef.current?.focus();
+      if (onNotify && firstErr) {
+        onNotify({
+          type: 'error',
+          title: 'Periksa Isian Form Pendaftaran',
+          message: firstErr,
+          delayAnnouncementMs: 220,
+        });
+      }
       return;
     }
 
@@ -169,7 +195,11 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
         },
       });
     } catch (err) {
-      setFormError(err.message || 'Terjadi kendala saat mendaftarkan akun.');
+      const msg = err.message || 'Terjadi kendala saat mendaftarkan akun.';
+      setFormError(msg);
+      if (onNotify) {
+        onNotify({ type: 'error', title: 'Pendaftaran Gagal', message: msg });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -270,7 +300,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
                 spellCheck={false}
                 enterKeyHint="next"
                 required
-                placeholder="namaterapis@gmail.com"
+                placeholder="namaanda@gmail.com"
                 value={email}
                 onChange={(e) => {
                   const v = e.target.value;
@@ -489,6 +519,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
 
 export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }) {
   const navigate = useNavigate();
+  const mountedAtRef = useRef(Date.now());
   const location = useLocation();
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
@@ -501,58 +532,169 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  const isVerifiedRedirect = new URLSearchParams(location.search).get('verified') === '1';
+  // State Verifikasi Dua Langkah (Aplikasi Authenticator / TOTP)
+  const [mfaChallenge, setMfaChallenge] = useState(null);
+  const [totpCode, setTotpCode] = useState('');
+  const [verifyingTotp, setVerifyingTotp] = useState(false);
+
+  const searchParams = new URLSearchParams(location.search);
+  const isVerifiedRedirect = searchParams.get('verified') === '1';
+  const verifiedRole = searchParams.get('role');
 
   const registrationSuccessBanner = isVerifiedRedirect
-    ? 'Verifikasi email berhasil! Akun terapis Anda sudah aktif, silakan masuk menggunakan email dan kata sandi Anda.'
+    ? verifiedRole === 'customer'
+      ? 'Verifikasi email berhasil! Akun pelanggan Anda sudah aktif, silakan masuk menggunakan email dan kata sandi Anda.'
+      : 'Verifikasi email berhasil! Akun Anda sudah aktif, silakan masuk menggunakan email dan kata sandi Anda.'
     : location.state?.registeredEmail
       ? location.state?.requiresEmailVerification
         ? `Pendaftaran berhasil untuk ${location.state.registeredEmail}! Silakan konfirmasi tautan di kotak masuk Gmail Anda terlebih dahulu (bila diminta), lalu masuk di bawah ini.`
         : `Pendaftaran akun berhasil! Silakan masuk menggunakan email ${location.state.registeredEmail} dan kata sandi Anda.`
-      : '';
+      : location.state?.fromBooking
+        ? 'Silakan masuk terlebih dahulu untuk memesan jadwal fisioterapi melalui Dashboard Pelanggan (atau klik Daftar Akun Pelanggan di bawah bila belum memiliki akun).'
+        : '';
+
+  const buildPostLoginNavigation = (userProfile) => {
+    const targetPath = getPortalPathForRole(userProfile.accountRole);
+    if (
+      userProfile.accountRole === 'customer' &&
+      (location.state?.fromBooking || location.state?.preselectedBooking)
+    ) {
+      return {
+        path: targetPath,
+        options: {
+          state: {
+            openBookingForm: true,
+            preselectedBooking: location.state?.preselectedBooking || null,
+          },
+        },
+      };
+    }
+    return { path: targetPath, options: undefined };
+  };
 
   useEffect(() => {
     if (currentTherapist) {
-      navigate('/portal-terapis', { replace: true });
+      navigate(getPortalPathForRole(currentTherapist.accountRole), { replace: true });
     }
   }, [currentTherapist, navigate]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
+    if (Date.now() - mountedAtRef.current < 300) {
+      setFormError('Permintaan otomatis terdeteksi terlalu cepat. Silakan ulangi sebentar lagi.');
+      return;
+    }
 
     let hasErr = false;
+    let firstErrMsg = '';
     if (detectSqlInjectionAttempt(email)) {
-      setEmailError('Input ditolak oleh proteksi keamanan Anti-SQL Injection.');
+      firstErrMsg = 'Input ditolak oleh proteksi keamanan Anti-SQL Injection.';
+      setEmailError(firstErrMsg);
       emailRef.current?.focus();
       hasErr = true;
     } else if (!isValidGmailAddress(email)) {
-      setEmailError('Gunakan alamat email @gmail.com yang terdaftar.');
+      firstErrMsg = 'Gunakan alamat email @gmail.com yang terdaftar.';
+      setEmailError(firstErrMsg);
       emailRef.current?.focus();
       hasErr = true;
     }
     if (password.length < 6) {
-      setPasswordError('Kata sandi minimal terdiri dari 6 karakter.');
-      if (!hasErr) passwordRef.current?.focus();
+      const pwMsg = 'Kata sandi minimal terdiri dari 6 karakter.';
+      setPasswordError(pwMsg);
+      if (!hasErr) {
+        firstErrMsg = pwMsg;
+        passwordRef.current?.focus();
+      }
       hasErr = true;
     }
-    if (hasErr) return;
+    if (hasErr) {
+      if (onNotify && firstErrMsg) {
+        onNotify({
+          type: 'error',
+          title: 'Periksa Pengisian Login',
+          message: firstErrMsg,
+          delayAnnouncementMs: 220,
+        });
+      }
+      return;
+    }
 
     setSubmitting(true);
     setFormError('');
 
     try {
-      const userProfile = await loginTherapist({ email, password });
+      const loginResult = await loginTherapist({ email, password });
+      if (loginResult.requiresMfa) {
+        setMfaChallenge({
+          factorId: loginResult.factorId,
+          email: loginResult.email,
+        });
+        setTotpCode('');
+        return;
+      }
+
+      const userProfile = loginResult.profile;
       if (onAuthSuccess) onAuthSuccess(userProfile);
       if (onNotify) {
-        onNotify(`Selamat datang kembali, ${userProfile.fullName}!`);
+        onNotify(
+          userProfile.accountRole === 'admin'
+            ? `Selamat datang di Panel Admin, ${userProfile.fullName}!`
+            : userProfile.accountRole === 'customer'
+              ? `Selamat datang di Dashboard Pelanggan, ${userProfile.fullName}!`
+              : `Selamat datang kembali, ${userProfile.fullName}!`
+        );
       }
-      navigate('/portal-terapis');
+      const navTarget = buildPostLoginNavigation(userProfile);
+      navigate(navTarget.path, navTarget.options);
     } catch (err) {
-      setFormError(err.message || 'Gagal masuk ke akun terapis.');
+      const msg = err.message || 'Gagal masuk ke portal Kinetra.';
+      setFormError(msg);
+      if (onNotify) {
+        onNotify({ type: 'error', title: 'Gagal Masuk Akun', message: msg });
+      }
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleVerifyTotpSubmit = async (e) => {
+    e.preventDefault();
+    if (!mfaChallenge?.factorId || verifyingTotp) return;
+    setVerifyingTotp(true);
+    setFormError('');
+    try {
+      const userProfile = await verifyLoginTotpCode({
+        factorId: mfaChallenge.factorId,
+        code: totpCode,
+      });
+      if (onAuthSuccess) onAuthSuccess(userProfile);
+      if (onNotify) {
+        onNotify(
+          userProfile.accountRole === 'admin'
+            ? `Verifikasi 2FA berhasil! Selamat datang, ${userProfile.fullName}.`
+            : `Verifikasi 2FA berhasil! Selamat datang kembali, ${userProfile.fullName}.`
+        );
+      }
+      const navTarget = buildPostLoginNavigation(userProfile);
+      navigate(navTarget.path, navTarget.options);
+    } catch (err) {
+      const msg = err.message || 'Kode 6 digit Authenticator tidak valid.';
+      setFormError(msg);
+      if (onNotify) {
+        onNotify({ type: 'error', title: 'Verifikasi 2FA Gagal', message: msg });
+      }
+    } finally {
+      setVerifyingTotp(false);
+    }
+  };
+
+  const handleCancelMfaStep = async () => {
+    await logoutTherapist();
+    setMfaChallenge(null);
+    setTotpCode('');
+    setPassword('');
+    setFormError('');
   };
 
   return (
@@ -565,17 +707,17 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
           <div className="text-center space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-100 text-[11px] font-bold">
               <ShieldCheck className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-              <span className="text-pastel-gradient">Portal Resmi Mitra Fisioterapis STR</span>
+              <span className="text-pastel-gradient">Portal Akun Resmi Kinetra Physio</span>
             </div>
             <WordReveal
               as="h1"
               className="text-2xl font-extrabold text-slate-800"
               stagger={0.06}
-              text="Masuk sebagai Terapis"
+              text="Masuk ke Akun Kinetra"
             />
             <p className="text-xs text-slate-500 leading-relaxed">
-              Kelola jadwal kunjungan homecare, asesmen pasien, dan dokumentasi rekam medis digital
-              Kinetra Physio.
+              Satu pintu masuk terpadu — sistem otomatis mengarahkan Anda ke Dashboard Pelanggan,
+              Portal Terapis, atau Panel Admin sesuai akun Anda.
             </p>
           </div>
 
@@ -599,10 +741,436 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
             </div>
           )}
 
-          <form method="post" action="#login-terapis" onSubmit={handleSubmit} className="space-y-4">
+          {mfaChallenge ? (
+            <form
+              method="post"
+              action="#verifikasi-2fa"
+              onSubmit={handleVerifyTotpSubmit}
+              className="space-y-4"
+            >
+              <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/80 flex items-start gap-3">
+                <Smartphone className="w-5 h-5 text-[#34b086] shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="text-xs text-slate-700 leading-relaxed">
+                  <strong className="font-bold text-teal-900 block">
+                    Verifikasi Dua Langkah Aktif
+                  </strong>
+                  Akun <span className="font-semibold">{mfaChallenge.email}</span> dilindungi
+                  Aplikasi Authenticator.
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="login-totp-input"
+                  className="block text-xs font-bold text-slate-700 uppercase tracking-wider"
+                >
+                  Kode 6 Digit Authenticator <span aria-hidden="true" className="text-rose-500">*</span>
+                </label>
+                {/* Petunjuk ditempatkan di atas input agar tidak tertutup autofill / keyboard mobile */}
+                <p id="login-totp-hint" className="text-xs text-slate-500 leading-relaxed">
+                  Buka aplikasi Google Authenticator / Microsoft Authenticator / Authy Anda dan
+                  masukkan 6 digit kode yang tampil saat ini.
+                </p>
+                <input
+                  type="text"
+                  id="login-totp-input"
+                  name="otp"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{6}"
+                  maxLength={6}
+                  autoFocus
+                  required
+                  aria-describedby="login-totp-hint"
+                  value={totpCode}
+                  onChange={(e) => {
+                    setTotpCode(e.target.value.replace(/\D/g, '').slice(0, 6));
+                    if (formError) setFormError('');
+                  }}
+                  placeholder="000000"
+                  className="w-full px-4 py-3.5 min-h-[52px] font-mono text-2xl font-extrabold tracking-[0.35em] text-center text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={verifyingTotp || totpCode.length !== 6}
+                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+              >
+                {verifyingTotp ? 'Memverifikasi Kode 2FA...' : 'Verifikasi & Masuk'}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleCancelMfaStep}
+                className="w-full py-2.5 text-xs font-bold text-slate-500 hover:text-slate-800 cursor-pointer"
+              >
+                ← Batalkan &amp; Gunakan Akun Lain
+              </button>
+            </form>
+          ) : (
+            <form method="post" action="#login-terapis" onSubmit={handleSubmit} className="space-y-4">
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="signin-email"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+                >
+                  <Mail className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                  <span>
+                    Email (@gmail.com) <span aria-hidden="true" className="text-rose-500">*</span>
+                  </span>
+                </label>
+                <input
+                  ref={emailRef}
+                  id="signin-email"
+                  name="email"
+                  type="email"
+                  autoComplete="username"
+                  spellCheck={false}
+                  enterKeyHint="next"
+                  required
+                  placeholder="namaanda@gmail.com"
+                  value={email}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    setEmail(v);
+                    if (emailError && isValidGmailAddress(v)) setEmailError('');
+                    if (formError) setFormError('');
+                  }}
+                  onBlur={() => {
+                    if (email.trim().length > 0 && !isValidGmailAddress(email)) {
+                      setEmailError('Gunakan alamat email @gmail.com yang terdaftar.');
+                    }
+                  }}
+                  aria-invalid={emailError ? 'true' : undefined}
+                  aria-describedby={emailError ? 'err-signin-email' : undefined}
+                  className="w-full px-4 py-3 min-h-[48px] text-base text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
+                />
+                {emailError && (
+                  <p id="err-signin-email" role="alert" className="text-xs font-semibold text-rose-600">
+                    {emailError}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="current-password"
+                  className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+                >
+                  <Lock className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                  <span>
+                    Kata Sandi <span aria-hidden="true" className="text-rose-500">*</span>
+                  </span>
+                </label>
+                <div className="relative">
+                  <input
+                    ref={passwordRef}
+                    id="current-password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
+                    minLength={6}
+                    enterKeyHint="done"
+                    required
+                    placeholder="Minimal 6 karakter"
+                    value={password}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setPassword(v);
+                      if (passwordError && v.length >= 6) setPasswordError('');
+                      if (formError) setFormError('');
+                    }}
+                    onBlur={() => {
+                      if (password.length > 0 && password.length < 6) {
+                        setPasswordError('Kata sandi minimal terdiri dari 6 karakter.');
+                      }
+                    }}
+                    aria-invalid={passwordError ? 'true' : undefined}
+                    aria-describedby={passwordError ? 'err-signin-password' : undefined}
+                    className="w-full pl-4 pr-12 py-3 min-h-[48px] text-base text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
+                  />
+                  <button
+                    type="button"
+                    aria-pressed={showPassword}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 flex items-center justify-center rounded-lg text-slate-500 hover:bg-slate-200/70 transition-colors cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
+                {passwordError && (
+                  <p id="err-signin-password" role="alert" className="text-xs font-semibold text-rose-600">
+                    {passwordError}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+              >
+                {submitting ? 'Memverifikasi Akun...' : 'Masuk Portal'}
+              </button>
+            </form>
+          )}
+
+          <div className="pt-3 border-t border-slate-100 text-center space-y-2 text-xs text-slate-500">
+            <p>
+              Pelanggan / Pasien baru?{' '}
+              <Link
+                to="/daftar-pelanggan"
+                state={{
+                  fromBooking: location.state?.fromBooking || false,
+                  preselectedBooking: location.state?.preselectedBooking || null,
+                }}
+                className="text-pastel-gradient font-bold hover:underline"
+              >
+                Daftar Akun Pelanggan
+              </Link>
+            </p>
+            <p>
+              Mitra fisioterapis?{' '}
+              <Link to="/daftar-terapis" className="text-teal-700 font-bold hover:underline">
+                Daftar Akun Terapis
+              </Link>
+            </p>
+            <p>
+              <Link to="/" className="text-slate-400 hover:text-slate-600 font-semibold">
+                ← Kembali ke Beranda
+              </Link>
+            </p>
+          </div>
+        </MotionCard>
+      </ScrollStaggerGroup>
+    </div>
+  );
+}
+
+export function RegisterCustomerPage({ currentTherapist, onNotify }) {
+  const navigate = useNavigate();
+  const mountedAtRef = useRef(Date.now());
+  const location = useLocation();
+
+  const fullNameRef = useRef(null);
+  const emailRef = useRef(null);
+  const whatsappRef = useRef(null);
+  const passwordRef = useRef(null);
+
+  const [fullName, setFullName] = useState('');
+  const [email, setEmail] = useState('');
+  const [whatsapp, setWhatsapp] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  const [errors, setErrors] = useState({});
+  const [formError, setFormError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (currentTherapist) {
+      navigate(getPortalPathForRole(currentTherapist.accountRole), { replace: true });
+    }
+  }, [currentTherapist, navigate]);
+
+  const clearFieldError = (field, nextValid) => {
+    if (errors[field] && nextValid) {
+      setErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[field];
+        return copy;
+      });
+    }
+    if (formError) setFormError('');
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (Date.now() - mountedAtRef.current < 300) {
+      setFormError('Permintaan otomatis terdeteksi terlalu cepat. Silakan ulangi sebentar lagi.');
+      return;
+    }
+
+    const nextErrors = {};
+    if (!fullName.trim() || fullName.trim().length < 2) {
+      nextErrors.fullName = 'Nama lengkap pelanggan wajib diisi minimal 2 karakter.';
+    } else if (detectSqlInjectionAttempt(fullName)) {
+      nextErrors.fullName = 'Input mengandung pola karakter terlarang.';
+    }
+
+    if (detectSqlInjectionAttempt(email)) {
+      nextErrors.email = 'Input mengandung pola karakter terlarang.';
+    } else if (!isValidGmailAddress(email)) {
+      nextErrors.email = 'Gunakan alamat email aktif berakhiran @gmail.com.';
+    }
+
+    if (detectSqlInjectionAttempt(whatsapp)) {
+      nextErrors.whatsapp = 'Input mengandung pola karakter terlarang.';
+    } else if (!isValidWhatsappNumber(whatsapp)) {
+      nextErrors.whatsapp = 'Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).';
+    }
+
+    if (password.length < 6) {
+      nextErrors.password = 'Kata sandi wajib memiliki panjang minimal 6 karakter.';
+    }
+
+    if (Object.keys(nextErrors).length > 0) {
+      setErrors(nextErrors);
+      const firstErr =
+        nextErrors.fullName || nextErrors.email || nextErrors.whatsapp || nextErrors.password;
+      if (nextErrors.fullName) fullNameRef.current?.focus();
+      else if (nextErrors.email) emailRef.current?.focus();
+      else if (nextErrors.whatsapp) whatsappRef.current?.focus();
+      else if (nextErrors.password) passwordRef.current?.focus();
+      if (onNotify && firstErr) {
+        onNotify({
+          type: 'error',
+          title: 'Periksa Isian Form Pelanggan',
+          message: firstErr,
+          delayAnnouncementMs: 220,
+        });
+      }
+      return;
+    }
+
+    setSubmitting(true);
+    setFormError('');
+
+    try {
+      const cleanRegisteredEmail = email.trim().toLowerCase();
+      const result = await registerCustomer({
+        fullName,
+        email,
+        whatsapp,
+        password,
+      });
+
+      if (onNotify) {
+        onNotify(
+          result.requiresEmailVerification
+            ? 'Pendaftaran pelanggan berhasil! Periksa kotak masuk Gmail Anda bila perlu verifikasi, lalu silakan masuk.'
+            : 'Akun pelanggan berhasil dibuat! Silakan masuk ke Dashboard Pelanggan.'
+        );
+      }
+
+      navigate('/login', {
+        replace: true,
+        state: {
+          registeredEmail: cleanRegisteredEmail,
+          requiresEmailVerification: result.requiresEmailVerification,
+          registeredRole: 'customer',
+          fromBooking: location.state?.fromBooking || false,
+          preselectedBooking: location.state?.preselectedBooking || null,
+        },
+      });
+    } catch (err) {
+      const msg = err.message || 'Gagal mendaftarkan akun pelanggan.';
+      setFormError(msg);
+      if (onNotify) {
+        onNotify({ type: 'error', title: 'Pendaftaran Pelanggan Gagal', message: msg });
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
+      <ScrollStaggerGroup className="max-w-lg w-full">
+        <MotionCard
+          tilt={false}
+          className="bg-white/95 border border-slate-200/80 rounded-3xl shadow-xl w-full p-6 sm:p-8 md:p-9 space-y-6"
+        >
+          <div className="text-center space-y-2">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-100 text-[11px] font-bold">
+              <User className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+              <span className="text-pastel-gradient">Registrasi Akun Pelanggan &amp; Pasien</span>
+            </div>
+            <WordReveal
+              as="h1"
+              className="text-2xl sm:text-3xl font-extrabold text-slate-800"
+              stagger={0.06}
+              text="Daftar Akun Pelanggan"
+            />
+            <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+              Buat akun pelanggan untuk memesan kunjungan fisioterapi homecare lebih cepat,
+              memantau progres terapi, dan melihat program latihan mandiri Anda.
+            </p>
+          </div>
+
+          {formError && (
+            <div
+              role="alert"
+              className="p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold flex items-start gap-2.5"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>{formError}</span>
+            </div>
+          )}
+
+          <form
+            method="post"
+            action="#daftar-pelanggan"
+            onSubmit={handleSubmit}
+            className="space-y-4"
+          >
+            {/* 1. Nama Lengkap */}
             <div className="space-y-1.5">
               <label
-                htmlFor="signin-email"
+                htmlFor="customer-signup-fullname"
+                className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+              >
+                <User className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                <span>
+                  Nama Lengkap <span aria-hidden="true" className="text-rose-500">*</span>
+                </span>
+              </label>
+              <input
+                ref={fullNameRef}
+                id="customer-signup-fullname"
+                name="full-name"
+                type="text"
+                autoComplete="name"
+                enterKeyHint="next"
+                maxLength={120}
+                required
+                placeholder="Masukkan nama lengkap Anda"
+                value={fullName}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setFullName(v);
+                  clearFieldError('fullName', v.trim().length >= 2);
+                }}
+                onBlur={() => {
+                  if (fullName.trim().length > 0 && fullName.trim().length < 2) {
+                    setErrors((p) => ({
+                      ...p,
+                      fullName: 'Nama lengkap wajib diisi minimal 2 karakter.',
+                    }));
+                  }
+                }}
+                aria-invalid={errors.fullName ? 'true' : undefined}
+                aria-describedby={errors.fullName ? 'err-cust-fullname' : undefined}
+                className="w-full px-4 py-3 min-h-[48px] text-base text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
+              />
+              {errors.fullName && (
+                <p id="err-cust-fullname" role="alert" className="text-xs font-semibold text-rose-600">
+                  {errors.fullName}
+                </p>
+              )}
+            </div>
+
+            {/* 2. Email (@gmail.com) */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="customer-signup-email"
                 className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
               >
                 <Mail className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
@@ -610,42 +1178,100 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                   Email (@gmail.com) <span aria-hidden="true" className="text-rose-500">*</span>
                 </span>
               </label>
+              <span id="hint-cust-email" className="block text-[11px] text-slate-500">
+                Gunakan alamat Google Mail (<strong>@gmail.com</strong>) aktif Anda.
+              </span>
               <input
                 ref={emailRef}
-                id="signin-email"
+                id="customer-signup-email"
                 name="email"
                 type="email"
                 autoComplete="username"
                 spellCheck={false}
                 enterKeyHint="next"
                 required
-                placeholder="namaterapis@gmail.com"
+                placeholder="namaanda@gmail.com"
                 value={email}
                 onChange={(e) => {
                   const v = e.target.value;
                   setEmail(v);
-                  if (emailError && isValidGmailAddress(v)) setEmailError('');
-                  if (formError) setFormError('');
+                  clearFieldError('email', isValidGmailAddress(v));
                 }}
                 onBlur={() => {
                   if (email.trim().length > 0 && !isValidGmailAddress(email)) {
-                    setEmailError('Gunakan alamat email @gmail.com yang terdaftar.');
+                    setErrors((p) => ({
+                      ...p,
+                      email: 'Wajib menggunakan alamat email berakhiran @gmail.com.',
+                    }));
                   }
                 }}
-                aria-invalid={emailError ? 'true' : undefined}
-                aria-describedby={emailError ? 'err-signin-email' : undefined}
+                aria-invalid={errors.email ? 'true' : undefined}
+                aria-describedby={
+                  errors.email ? 'hint-cust-email err-cust-email' : 'hint-cust-email'
+                }
                 className="w-full px-4 py-3 min-h-[48px] text-base text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
               />
-              {emailError && (
-                <p id="err-signin-email" role="alert" className="text-xs font-semibold text-rose-600">
-                  {emailError}
+              {errors.email && (
+                <p id="err-cust-email" role="alert" className="text-xs font-semibold text-rose-600">
+                  {errors.email}
                 </p>
               )}
             </div>
 
+            {/* 3. Nomor WhatsApp */}
             <div className="space-y-1.5">
               <label
-                htmlFor="current-password"
+                htmlFor="customer-signup-whatsapp"
+                className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                <span>
+                  Nomor WhatsApp Aktif <span aria-hidden="true" className="text-rose-500">*</span>
+                </span>
+              </label>
+              <span id="hint-cust-wa" className="block text-[11px] text-slate-500">
+                Digunakan untuk sinkronisasi jadwal kunjungan rumah &amp; verifikasi keamanan akun.
+              </span>
+              <input
+                ref={whatsappRef}
+                id="customer-signup-whatsapp"
+                name="whatsapp"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                enterKeyHint="next"
+                maxLength={20}
+                required
+                placeholder="Contoh: 081234567890"
+                value={whatsapp}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  setWhatsapp(v);
+                  clearFieldError('whatsapp', isValidWhatsappNumber(v));
+                }}
+                onBlur={() => {
+                  if (whatsapp.trim().length > 0 && !isValidWhatsappNumber(whatsapp)) {
+                    setErrors((p) => ({
+                      ...p,
+                      whatsapp: 'Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).',
+                    }));
+                  }
+                }}
+                aria-invalid={errors.whatsapp ? 'true' : undefined}
+                aria-describedby={errors.whatsapp ? 'hint-cust-wa err-cust-wa' : 'hint-cust-wa'}
+                className="w-full px-4 py-3 min-h-[48px] text-base text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
+              />
+              {errors.whatsapp && (
+                <p id="err-cust-wa" role="alert" className="text-xs font-semibold text-rose-600">
+                  {errors.whatsapp}
+                </p>
+              )}
+            </div>
+
+            {/* 4. Kata Sandi (Single password field + Show toggle per modern-web-guidance) */}
+            <div className="space-y-1.5">
+              <label
+                htmlFor="customer-new-password"
                 className="flex items-center gap-1.5 text-xs font-bold text-slate-700 uppercase tracking-wider"
               >
                 <Lock className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
@@ -653,13 +1279,17 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                   Kata Sandi <span aria-hidden="true" className="text-rose-500">*</span>
                 </span>
               </label>
+              <span id="hint-cust-password" className="block text-[11px] text-slate-500">
+                Minimal panjang <strong>6 karakter</strong>. Gunakan tombol mata untuk memeriksa
+                ketikan Anda.
+              </span>
               <div className="relative">
                 <input
                   ref={passwordRef}
-                  id="current-password"
-                  name="password"
+                  id="customer-new-password"
+                  name="new-password"
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  autoComplete="new-password"
                   minLength={6}
                   enterKeyHint="done"
                   required
@@ -668,16 +1298,22 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                   onChange={(e) => {
                     const v = e.target.value;
                     setPassword(v);
-                    if (passwordError && v.length >= 6) setPasswordError('');
-                    if (formError) setFormError('');
+                    clearFieldError('password', v.length >= 6);
                   }}
                   onBlur={() => {
                     if (password.length > 0 && password.length < 6) {
-                      setPasswordError('Kata sandi minimal terdiri dari 6 karakter.');
+                      setErrors((p) => ({
+                        ...p,
+                        password: 'Kata sandi wajib memiliki panjang minimal 6 karakter.',
+                      }));
                     }
                   }}
-                  aria-invalid={passwordError ? 'true' : undefined}
-                  aria-describedby={passwordError ? 'err-signin-password' : undefined}
+                  aria-invalid={errors.password ? 'true' : undefined}
+                  aria-describedby={
+                    errors.password
+                      ? 'hint-cust-password err-cust-password'
+                      : 'hint-cust-password'
+                  }
                   className="w-full pl-4 pr-12 py-3 min-h-[48px] text-base text-slate-800 rounded-xl bg-slate-50 border border-slate-300 focus:border-[#34b086]"
                 />
                 <button
@@ -694,27 +1330,39 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                   )}
                 </button>
               </div>
-              {passwordError && (
-                <p id="err-signin-password" role="alert" className="text-xs font-semibold text-rose-600">
-                  {passwordError}
+              {errors.password && (
+                <p
+                  id="err-cust-password"
+                  role="alert"
+                  className="text-xs font-semibold text-rose-600"
+                >
+                  {errors.password}
                 </p>
               )}
             </div>
 
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer"
-            >
-              {submitting ? 'Memverifikasi Akun...' : 'Masuk Portal Terapis'}
-            </button>
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={submitting}
+                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+              >
+                {submitting ? 'Membuat Akun Pelanggan...' : 'Daftar Akun Pelanggan'}
+              </button>
+            </div>
           </form>
 
           <div className="pt-3 border-t border-slate-100 text-center space-y-2 text-xs text-slate-500">
             <p>
-              Belum memiliki akun mitra terapis?{' '}
-              <Link to="/daftar-terapis" className="text-pastel-gradient font-bold hover:underline">
-                Daftar Akun Sekarang
+              Sudah punya akun pelanggan?{' '}
+              <Link to="/login" className="text-pastel-gradient font-bold hover:underline">
+                Masuk ke Akun
+              </Link>
+            </p>
+            <p>
+              Ingin bergabung sebagai fisioterapis mitra?{' '}
+              <Link to="/daftar-terapis" className="text-teal-700 font-bold hover:underline">
+                Daftar Akun Terapis
               </Link>
             </p>
             <p>
@@ -729,106 +1377,6 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
   );
 }
 
-export function TherapistDashboardPage({ currentTherapist, onLogoutSuccess, onNotify }) {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (!currentTherapist) {
-      navigate('/login', { replace: true });
-      return undefined;
-    }
-
-    if (currentTherapist.jwtExpiresAt) {
-      const msUntilExpiry = currentTherapist.jwtExpiresAt - Date.now();
-      if (msUntilExpiry <= 0) {
-        logoutTherapist().then(() => {
-          if (onLogoutSuccess) onLogoutSuccess();
-          navigate('/login', { replace: true });
-        });
-        return undefined;
-      }
-      const expiryTimer = setTimeout(async () => {
-        await logoutTherapist();
-        if (onLogoutSuccess) onLogoutSuccess();
-        if (onNotify) onNotify('Sesi JWT Anda telah berakhir otomatis demi keamanan.');
-        navigate('/login', { replace: true });
-      }, msUntilExpiry);
-      return () => clearTimeout(expiryTimer);
-    }
-
-    return undefined;
-  }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
-
-  if (!currentTherapist) {
-    return null;
-  }
-
-  const handleLogout = async () => {
-    await logoutTherapist();
-    if (onLogoutSuccess) onLogoutSuccess();
-    if (onNotify) onNotify('Anda telah keluar dari Portal Terapis.');
-    navigate('/login');
-  };
-
-  return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen px-6">
-      <div className="max-w-4xl mx-auto space-y-6">
-        <ScrollStaggerGroup>
-          <MotionCard
-            tilt={false}
-            className="bg-white/95 border border-slate-200/80 rounded-3xl p-6 sm:p-8 md:p-10 shadow-sm space-y-6"
-          >
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-100 pb-6">
-              <div className="space-y-1.5">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-200/70 text-xs font-bold">
-                  <Stethoscope className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-                  <span className="text-pastel-gradient">Dashboard Mitra Fisioterapis</span>
-                </div>
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-800">
-                  {currentTherapist.fullName}
-                </h1>
-                <p className="text-xs text-slate-500">Sesi akun mitra fisioterapis aktif</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 min-h-[44px] rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-700 text-xs sm:text-sm font-bold transition-colors cursor-pointer shrink-0"
-              >
-                <LogOut className="w-4 h-4" aria-hidden="true" />
-                <span>Keluar Akun</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Email Terdaftar
-                </span>
-                <p className="text-sm font-bold text-slate-800 break-all">{currentTherapist.email}</p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Nomor WhatsApp
-                </span>
-                <p className="text-sm font-bold text-slate-800 font-mono">
-                  {currentTherapist.whatsapp}
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/80 space-y-1">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                  Status Akun Mitra
-                </span>
-                <p className="text-sm font-bold text-[#34b086]">
-                  {currentTherapist.isVerified ? 'STR Terverifikasi' : 'Aktif · Menunggu Verifikasi STR'}
-                </p>
-              </div>
-            </div>
-          </MotionCard>
-        </ScrollStaggerGroup>
-      </div>
-    </div>
-  );
-}
+export { TherapistDashboardPage } from './TherapistDashboardPage';
+export { AdminDashboardPage } from './AdminDashboardPage';
+export { CustomerDashboardPage } from './CustomerDashboardPage';

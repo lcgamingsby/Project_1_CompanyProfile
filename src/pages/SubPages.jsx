@@ -637,10 +637,28 @@ function formatIDR(amount) {
   }).format(amount);
 }
 
-export function TherapistDetailPage({ onOpenBooking }) {
+export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) {
   const { slug } = useParams();
-  const therapist = THERAPISTS.find((t) => t.slug === slug) || THERAPISTS[0];
-  const otherTherapists = THERAPISTS.filter((t) => t.id !== therapist.id);
+  const activeList = Array.isArray(therapists) && therapists.length > 0 ? therapists : THERAPISTS;
+  const therapist = activeList.find((t) => t.slug === slug) || activeList[0];
+  const otherTherapists = activeList.filter((t) => t.slug !== therapist?.slug);
+
+  const availStatus = therapist?.availabilityStatus || 'available';
+  const availBadge =
+    availStatus === 'busy'
+      ? {
+          text: 'Jadwal Penuh Sementara',
+          cls: 'bg-amber-50 text-amber-800 border-amber-200',
+        }
+      : availStatus === 'leave'
+        ? {
+            text: 'Sedang Cuti / Libur',
+            cls: 'bg-slate-100 text-slate-600 border-slate-300',
+          }
+        : {
+            text: 'Aktif Menerima Pasien',
+            cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+          };
 
   return (
     <div className="pt-28 pb-20 bg-transparent min-h-screen">
@@ -680,6 +698,12 @@ export function TherapistDetailPage({ onOpenBooking }) {
                     <span className="text-xs font-mono text-slate-400 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-100">
                       {therapist.strNumber}
                     </span>
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-bold border ${availBadge.cls}`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true" />
+                      {availBadge.text}
+                    </span>
                   </div>
 
                   <WordReveal
@@ -693,7 +717,7 @@ export function TherapistDetailPage({ onOpenBooking }) {
 
                 <p className="text-sm text-slate-600 leading-relaxed">{therapist.summary}</p>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
                   <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
                     <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
                       Pengalaman
@@ -704,16 +728,15 @@ export function TherapistDetailPage({ onOpenBooking }) {
                     </span>
                   </div>
 
-                  {/* Penilaian Pasien (dinonaktifkan sementara)
                   <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
                     <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
-                      Penilaian Pasien
+                      Jam Praktik
                     </span>
-                    <span className="mt-0.5 flex items-center gap-1 font-extrabold text-slate-800 text-sm">
-                      {therapist.rating} ({therapist.reviewsCount})
+                    <span className="mt-0.5 flex items-start gap-1.5 font-bold text-slate-800 text-xs leading-snug">
+                      <Clock className="w-3.5 h-3.5 text-[#34b086] shrink-0 mt-0.5" aria-hidden="true" />
+                      <span>{therapist.scheduleSummary || 'Senin – Sabtu • 09:00 – 19:00 WIB'}</span>
                     </span>
                   </div>
-                  */}
 
                   <div className="p-3 rounded-2xl bg-slate-50/80 border border-slate-100">
                     <span className="text-[10px] uppercase tracking-wider text-slate-400 font-bold block">
@@ -735,18 +758,22 @@ export function TherapistDetailPage({ onOpenBooking }) {
                   </div>
                 </div>
 
-                <div className="pt-3 flex flex-col sm:flex-row sm:items-center sm:justify-start gap-4 border-t border-slate-100">
-                  {/* Jadwal Praktik (dinonaktifkan sementara)
+                <div className="pt-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-t border-slate-100">
                   <div className="flex items-center gap-2 text-xs text-slate-500">
                     <Clock className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                    <span>Jadwal Praktik: <strong className="text-slate-700">{therapist.scheduleSummary}</strong></span>
+                    <span>
+                      Jadwal Praktik Aktif:{' '}
+                      <strong className="text-slate-700">
+                        {therapist.scheduleSummary || 'Senin – Sabtu • 09:00 – 19:00 WIB'}
+                      </strong>
+                      {therapist.availabilityNotes ? ` (${therapist.availabilityNotes})` : ''}
+                    </span>
                   </div>
-                  */}
 
                   <button
                     type="button"
                     onClick={() => onOpenBooking(therapist.name)}
-                    className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all"
+                    className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all shrink-0"
                   >
                     <span>Jadwalkan Sesi dengan Beliau</span>
                     <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -900,42 +927,44 @@ export function TherapistDetailPage({ onOpenBooking }) {
           </MotionCard>
         </ScrollStaggerGroup>
 
-        {/* Other Therapists Quick Switcher */}
-        <div className="pt-4 space-y-4">
-          <h2 className="text-base font-extrabold text-slate-800">
-            Mitra Fisioterapis Lainnya
-          </h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {otherTherapists.map((other) => (
-              <MotionCard
-                key={other.id}
-                className="bg-white/90 border border-slate-100 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <img
-                    src={other.imageUrl}
-                    alt={other.name}
-                    width="48"
-                    height="48"
-                    loading="lazy"
-                    className="w-12 h-12 rounded-2xl object-cover object-top bg-white border border-slate-100 shrink-0"
-                  />
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-slate-800 truncate">{other.name}</h3>
-                    <p className="text-xs text-slate-500 truncate">{other.role}</p>
-                  </div>
-                </div>
-                <Link
-                  to={`/terapis/${other.slug}`}
-                  className="shrink-0 text-xs font-bold text-[#34b086] flex items-center gap-1"
+        {/* Other Therapists Quick Switcher (hanya tampil jika sudah ada lebih dari 1 terapis aktif) */}
+        {otherTherapists.length > 0 && (
+          <div className="pt-4 space-y-4">
+            <h2 className="text-base font-extrabold text-slate-800">
+              Mitra Fisioterapis Lainnya
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {otherTherapists.map((other) => (
+                <MotionCard
+                  key={other.id}
+                  className="bg-white/90 border border-slate-100 rounded-2xl p-4 flex items-center justify-between gap-4 shadow-sm"
                 >
-                  <span className="text-pastel-gradient">Lihat CV</span>
-                  <ArrowRight className="card-arrow w-3.5 h-3.5" aria-hidden="true" />
-                </Link>
-              </MotionCard>
-            ))}
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <img
+                      src={other.imageUrl}
+                      alt={other.name}
+                      width="48"
+                      height="48"
+                      loading="lazy"
+                      className="w-12 h-12 rounded-2xl object-cover object-top bg-white border border-slate-100 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-slate-800 truncate">{other.name}</h3>
+                      <p className="text-xs text-slate-500 truncate">{other.role}</p>
+                    </div>
+                  </div>
+                  <Link
+                    to={`/terapis/${other.slug}`}
+                    className="shrink-0 text-xs font-bold text-[#34b086] flex items-center gap-1"
+                  >
+                    <span className="text-pastel-gradient">Lihat CV</span>
+                    <ArrowRight className="card-arrow w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                </MotionCard>
+              ))}
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
