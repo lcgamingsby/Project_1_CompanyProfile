@@ -285,7 +285,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
               >
                 <Mail className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                 <span>
-                  Email (@gmail.com) <span aria-hidden="true" className="text-rose-500">*</span>
+                  Email <span aria-hidden="true" className="text-rose-500">*</span>
                 </span>
               </label>
               <span id="hint-signup-email" className="block text-[11px] text-slate-500">
@@ -328,7 +328,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
               >
                 <Phone className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                 <span>
-                  No. WhatsApp <span aria-hidden="true" className="text-rose-500">*</span>
+                  Nomor WhatsApp <span aria-hidden="true" className="text-rose-500">*</span>
                 </span>
               </label>
               <input
@@ -778,8 +778,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
               text="Masuk ke Akun Kinetra"
             />
             <p className="text-xs text-slate-500 leading-relaxed">
-              Satu pintu masuk terpadu — sistem otomatis mengarahkan Anda ke Dashboard Pelanggan,
-              Portal Terapis, atau Panel Admin sesuai akun Anda.
+              Satu pintu masuk terpadu ke portal Kinetra Physiotherapy.
             </p>
           </div>
 
@@ -893,7 +892,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                 >
                   <Mail className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                   <span>
-                    Email (@gmail.com) <span aria-hidden="true" className="text-rose-500">*</span>
+                    Email <span aria-hidden="true" className="text-rose-500">*</span>
                   </span>
                 </label>
                 <input
@@ -1011,12 +1010,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                 Daftar Akun Pelanggan
               </Link>
             </p>
-            <p>
-              Mitra fisioterapis?{' '}
-              <Link to="/daftar-terapis" className="text-teal-700 font-bold hover:underline">
-                Daftar Akun Terapis
-              </Link>
-            </p>
+
             <p>
               <Link to="/" className="text-slate-400 hover:text-slate-600 font-semibold">
                 ← Kembali ke Beranda
@@ -1250,7 +1244,7 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
               >
                 <Mail className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                 <span>
-                  Email (@gmail.com) <span aria-hidden="true" className="text-rose-500">*</span>
+                  Email <span aria-hidden="true" className="text-rose-500">*</span>
                 </span>
               </label>
               <span id="hint-cust-email" className="block text-[11px] text-slate-500">
@@ -1304,7 +1298,7 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
                 </span>
               </label>
               <span id="hint-cust-wa" className="block text-[11px] text-slate-500">
-                Digunakan untuk sinkronisasi jadwal kunjungan rumah &amp; verifikasi keamanan akun.
+                Digunakan untuk sinkronisasi jadwal kunjungan rumah.
               </span>
               <input
                 ref={whatsappRef}
@@ -1432,12 +1426,7 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
                 Masuk ke Akun
               </Link>
             </p>
-            <p>
-              Ingin bergabung sebagai fisioterapis mitra?{' '}
-              <Link to="/daftar-terapis" className="text-teal-700 font-bold hover:underline">
-                Daftar Akun Terapis
-              </Link>
-            </p>
+
             <p>
               <Link to="/" className="text-slate-400 hover:text-slate-600 font-semibold">
                 ← Kembali ke Beranda

@@ -445,7 +445,7 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
                       <div className="flex items-center gap-1 shrink-0">
                         <Award className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                         <span className="font-semibold text-slate-700 text-[11px]">
-                          {therapist.experienceYears} Thn
+                          {therapist.experienceYears} Tahun
                         </span>
                         <span className="text-[10px]">Pengalaman</span>
                       </div>
