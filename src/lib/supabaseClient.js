@@ -84,24 +84,107 @@ const safeSessionStorage =
 
 const REQUEST_TIMEOUT_MS = 25000;
 
-function secureSupabaseFetch(input, init = {}) {
+const TRANSPORT_BUCKETS = {
+  read: {
+    timestamps: [],
+    maxPerMinute: 160,
+    burstLimit: 45,
+    burstWindowMs: 5000,
+  },
+  mutation: {
+    timestamps: [],
+    maxPerMinute: 35,
+    burstLimit: 10,
+    burstWindowMs: 4000,
+  },
+};
+let gatewayCooldownUntil = 0;
+
+function classifyTransportRequest(targetUrl, method) {
+  const upperMethod = String(method || 'GET').toUpperCase();
+  if (
+    targetUrl.includes('grant_type=refresh_token') ||
+    targetUrl.includes('/auth/v1/logout')
+  ) {
+    return 'exempt';
+  }
+  if (upperMethod === 'GET' || upperMethod === 'HEAD' || upperMethod === 'OPTIONS') {
+    return 'read';
+  }
+  if (
+    targetUrl.includes('/rpc/admin_list_therapists_mfa_status') ||
+    targetUrl.includes('/rpc/sync_customer_records_by_whatsapp')
+  ) {
+    return 'read';
+  }
+  return 'mutation';
+}
+
+function enforceTransportLayerRateLimit(targetUrl, method) {
+  const now = Date.now();
+  if (gatewayCooldownUntil > now) {
+    const waitSec = Math.max(1, Math.ceil((gatewayCooldownUntil - now) / 1000));
+    throw new Error(
+      `Lalu lintas ke server sedang ditahan sementara (Rate-Limit Lapis 2 — Gateway Cooldown). Silakan coba lagi dalam ${waitSec} detik.`
+    );
+  }
+
+  const kind = classifyTransportRequest(targetUrl, method);
+  if (kind === 'exempt') return;
+
+  const bucket = TRANSPORT_BUCKETS[kind];
+  bucket.timestamps = bucket.timestamps.filter((ts) => now - ts < 60000);
+
+  const recentBurst = bucket.timestamps.filter((ts) => now - ts < bucket.burstWindowMs).length;
+  if (recentBurst >= bucket.burstLimit || bucket.timestamps.length >= bucket.maxPerMinute) {
+    throw new Error(
+      kind === 'mutation'
+        ? 'Terlalu banyak permintaan perubahan data ke server dalam waktu singkat (Rate-Limit Lapis 2). Tunggu beberapa detik.'
+        : 'Terlalu banyak permintaan jaringan dalam waktu singkat (Rate-Limit Lapis 2). Tunggu beberapa detik.'
+    );
+  }
+
+  bucket.timestamps.push(now);
+}
+
+function parseRetryAfterMs(response) {
+  const raw = response?.headers?.get?.('Retry-After');
+  if (!raw) return 15000;
+  const sec = Number(raw);
+  if (Number.isFinite(sec) && sec > 0) {
+    return Math.min(120000, Math.max(5000, sec * 1000));
+  }
+  const parsedDate = Date.parse(raw);
+  if (!Number.isNaN(parsedDate)) {
+    return Math.min(120000, Math.max(5000, parsedDate - Date.now()));
+  }
+  return 15000;
+}
+
+async function secureSupabaseFetch(input, init = {}) {
   const targetUrl = typeof input === 'string' ? input : input?.url || '';
   if (targetUrl && !targetUrl.startsWith('https://')) {
-    return Promise.reject(new Error('Koneksi ke backend diblokir karena bukan protokol HTTPS.'));
+    throw new Error('Koneksi ke backend diblokir karena bukan protokol HTTPS.');
   }
 
-  if (!init.signal && typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
-    return fetch(input, {
-      ...init,
-      credentials: 'omit',
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    });
-  }
+  const reqMethod = init?.method || (typeof input !== 'string' ? input?.method : 'GET') || 'GET';
+  enforceTransportLayerRateLimit(targetUrl, reqMethod);
 
-  return fetch(input, {
+  const fetchOptions = {
     ...init,
     credentials: 'omit',
-  });
+    ...(!init.signal &&
+    typeof AbortSignal !== 'undefined' &&
+    typeof AbortSignal.timeout === 'function'
+      ? { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
+      : {}),
+  };
+
+  const response = await fetch(input, fetchOptions);
+  if (response.status === 429) {
+    gatewayCooldownUntil = Date.now() + parseRetryAfterMs(response);
+  }
+  return response;
 }
 
 export const supabase = isSupabaseConfigured

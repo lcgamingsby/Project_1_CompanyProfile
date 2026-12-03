@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ShieldCheck, Stethoscope, User } from 'lucide-react';
 import { BRAND } from '../data/siteData';
 import { getPortalPathForRole } from '../lib/therapistAuth';
+import { ThemeToggle } from './ThemeToggle';
 
 function KinetraWordmark() {
   return (
@@ -52,7 +53,6 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  // IntersectionObserver + scroll-driven backdrop fallback per modern-web-guidance `navigation-drawer`
   useEffect(() => {
     const drawer = drawerRef.current;
     const scroller = scrollerRef.current;
@@ -191,13 +191,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                 Layanan
               </Link>
             )}
-            {/* <button
-              type="button"
-              onClick={() => scrollToSection('how-it-works')}
-              className="hover-pastel-gradient transition-colors cursor-pointer"
-            >
-              Cara Kerja
-            </button> */}
+
             <button
               type="button"
               onClick={() => scrollToSection('therapists')}
@@ -215,6 +209,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
           </div>
 
           <div className="hidden lg:flex items-center gap-2.5 xl:gap-3 lg:justify-self-end">
+            <ThemeToggle />
             {currentTherapist ? (
               <Link
                 to={getPortalPathForRole(currentTherapist.accountRole)}
@@ -225,7 +220,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                 ) : (
                   <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
                 )}
-                <span className="text-pastel-gradient">
+                <span className="text-pastel-gradient dark-text-white">
                   {currentTherapist.accountRole === 'admin'
                     ? 'Dashboard Admin'
                     : currentTherapist.accountRole === 'customer'
@@ -239,7 +234,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                 className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
               >
                 <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                <span className="text-pastel-gradient">Masuk Akun</span>
+                <span className="text-pastel-gradient dark-text-white">Masuk Akun</span>
               </Link>
             )}
           </div>
@@ -258,7 +253,6 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
         </div>
       </nav>
 
-      {/* Swipeable Top-Layer Mobile Navigation Drawer */}
       <dialog
         ref={drawerRef}
         id="mobile-nav-drawer"
@@ -324,15 +318,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                   </Link>
                 </li>
               )}
-              {/* <li>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('how-it-works')}
-                  className="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
-                >
-                  Cara Kerja
-                </button>
-              </li> */}
+
               <li>
                 <button
                   type="button"
@@ -368,6 +354,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
             </ul>
 
             <div className="pt-4 border-t border-slate-100 space-y-3">
+              <ThemeToggle showLabel />
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px] font-semibold">
                 <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
                 <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
@@ -383,7 +370,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                   ) : (
                     <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
                   )}
-                  <span className="text-pastel-gradient">
+                  <span className="text-pastel-gradient dark-text-white">
                     {currentTherapist.accountRole === 'admin'
                       ? 'Dashboard Admin'
                       : currentTherapist.accountRole === 'customer'
@@ -398,7 +385,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                   className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
                 >
                   <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                  <span className="text-pastel-gradient">Masuk Akun</span>
+                  <span className="text-pastel-gradient dark-text-white">Masuk Akun</span>
                 </Link>
               )}
             </div>

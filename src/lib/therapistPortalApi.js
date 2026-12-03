@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured, getSupabaseConfigErrorMessage } from './supabaseClient';
 import {
+  assertClientMutationRateLimit,
   assertSafeDatabaseText,
   detectSqlInjectionAttempt,
   sanitizeSafeImageUrl,
@@ -33,11 +34,6 @@ function isMissingTableOrColumnError(err) {
   );
 }
 
-/**
- * Dipanggil otomatis dari BookingModal publik saat pasien mengirim form cek jadwal.
- * Menggunakan return minimal (tanpa .select()) agar role anon cukup memiliki izin INSERT
- * dan tidak pernah bisa membaca data booking pasien lain.
- */
 export async function submitPublicBookingToDatabase({
   customerId = null,
   whatsapp = '',
@@ -55,6 +51,12 @@ export async function submitPublicBookingToDatabase({
 }) {
   if (!isSupabaseConfigured || !supabase) {
     return { saved: false, reason: 'unconfigured' };
+  }
+
+  try {
+    assertClientMutationRateLimit('public_booking_create', { minIntervalMs: 1500, maxPerMinute: 5 });
+  } catch (rlErr) {
+    return { saved: false, reason: rlErr.message };
   }
 
   if (
@@ -104,9 +106,6 @@ export const DEFAULT_AVAILABILITY = {
   notes: '',
 };
 
-/**
- * Memuat seluruh data operasional Portal Terapis secara paralel dari Supabase.
- */
 export async function fetchTherapistPortalBundle(therapistId) {
   const client = ensureClient();
 
@@ -152,10 +151,8 @@ export async function fetchTherapistPortalBundle(therapistId) {
   };
 }
 
-// ============================================================================
-// 1. ANTREAN BOOKING & JADWAL KUNJUNGAN HOMECARE
-// ============================================================================
 export async function createManualBooking(therapistId, practitionerName, form) {
+  assertClientMutationRateLimit('therapist_booking_write', { minIntervalMs: 600, maxPerMinute: 15 });
   const client = ensureClient();
   const patientName = assertSafeDatabaseText('Nama Pasien', form.patientName, 120);
   const patientAge = assertSafeDatabaseText('Umur Pasien', form.patientAge || '-', 30);
@@ -241,15 +238,12 @@ export async function updateBookingStatus(therapistId, bookingId, nextStatus) {
   return data;
 }
 
-/**
- * KHUSUS DASHBOARD TERAPIS: Menjadwalkan ulang (reschedule) tanggal & jam kunjungan pasien
- * beserta catatan penjadwalan ulang yang langsung terlihat di Dashboard Pelanggan.
- */
 export async function rescheduleBookingByTherapist(
   therapistId,
   bookingId,
   { bookingDate, bookingTime, therapistNotes = '' }
 ) {
+  assertClientMutationRateLimit('therapist_reschedule', { minIntervalMs: 700, maxPerMinute: 12 });
   const client = ensureClient();
 
   if (!bookingDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(bookingDate))) {
@@ -305,9 +299,6 @@ export async function deleteBookingRecord(bookingId) {
   return data;
 }
 
-// ============================================================================
-// 2. DIREKTORI PASIEN PEGANGAN (Otomatis dari WA Website + Ubah Status Program)
-// ============================================================================
 const ALLOWED_PATIENT_STATUSES = [
   'waiting_first_visit',
   'active',
@@ -421,9 +412,6 @@ export async function deletePatientRecord(_therapistId, patientId) {
   return data;
 }
 
-// ============================================================================
-// 3. REKAM MEDIS DIGITAL FISIOTERAPI (SOAP)
-// ============================================================================
 export async function saveMedicalRecordSoap(therapistId, form, existingId = null) {
   const client = ensureClient();
   const patientName = assertSafeDatabaseText('Nama Pasien', form.patientName, 120);
@@ -443,7 +431,10 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
   }
 
   const parsedPain = Math.min(10, Math.max(0, Number(form.painScale ?? 5) || 0));
-  const parsedSessionNo = Math.min(500, Math.max(1, Number(form.sessionNumber ?? 1) || 1));
+  const rawSessionNum = Number(form.sessionNumber ?? 0);
+  const parsedSessionNo = Number.isFinite(rawSessionNum)
+    ? Math.min(500, Math.max(0, Math.trunc(rawSessionNum)))
+    : 0;
 
   const payload = {
     therapist_id: therapistId,
@@ -502,10 +493,8 @@ export async function deleteMedicalRecordSoap(therapistId, recordId) {
   return data;
 }
 
-// ============================================================================
-// 4. PENGATURAN JAM PRAKTIK & KETERSEDIAAN TERAPIS
-// ============================================================================
 export async function saveTherapistAvailability(therapistId, form, currentTherapistName = '') {
+  assertClientMutationRateLimit('therapist_avail_save', { minIntervalMs: 800, maxPerMinute: 10 });
   const client = ensureClient();
   const coverageArea = assertSafeDatabaseText('Area Cakupan Homecare', form.coverageArea || 'Surabaya', 250);
   const notes = assertSafeDatabaseText('Catatan Ketersediaan', form.notes || '', 400);
@@ -546,8 +535,6 @@ export async function saveTherapistAvailability(therapistId, form, currentTherap
     throw new Error(error.message || 'Gagal menyimpan pengaturan jam praktik.');
   }
 
-  // Jika akun ini adalah Tsaniodi dan belum punya baris CV di DB, tautkan otomatis seed CV-nya
-  // agar jam praktik baru langsung tampil di halaman publik CV Tsaniodi!
   if (isTsaniodiIdentity(currentTherapistName)) {
     const { data: existingCv } = await client
       .from('therapist_cvs')
@@ -585,9 +572,6 @@ export async function saveTherapistAvailability(therapistId, form, currentTherap
   return data;
 }
 
-// ============================================================================
-// 5. PENGATURAN AKUN MITRA & LISENSI STR (TANPA CV)
-// ============================================================================
 export async function updateTherapistAccountAndStr(therapistId, form) {
   const client = ensureClient();
   const fullName = assertSafeDatabaseText('Nama Lengkap & Gelar', form.fullName, 120);
@@ -618,7 +602,6 @@ export async function updateTherapistAccountAndStr(therapistId, form) {
     .select('*')
     .single();
 
-  // Fallback aman apabila kolom str_valid_until belum ditambahkan di database lama
   if (error && isMissingTableOrColumnError(error)) {
     const basicPayload = {
       full_name: fullName,
@@ -643,9 +626,6 @@ export async function updateTherapistAccountAndStr(therapistId, form) {
   return data;
 }
 
-// ============================================================================
-// REALTIME LISTENER (Sinkronisasi Otomatis saat Ada Booking Baru Masuk)
-// ============================================================================
 export function subscribePortalRealtime(therapistId, onDataChange, onRealtimeNotify) {
   if (!isSupabaseConfigured || !supabase || !therapistId) {
     return () => { };
@@ -699,9 +679,6 @@ export function subscribePortalRealtime(therapistId, onDataChange, onRealtimeNot
   };
 }
 
-// ============================================================================
-// 6. CV PUBLIK TERAPIS (1 AKUN = 1 CV) & DIREKTORI TERAPIS WEBSITE OTOMATIS
-// ============================================================================
 const ORDERED_DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
 export function isTsaniodiIdentity(nameOrSlug) {
@@ -850,6 +827,7 @@ export function buildInitialCvFormState(profile, existingCv) {
 }
 
 export async function saveTherapistCv(therapistId, form) {
+  assertClientMutationRateLimit('therapist_cv_save', { minIntervalMs: 900, maxPerMinute: 10 });
   const client = ensureClient();
 
   const displayName = assertSafeDatabaseText('Nama Lengkap & Gelar', form.displayName, 140);
@@ -914,7 +892,6 @@ export async function saveTherapistCv(therapistId, form) {
   const parsedExp = Math.min(60, Math.max(0, Number(form.experienceYears ?? 1) || 0));
   const parsedPrice = Math.min(5000000, Math.max(50000, Number(form.price ?? 250000) || 250000));
 
-  // Sinkronkan juga Nama, Nomor STR, dan Spesialisasi ke tabel akun therapist_profiles
   await client
     .from('therapist_profiles')
     .update({
@@ -1005,11 +982,6 @@ function mapDbCvRowToPublicTherapist(row, availMap) {
   };
 }
 
-/**
- * Mengambil daftar terapis aktif untuk Beranda, Halaman Detail CV, dan BookingModal.
- * - Tsaniodi selalu tampil (dan otomatis tersinkron ke baris database akunnya begitu ia menyimpan CV/jam praktik).
- * - Akun terapis lain otomatis muncul setelah mengisi CV + Nama Lengkap + Nomor Lisensi STR.
- */
 export async function fetchPublicTherapistsDirectory() {
   const seedTsaniodi = THERAPISTS[0]
     ? {

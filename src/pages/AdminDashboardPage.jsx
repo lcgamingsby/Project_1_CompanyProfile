@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom';
 import {
   AlertCircle,
+  Calendar,
   CalendarCheck,
   Check,
   ClipboardList,
@@ -33,7 +34,7 @@ import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { TherapistCvEditor } from '../components/TherapistCvEditor';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
-import { openSafeSoapPrintWindow } from '../lib/securityUtils';
+import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
 import {
   changeCurrentAccountPassword,
   getPortalPathForRole,
@@ -52,8 +53,10 @@ import {
   saveTherapistCv,
 } from '../lib/therapistPortalApi';
 import {
+  adminAddPackageNextSession,
   adminChangeTherapistPassword,
   adminDeleteSoapById,
+  adminRescheduleBooking,
   adminResetTherapistMfa,
   adminToggleTherapistVerification,
   adminUpdateBookingAssignmentOrStatus,
@@ -158,12 +161,13 @@ function buildWhatsappUrl(rawPhone) {
   return `https://wa.me/${normalized}`;
 }
 
-function printAdminSoapWindow(record, therapistName, strNumber) {
+function printAdminSoapWindow(record, therapistName, strNumber, showSessionNumber = false) {
   openSafeSoapPrintWindow({
     record,
     formattedDate: formatDateID(record.session_date),
     therapistName,
     strNumber,
+    showSessionNumber,
     subtitle: 'Arsip Rekam Medis Fisioterapi Homecare (SOAP)',
     footerCaption: 'Arsip Resmi Administrator Kinetra Physio',
   });
@@ -198,7 +202,6 @@ export function AdminDashboardPage({
     [onNotify]
   );
 
-  // Global Data
   const [therapists, setTherapists] = useState([]);
   const [cvs, setCvs] = useState([]);
   const [availabilities, setAvailabilities] = useState([]);
@@ -207,16 +210,13 @@ export function AdminDashboardPage({
   const [medicalRecords, setMedicalRecords] = useState([]);
   const [mfaByUserId, setMfaByUserId] = useState({});
 
-  // Global Scope Filter ("all" or therapist UUID)
   const [scopeTherapistId, setScopeTherapistId] = useState('all');
 
-  // Admin Password Change & 2FA Panel
   const [showPasswordPanel, setShowPasswordPanel] = useState(false);
   const [showAdminMfaPanel, setShowAdminMfaPanel] = useState(false);
   const [newAdminPassword, setNewAdminPassword] = useState('');
   const [savingAdminPassword, setSavingAdminPassword] = useState(false);
 
-  // Tab 1: Edit Therapist Account, Admin-Only Password Reset & MFA Reset State
   const [editingTherapistId, setEditingTherapistId] = useState(null);
   const [savingTherapistAccount, setSavingTherapistAccount] = useState(false);
   const [passwordResetTherapistId, setPasswordResetTherapistId] = useState(null);
@@ -235,7 +235,6 @@ export function AdminDashboardPage({
     isVerified: false,
   });
 
-  // Tab 2: Selected Therapist for CV & Jam Praktik Editor
   const [managedTherapistId, setManagedTherapistId] = useState('');
   const [managedCvForm, setManagedCvForm] = useState(() => buildInitialCvFormState(null, null));
   const [managedAvailForm, setManagedAvailForm] = useState({
@@ -250,12 +249,26 @@ export function AdminDashboardPage({
   const [savingManagedCv, setSavingManagedCv] = useState(false);
   const [savingManagedAvail, setSavingManagedAvail] = useState(false);
 
-  // Tab 3: Bookings Filter & Add Manual Booking
   const [bookingStatusFilter, setBookingStatusFilter] = useState('all');
   const [bookingSearch, setBookingSearch] = useState('');
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [savingBooking, setSavingBooking] = useState(false);
   const [confirmDeleteBookingId, setConfirmDeleteBookingId] = useState(null);
+  const [reschedulingBookingId, setReschedulingBookingId] = useState(null);
+  const [savingReschedule, setSavingReschedule] = useState(false);
+  const [rescheduleForm, setRescheduleForm] = useState({
+    bookingDate: getTodayISO(),
+    bookingTime: '09:00',
+    therapistNotes: '',
+  });
+  const [addingPackageForBookingId, setAddingPackageForBookingId] = useState(null);
+  const [savingPackageSession, setSavingPackageSession] = useState(false);
+  const [packageSessionForm, setPackageSessionForm] = useState({
+    sessionNumber: 2,
+    bookingDate: getTodayISO(),
+    bookingTime: '09:00',
+    therapistNotes: '',
+  });
   const [bookingForm, setBookingForm] = useState({
     assignedTherapistId: '',
     patientName: '',
@@ -272,7 +285,6 @@ export function AdminDashboardPage({
     status: 'confirmed',
   });
 
-  // Tab 4: Patients Filter & Form
   const [patientStatusFilter, setPatientStatusFilter] = useState('all');
   const [patientSearch, setPatientSearch] = useState('');
   const [showPatientForm, setShowPatientForm] = useState(false);
@@ -293,7 +305,6 @@ export function AdminDashboardPage({
     status: 'active',
   });
 
-  // Tab 5: SOAP Filter & Form
   const [soapSearch, setSoapSearch] = useState('');
   const [showSoapForm, setShowSoapForm] = useState(false);
   const [editingSoapId, setEditingSoapId] = useState(null);
@@ -344,7 +355,6 @@ export function AdminDashboardPage({
     [setActionError]
   );
 
-  // Auth + Admin Role Guard + JWT Watchdog
   useEffect(() => {
     if (!currentTherapist) {
       navigate('/login', { replace: true });
@@ -462,7 +472,6 @@ export function AdminDashboardPage({
     return () => unsub();
   }, [currentTherapist?.id, currentTherapist?.accountRole, loadGlobalData]);
 
-  // Keep managedTherapistId synced with available therapists
   useEffect(() => {
     if (therapists.length === 0) return;
     if (!managedTherapistId || !therapists.some((t) => t.id === managedTherapistId)) {
@@ -470,7 +479,6 @@ export function AdminDashboardPage({
     }
   }, [therapists, managedTherapistId]);
 
-  // Populate CV & Jam Praktik forms only when managedTherapistId changes (jangan timpa ketikan saat auto-refresh)
   useEffect(() => {
     if (!managedTherapistId) return;
     if (populatedManagedIdRef.current === managedTherapistId) return;
@@ -536,6 +544,22 @@ export function AdminDashboardPage({
       selectTab(ADMIN_TABS[nextIdx].id, true);
     }
   };
+
+  const packageGroupStats = useMemo(() => {
+    const map = new Map();
+    bookings.forEach((b) => {
+      if (b.booking_type !== 'package_6') return;
+      const gid = b.package_group_id || b.id;
+      if (!map.has(gid)) {
+        map.set(gid, { sessions: new Set(), maxSession: 0 });
+      }
+      const entry = map.get(gid);
+      const num = Number(b.session_number || 1);
+      entry.sessions.add(num);
+      if (num > entry.maxSession) entry.maxSession = num;
+    });
+    return map;
+  }, [bookings]);
 
   const scopedBookings = useMemo(() => {
     const q = bookingSearch.trim().toLowerCase();
@@ -621,7 +645,6 @@ export function AdminDashboardPage({
     }
   };
 
-  // --- Tab 1 Handlers (Therapist Accounts) ---
   const handleToggleVerify = async (therapist) => {
     setActionError('');
     try {
@@ -734,7 +757,6 @@ export function AdminDashboardPage({
     }
   };
 
-  // --- Tab 2 Handlers (Managed CV & Practice Hours) ---
   const handleSaveManagedAvail = async (e) => {
     e.preventDefault();
     if (!managedTherapistId || savingManagedAvail) return;
@@ -785,7 +807,6 @@ export function AdminDashboardPage({
     }
   };
 
-  // --- Tab 3 Handlers (Bookings) ---
   const handleAdminCreateBooking = async (e) => {
     e.preventDefault();
     if (savingBooking) return;
@@ -814,11 +835,82 @@ export function AdminDashboardPage({
     }
   };
 
+  const openAdminReschedulePanel = (booking) => {
+    setActionError('');
+    setReschedulingBookingId(booking.id);
+    setRescheduleForm({
+      bookingDate: booking.booking_date || getTodayISO(),
+      bookingTime: booking.booking_time || '09:00',
+      therapistNotes: booking.therapist_notes || '',
+    });
+  };
+
+  const handleAdminSaveReschedule = async (e, bookingId) => {
+    e.preventDefault();
+    if (savingReschedule) return;
+    setSavingReschedule(true);
+    setActionError('');
+    try {
+      const updated = await adminRescheduleBooking(bookingId, rescheduleForm);
+      setBookings((prev) => prev.map((b) => (b.id === bookingId ? updated : b)));
+      setReschedulingBookingId(null);
+      if (onNotify) {
+        onNotify(
+          `Jadwal kunjungan berhasil dijadwalkan ulang ke ${formatDateID(
+            updated.booking_date
+          )} pukul ${updated.booking_time} WIB!`
+        );
+      }
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setSavingReschedule(false);
+    }
+  };
+
+  const openAdminPackageSessionPanel = (booking, nextSession) => {
+    setActionError('');
+    setReschedulingBookingId(null);
+    setAddingPackageForBookingId(booking.id);
+    setPackageSessionForm({
+      sessionNumber: nextSession,
+      bookingDate: booking.booking_date || getTodayISO(),
+      bookingTime: booking.booking_time || '09:00',
+      therapistNotes: '',
+    });
+  };
+
+  const handleAdminSavePackageSession = async (e, parentBooking) => {
+    e.preventDefault();
+    if (savingPackageSession) return;
+    setSavingPackageSession(true);
+    setActionError('');
+    try {
+      const created = await adminAddPackageNextSession(parentBooking, packageSessionForm);
+      setBookings((prev) => [...prev, created]);
+      setAddingPackageForBookingId(null);
+      if (onNotify) {
+        onNotify(
+          `Jadwal Paket Sesi ke-${created.session_number}/6 berhasil ditambahkan (${formatDateID(
+            created.booking_date
+          )} • ${created.booking_time} WIB)!`
+        );
+      }
+    } catch (err) {
+      setActionError(err.message);
+    } finally {
+      setSavingPackageSession(false);
+    }
+  };
+
   const handleAdminBookingUpdate = async (bookingId, updates) => {
     setActionError('');
     try {
       const updated = await adminUpdateBookingAssignmentOrStatus(bookingId, updates);
       setBookings((prev) => prev.map((b) => (b.id === bookingId ? updated : b)));
+      if (reschedulingBookingId === bookingId && updates.status && updates.status !== 'rescheduled') {
+        setReschedulingBookingId(null);
+      }
       if (onNotify) onNotify('Data jadwal kunjungan berhasil diperbarui.');
     } catch (err) {
       setActionError(err.message);
@@ -837,7 +929,6 @@ export function AdminDashboardPage({
     }
   };
 
-  // --- Tab 4 Handlers (Patients) ---
   const handleAdminPatientQuickUpdate = async (patientId, updates) => {
     setActionError('');
     try {
@@ -886,7 +977,6 @@ export function AdminDashboardPage({
     }
   };
 
-  // --- Tab 5 Handlers (SOAP) ---
   const handleAdminSaveSoap = async (e) => {
     e.preventDefault();
     if (savingSoap) return;
@@ -929,7 +1019,7 @@ export function AdminDashboardPage({
   return (
     <div className="pt-28 pb-20 bg-transparent min-h-screen px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* TOP ADMIN HEADER & GLOBAL METRICS */}
+
         <ScrollStaggerGroup>
           <MotionCard
             tilt={false}
@@ -1056,7 +1146,6 @@ export function AdminDashboardPage({
               </form>
             )}
 
-            {/* 5 Global Summary Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
@@ -1099,7 +1188,6 @@ export function AdminDashboardPage({
               </div>
             </div>
 
-            {/* Filter Scope per Terapis */}
             <div className="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="text-xs text-slate-700">
                 <strong className="font-extrabold text-teal-900">Filter Isi Per Terapis:</strong>{' '}
@@ -1159,7 +1247,6 @@ export function AdminDashboardPage({
               </div>
             )}
 
-            {/* Admin Single-Row Scrollable Tablist */}
             <div
               role="tablist"
               aria-label="Modul Manajemen Administrator"
@@ -1192,9 +1279,6 @@ export function AdminDashboardPage({
           </MotionCard>
         </ScrollStaggerGroup>
 
-        {/* ===================================================================
-            TAB 1: DAFTAR SEMUA MITRA TERAPIS & KONTROL AKUN / VERIFIKASI STR
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="admin-tab-therapists"
@@ -1579,7 +1663,6 @@ export function AdminDashboardPage({
                         </form>
                       )}
 
-                      {/* Ringkasan Isi Masing-Masing Terapis & Pintasan Inspeksi */}
                       <div className="grid grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-slate-200/70 text-center">
                         <div>
                           <span className="text-lg font-extrabold text-slate-800 block">
@@ -1658,9 +1741,6 @@ export function AdminDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 2: KELOLA CV PUBLIK & JAM PRAKTIK MASING-MASING TERAPIS
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="admin-tab-cv_schedule"
@@ -1833,9 +1913,6 @@ export function AdminDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 3: SEMUA ANTREAN & JADWAL BOOKING (GLOBAL / PER TERAPIS)
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="admin-tab-bookings"
@@ -2058,6 +2135,16 @@ export function AdminDashboardPage({
                   const sMeta = BOOKING_STATUS_META[b.status] || BOOKING_STATUS_META.pending;
                   const mapsLink = buildMapsUrl(b.patient_address);
                   const waLink = buildWhatsappUrl(b.patient_whatsapp);
+                  const isPackage6 = b.booking_type === 'package_6';
+                  const groupId = isPackage6 ? b.package_group_id || b.id : null;
+                  const groupInfo = groupId ? packageGroupStats.get(groupId) : null;
+                  const missingSessions = groupInfo
+                    ? [2, 3, 4, 5, 6].filter((n) => !groupInfo.sessions.has(n))
+                    : [];
+                  const nextPackageSession = missingSessions[0] || null;
+                  const isLatestInPackage =
+                    isPackage6 && groupInfo && Number(b.session_number || 1) === groupInfo.maxSession;
+
                   return (
                     <div
                       key={b.id}
@@ -2071,6 +2158,15 @@ export function AdminDashboardPage({
                             >
                               {sMeta.label}
                             </span>
+                            {isPackage6 ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-800 border border-violet-200">
+                                Paket 6 Sesi • Sesi {b.session_number || 1}/6
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                Sekali Datang
+                              </span>
+                            )}
                             <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-mono font-bold text-slate-700">
                               {formatDateID(b.booking_date)} • {b.booking_time} WIB
                             </span>
@@ -2087,6 +2183,45 @@ export function AdminDashboardPage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          {isLatestInPackage && nextPackageSession && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                addingPackageForBookingId === b.id
+                                  ? setAddingPackageForBookingId(null)
+                                  : openAdminPackageSessionPanel(b, nextPackageSession)
+                              }
+                              className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border text-xs font-bold cursor-pointer ${
+                                addingPackageForBookingId === b.id
+                                  ? 'bg-emerald-700 border-emerald-700 text-white'
+                                  : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
+                              }`}
+                            >
+                              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+                              <span>Tambah Sesi ke-{nextPackageSession}/6</span>
+                            </button>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAddingPackageForBookingId(null);
+                              if (reschedulingBookingId === b.id) {
+                                setReschedulingBookingId(null);
+                              } else {
+                                openAdminReschedulePanel(b);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border text-xs font-bold cursor-pointer ${
+                              reschedulingBookingId === b.id
+                                ? 'bg-violet-700 border-violet-700 text-white'
+                                : 'bg-violet-50 hover:bg-violet-100 border-violet-200 text-violet-800'
+                            }`}
+                          >
+                            <Calendar className="w-3.5 h-3.5" aria-hidden="true" />
+                            <span>Jadwalkan Ulang</span>
+                          </button>
+
                           <select
                             aria-label="Tugaskan terapis untuk jadwal ini"
                             value={b.therapist_id || ''}
@@ -2111,21 +2246,271 @@ export function AdminDashboardPage({
                           <select
                             aria-label="Ubah status kunjungan"
                             value={b.status}
-                            onChange={(e) =>
-                              handleAdminBookingUpdate(b.id, { status: e.target.value })
-                            }
+                            onChange={(e) => {
+                              const nextStatus = e.target.value;
+                              if (nextStatus === 'rescheduled') {
+                                openAdminReschedulePanel(b);
+                                return;
+                              }
+                              handleAdminBookingUpdate(b.id, { status: nextStatus });
+                            }}
                             className="px-3 py-2 min-h-[38px] rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 cursor-pointer"
                           >
                             <option value="pending">Menunggu Konfirmasi</option>
                             <option value="confirmed">Dikonfirmasi</option>
                             <option value="completed">Selesai</option>
-                            <option value="rescheduled" disabled>
-                              Reschedule (Khusus Dashboard Terapis)
-                            </option>
+                            <option value="rescheduled">Jadwalkan Ulang (Pilih Tanggal/Jam)</option>
                             <option value="cancelled">Dibatalkan</option>
                           </select>
                         </div>
                       </div>
+
+                      {b.therapist_notes && reschedulingBookingId !== b.id && (
+                        <div className="p-3 rounded-xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900">
+                          <strong>Catatan Penjadwalan Ulang:</strong> {b.therapist_notes}
+                        </div>
+                      )}
+
+                      {reschedulingBookingId === b.id && (
+                        <form
+                          onSubmit={(e) => handleAdminSaveReschedule(e, b.id)}
+                          className="p-4 sm:p-5 rounded-2xl bg-violet-50/60 border border-violet-200 space-y-3.5"
+                        >
+                          <div className="space-y-0.5">
+                            <h4 className="text-xs sm:text-sm font-extrabold text-violet-950">
+                              Penjadwalan Ulang Kunjungan (Admin) — {b.patient_name}
+                            </h4>
+                            <p className="text-[11px] text-violet-800/80">
+                              Pilih tanggal dan jam kunjungan pengganti. Perubahan ini otomatis
+                              tersinkron ke Dashboard Pelanggan dan Fisioterapis.
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`admin-resched-date-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Tanggal Kunjungan Baru *
+                              </label>
+                              <input
+                                id={`admin-resched-date-${b.id}`}
+                                type="date"
+                                required
+                                value={rescheduleForm.bookingDate}
+                                onChange={(e) =>
+                                  setRescheduleForm((p) => ({ ...p, bookingDate: e.target.value }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm rounded-xl bg-white border border-violet-300"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`admin-resched-time-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Jam Terapi Baru (WIB) *
+                              </label>
+                              <select
+                                id={`admin-resched-time-${b.id}`}
+                                value={rescheduleForm.bookingTime}
+                                onChange={(e) =>
+                                  setRescheduleForm((p) => ({ ...p, bookingTime: e.target.value }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm font-mono rounded-xl bg-white border border-violet-300"
+                              >
+                                {!TIME_OPTIONS_24H.includes(rescheduleForm.bookingTime) && (
+                                  <option value={rescheduleForm.bookingTime}>
+                                    {rescheduleForm.bookingTime} WIB
+                                  </option>
+                                )}
+                                {TIME_OPTIONS_24H.map((slot) => (
+                                  <option key={slot} value={slot}>
+                                    {slot} WIB
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`admin-resched-notes-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Catatan untuk Pasien/Terapis (Opsional)
+                              </label>
+                              <input
+                                id={`admin-resched-notes-${b.id}`}
+                                type="text"
+                                maxLength={400}
+                                placeholder="Mis. Digeser sesuai konfirmasi Admin..."
+                                value={rescheduleForm.therapistNotes}
+                                onChange={(e) =>
+                                  setRescheduleForm((p) => ({
+                                    ...p,
+                                    therapistNotes: e.target.value,
+                                  }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm rounded-xl bg-white border border-violet-300"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setReschedulingBookingId(null)}
+                              className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingReschedule}
+                              className="px-4 py-2 rounded-xl bg-violet-700 hover:bg-violet-800 text-white text-xs font-bold cursor-pointer"
+                            >
+                              {savingReschedule ? 'Menyimpan...' : 'Simpan Jadwal Baru'}
+                            </button>
+                          </div>
+                        </form>
+                      )}
+
+                      {addingPackageForBookingId === b.id && missingSessions.length > 0 && (
+                        <form
+                          onSubmit={(e) => handleAdminSavePackageSession(e, b)}
+                          className="p-4 sm:p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3.5"
+                        >
+                          <div className="space-y-0.5">
+                            <h4 className="text-xs sm:text-sm font-extrabold text-emerald-950">
+                              Tambah Jadwal Paket Lanjutan (Khusus Admin) — {b.patient_name}
+                            </h4>
+                            <p className="text-[11px] text-emerald-800/80">
+                              Jadwalkan sesi ke-2 sampai ke-6 untuk paket 6 sesi ini. Jadwal baru
+                              langsung muncul di Dashboard Pelanggan &amp; Fisioterapis.
+                            </p>
+                          </div>
+
+                          <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`pkg-ses-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Sesi Paket *
+                              </label>
+                              <select
+                                id={`pkg-ses-${b.id}`}
+                                value={packageSessionForm.sessionNumber}
+                                onChange={(e) =>
+                                  setPackageSessionForm((p) => ({
+                                    ...p,
+                                    sessionNumber: Number(e.target.value),
+                                  }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm font-bold rounded-xl bg-white border border-emerald-300"
+                              >
+                                {missingSessions.map((num) => (
+                                  <option key={num} value={num}>
+                                    Sesi ke-{num} dari 6
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`pkg-date-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Tanggal Kunjungan *
+                              </label>
+                              <input
+                                id={`pkg-date-${b.id}`}
+                                type="date"
+                                required
+                                value={packageSessionForm.bookingDate}
+                                onChange={(e) =>
+                                  setPackageSessionForm((p) => ({
+                                    ...p,
+                                    bookingDate: e.target.value,
+                                  }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm rounded-xl bg-white border border-emerald-300"
+                              />
+                            </div>
+
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`pkg-time-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Jam Terapi (WIB) *
+                              </label>
+                              <select
+                                id={`pkg-time-${b.id}`}
+                                value={packageSessionForm.bookingTime}
+                                onChange={(e) =>
+                                  setPackageSessionForm((p) => ({
+                                    ...p,
+                                    bookingTime: e.target.value,
+                                  }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm font-mono rounded-xl bg-white border border-emerald-300"
+                              >
+                                {TIME_OPTIONS_24H.map((slot) => (
+                                  <option key={slot} value={slot}>
+                                    {slot} WIB
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+
+                            <div className="space-y-1">
+                              <label
+                                htmlFor={`pkg-notes-${b.id}`}
+                                className="block text-xs font-bold text-slate-700"
+                              >
+                                Catatan Jadwal (Opsional)
+                              </label>
+                              <input
+                                id={`pkg-notes-${b.id}`}
+                                type="text"
+                                maxLength={400}
+                                placeholder="Mis. Jadwal lanjutan minggu ke-2..."
+                                value={packageSessionForm.therapistNotes}
+                                onChange={(e) =>
+                                  setPackageSessionForm((p) => ({
+                                    ...p,
+                                    therapistNotes: e.target.value,
+                                  }))
+                                }
+                                className="w-full px-3 py-2 min-h-[40px] text-xs sm:text-sm rounded-xl bg-white border border-emerald-300"
+                              />
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap justify-end gap-2 pt-1">
+                            <button
+                              type="button"
+                              onClick={() => setAddingPackageForBookingId(null)}
+                              className="px-3.5 py-2 rounded-xl bg-white border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="submit"
+                              disabled={savingPackageSession}
+                              className="px-4 py-2 rounded-xl bg-[#34b086] hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              {savingPackageSession
+                                ? 'Menyimpan...'
+                                : `Simpan Jadwal Sesi ke-${packageSessionForm.sessionNumber}`}
+                            </button>
+                          </div>
+                        </form>
+                      )}
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 bg-white p-3.5 rounded-xl border border-slate-200/70">
                         <p>
@@ -2201,9 +2586,6 @@ export function AdminDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 4: SEMUA DIREKTORI PASIEN & KONTROL STATUS PROGRAM
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="admin-tab-patients"
@@ -2566,9 +2948,6 @@ export function AdminDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 5: SEMUA REKAM MEDIS DIGITAL (SOAP) SELURUH TERAPIS
-            =================================================================== */}
         <div role="tabpanel" aria-labelledby="admin-tab-soap" hidden={activeTab !== 'soap'}>
           <div className="bg-white/95 border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -2780,6 +3159,7 @@ export function AdminDashboardPage({
               <div className="space-y-4">
                 {scopedSoapRecords.map((rec) => {
                   const author = therapistMap.get(rec.therapist_id);
+                  const isPackageRec = isMedicalRecordInPackage(rec, bookings);
                   return (
                     <div
                       key={rec.id}
@@ -2788,9 +3168,11 @@ export function AdminDashboardPage({
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
-                              Sesi Ke-{rec.session_number}
-                            </span>
+                            {isPackageRec && (
+                              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
+                                Sesi Ke-{rec.session_number}
+                              </span>
+                            )}
                             <span className="text-xs font-mono font-bold text-slate-600">
                               {formatDateID(rec.session_date)}
                             </span>
@@ -2817,7 +3199,8 @@ export function AdminDashboardPage({
                               printAdminSoapWindow(
                                 rec,
                                 author?.full_name || 'Mitra Fisioterapis',
-                                author?.str_number || ''
+                                author?.str_number || '',
+                                isPackageRec
                               )
                             }
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"

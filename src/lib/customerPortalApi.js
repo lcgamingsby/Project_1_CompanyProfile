@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured, getSupabaseConfigErrorMessage } from './supabaseClient';
 import {
+  assertClientMutationRateLimit,
   assertSafeDatabaseText,
   deriveComboPasswordHash,
   detectSqlInjectionAttempt,
@@ -32,19 +33,13 @@ async function safeSyncCustomerRecords(client) {
   try {
     await client.rpc('sync_customer_records_by_whatsapp');
   } catch {
-    // Abaikan jika fungsi sinkronisasi opsional belum dijalankan di SQL Editor
+
   }
 }
 
-/**
- * Memuat data Dashboard Pelanggan:
- * profil akun pelanggan, jadwal booking sendiri, status program fisioterapi,
- * serta ringkasan evaluasi sesi & program latihan mandiri di rumah (home_program).
- */
 export async function fetchCustomerPortalBundle(customerId) {
   const client = ensureClient();
 
-  // Tautkan otomatis riwayat booking/pasien lama yang memiliki nomor WA sama dengan akun ini
   await safeSyncCustomerRecords(client);
 
   const [profileRes, bookingsRes, patientsRes, recordsRes] = await Promise.all([
@@ -63,7 +58,7 @@ export async function fetchCustomerPortalBundle(customerId) {
     client
       .from('medical_records')
       .select(
-        'id, patient_id, patient_name, session_date, session_number, service_name, pain_scale, soap_assessment, soap_plan, home_program, created_at'
+        'id, patient_id, booking_id, patient_name, session_date, session_number, service_name, pain_scale, soap_assessment, soap_plan, home_program, created_at'
       )
       .order('session_date', { ascending: false })
       .order('created_at', { ascending: false }),
@@ -85,10 +80,8 @@ export async function fetchCustomerPortalBundle(customerId) {
   };
 }
 
-/**
- * Menyimpan perubahan data diri pelanggan agar booking kunjungan berikutnya otomatis terisi.
- */
 export async function saveCustomerProfile(customerId, email, form) {
+  assertClientMutationRateLimit('customer_profile_save', { minIntervalMs: 800, maxPerMinute: 10 });
   const client = ensureClient();
 
   const fullName = assertSafeDatabaseText('Nama Lengkap', form.fullName, 120);
@@ -140,11 +133,8 @@ export async function saveCustomerProfile(customerId, email, form) {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/**
- * Membuat pesanan jadwal kunjungan homecare langsung dari Dashboard Pelanggan.
- * Menargetkan secara eksklusif fisioterapis yang dipilih oleh pelanggan (`therapist_id`).
- */
 export async function createCustomerPortalBooking(customerId, form) {
+  assertClientMutationRateLimit('customer_booking_create', { minIntervalMs: 1500, maxPerMinute: 5 });
   const client = ensureClient();
 
   const patientName = assertSafeDatabaseText('Nama Lengkap Pasien', form.patientName, 120);
@@ -186,6 +176,7 @@ export async function createCustomerPortalBooking(customerId, form) {
   const chosenTherapistId = UUID_REGEX.test(String(form.therapistId || ''))
     ? String(form.therapistId).trim()
     : null;
+  const bookingType = form.bookingType === 'package_6' ? 'package_6' : 'single';
 
   const payload = {
     customer_id: customerId,
@@ -202,6 +193,9 @@ export async function createCustomerPortalBooking(customerId, form) {
     practitioner_name: sanitizeTextInput(practitionerName, 140),
     chief_complaint: chiefComplaint,
     medical_history: medicalHistory,
+    booking_type: bookingType,
+    session_number: 1,
+    total_sessions: bookingType === 'package_6' ? 6 : 1,
     status: 'pending',
     source: 'website',
   };
@@ -225,10 +219,8 @@ export async function createCustomerPortalBooking(customerId, form) {
   return data;
 }
 
-/**
- * Membatalkan pesanan pelanggan sendiri selama statusnya masih 'pending' (Menunggu Konfirmasi).
- */
 export async function cancelCustomerPendingBooking(customerId, bookingId) {
+  assertClientMutationRateLimit('customer_booking_cancel', { minIntervalMs: 800, maxPerMinute: 8 });
   const client = ensureClient();
   markLocalMutation(`booking:${bookingId}:status:cancelled`);
 
@@ -250,12 +242,8 @@ export async function cancelCustomerPendingBooking(customerId, bookingId) {
   return data;
 }
 
-/**
- * Ganti / Reset Kata Sandi Akun Pelanggan saat sudah login:
- * Memverifikasi sesi JWT login aktif (+ level AAL2 jika 2FA Authenticator aktif)
- * lalu menyimpan hash berlapis PBKDF2-HMAC-SHA-256 + SHA-256 (kp1$...) -> Bcrypt.
- */
 export async function resetCustomerForgottenPasswordLoggedIn({ email, newRawPassword }) {
+  assertClientMutationRateLimit('customer_password_reset', { minIntervalMs: 2000, maxPerMinute: 4 });
   const client = ensureClient();
 
   const { data: sessionRes } = await client.auth.getSession();
@@ -362,7 +350,7 @@ export function subscribeCustomerRealtime(customerId, onDataChange, onRealtimeNo
         onRealtimeNotify({
           type: 'info',
           title: 'Evaluasi & Latihan Mandiri Baru',
-          message: `Fisioterapis menambahkan catatan evaluasi Sesi ke-${payload.new.session_number || 1}.`,
+          message: 'Fisioterapis menambahkan catatan evaluasi & latihan mandiri baru.',
         });
       }
     }

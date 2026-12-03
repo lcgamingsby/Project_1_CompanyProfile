@@ -31,7 +31,7 @@ import { TherapistCvEditor } from '../components/TherapistCvEditor';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
-import { openSafeSoapPrintWindow } from '../lib/securityUtils';
+import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
 import { getPortalPathForRole, logoutTherapist } from '../lib/therapistAuth';
 import {
   DEFAULT_AVAILABILITY,
@@ -193,12 +193,13 @@ function buildMapsUrl(address) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`;
 }
 
-function printSoapRecordWindow(record, therapistName, strNumber) {
+function printSoapRecordWindow(record, therapistName, strNumber, showSessionNumber = false) {
   openSafeSoapPrintWindow({
     record,
     formattedDate: formatDateID(record.session_date),
     therapistName,
     strNumber,
+    showSessionNumber,
     subtitle: 'Dokumen Ringkasan Rekam Medis Fisioterapi Homecare (SOAP)',
     footerCaption: 'Dokumen medis rahasia pasien — Kinetra Physio Surabaya',
   });
@@ -239,7 +240,6 @@ export function TherapistDashboardPage({
     [onNotify]
   );
 
-  // Data States synced with Supabase
   const [bookings, setBookings] = useState([]);
   const [patients, setPatients] = useState([]);
   const [medicalRecords, setMedicalRecords] = useState([]);
@@ -260,7 +260,6 @@ export function TherapistDashboardPage({
     specialty: 'Fisioterapi Umum & Homecare',
   });
 
-  // Tab 1: Bookings UI States
   const [bookingStatusFilter, setBookingStatusFilter] = useState('all');
   const [bookingSearch, setBookingSearch] = useState('');
   const [showAddBookingForm, setShowAddBookingForm] = useState(false);
@@ -288,7 +287,6 @@ export function TherapistDashboardPage({
     status: 'confirmed',
   });
 
-  // Tab 2: Patients UI States
   const [patientStatusFilter, setPatientStatusFilter] = useState('all');
   const [patientSearch, setPatientSearch] = useState('');
   const [showPatientForm, setShowPatientForm] = useState(false);
@@ -308,7 +306,6 @@ export function TherapistDashboardPage({
     status: 'active',
   });
 
-  // Tab 3: SOAP Medical Records UI States
   const [soapSearch, setSoapSearch] = useState('');
   const [showSoapForm, setShowSoapForm] = useState(false);
   const [editingSoapId, setEditingSoapId] = useState(null);
@@ -330,7 +327,6 @@ export function TherapistDashboardPage({
     homeProgram: '',
   });
 
-  // Tab 4, 5 & CV Saving States
   const [savingAvailability, setSavingAvailability] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
   const [savingCv, setSavingCv] = useState(false);
@@ -353,7 +349,6 @@ export function TherapistDashboardPage({
         setMedicalRecords(bundle.medicalRecords);
         setHasSavedCvInDb(Boolean(bundle.cv));
 
-        // Jangan menimpa form CV, jam praktik, atau profil yang sedang diketik saat auto-refresh latar belakang
         if (!backgroundAuto) {
           if (bundle.availability) {
             setAvailability({
@@ -393,7 +388,6 @@ export function TherapistDashboardPage({
     [currentTherapist, setActionError]
   );
 
-  // Auth Guard + Role Guard + JWT Expiry Watchdog
   useEffect(() => {
     if (!currentTherapist) {
       navigate('/login', { replace: true });
@@ -425,7 +419,6 @@ export function TherapistDashboardPage({
     return undefined;
   }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
 
-  // Initial Fetch + Event-Driven Realtime Row Patching (Tanpa Auto-Refresh Berkala)
   useEffect(() => {
     if (!currentTherapist?.id || currentTherapist.accountRole !== 'therapist') return undefined;
     loadPortalBundle(false, false);
@@ -594,7 +587,6 @@ export function TherapistDashboardPage({
     navigate('/login');
   };
 
-  // --- Handlers: Tab 1 (Bookings) ---
   const handleCreateManualBooking = async (e) => {
     e.preventDefault();
     if (savingBooking) return;
@@ -736,17 +728,18 @@ export function TherapistDashboardPage({
 
   const handleOpenSoapFromBooking = (booking) => {
     const matchedPatient = patients.find(
-      (p) => p.full_name.trim().toLowerCase() === booking.patient_name.trim().toLowerCase()
+      (p) =>
+        (booking.patient_id && p.id === booking.patient_id) ||
+        p.full_name.trim().toLowerCase() === booking.patient_name.trim().toLowerCase()
     );
-    const prevCount =
-      soapCountByPatientName[String(booking.patient_name || '').trim().toLowerCase()] || 0;
+    const isPackageBooking = booking.booking_type === 'package_6';
     setEditingSoapId(null);
     setSoapForm({
-      patientId: matchedPatient?.id || '',
+      patientId: matchedPatient?.id || booking.patient_id || '',
       bookingId: booking.id,
       patientName: booking.patient_name,
       sessionDate: booking.booking_date || getTodayISO(),
-      sessionNumber: prevCount + 1,
+      sessionNumber: isPackageBooking ? Number(booking.session_number || 1) : 0,
       serviceName: booking.service_name || SERVICES[0].name,
       painScale: 5,
       vitalNotes: '',
@@ -761,7 +754,6 @@ export function TherapistDashboardPage({
     selectTab('soap');
   };
 
-  // --- Handlers: Tab 2 (Patients) ---
   const resetPatientForm = () => {
     setEditingPatientId(null);
     setPatientForm({
@@ -873,7 +865,6 @@ export function TherapistDashboardPage({
     selectTab('soap');
   };
 
-  // --- Handlers: Tab 3 (SOAP Medical Records) ---
   const resetSoapForm = () => {
     setEditingSoapId(null);
     setSoapForm({
@@ -951,7 +942,6 @@ export function TherapistDashboardPage({
     }
   };
 
-  // --- Handlers: Tab 4 (Availability) ---
   const togglePracticeDay = (day) => {
     setAvailability((prev) => {
       const exists = prev.activeDays.includes(day);
@@ -982,7 +972,6 @@ export function TherapistDashboardPage({
     }
   };
 
-  // --- Handlers: Tab CV (1 Akun = 1 CV) ---
   const handleSaveCv = async (e) => {
     e.preventDefault();
     if (savingCv) return;
@@ -1020,7 +1009,6 @@ export function TherapistDashboardPage({
     }
   };
 
-  // --- Handlers: Tab 5 (Account & STR) ---
   const handleSaveAccount = async (e) => {
     e.preventDefault();
     if (savingAccount) return;
@@ -1058,7 +1046,7 @@ export function TherapistDashboardPage({
   return (
     <div className="pt-28 pb-20 bg-transparent min-h-screen px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* TOP HEADER & KPI OVERVIEW */}
+
         <ScrollStaggerGroup>
           <MotionCard
             tilt={false}
@@ -1130,7 +1118,6 @@ export function TherapistDashboardPage({
               </div>
             </div>
 
-            {/* 4 Live Database KPI Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
               <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                 <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
@@ -1205,7 +1192,6 @@ export function TherapistDashboardPage({
               </div>
             )}
 
-            {/* Single-Row Scrollable Tablist */}
             <div
               role="tablist"
               aria-label="Modul Operasional Portal Terapis"
@@ -1238,9 +1224,6 @@ export function TherapistDashboardPage({
           </MotionCard>
         </ScrollStaggerGroup>
 
-        {/* ===================================================================
-            TAB PANEL 1: ANTREAN BOOKING & JADWAL KUNJUNGAN HOMECARE
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="portal-tab-bookings"
@@ -1465,7 +1448,6 @@ export function TherapistDashboardPage({
               </form>
             )}
 
-            {/* Filter & Search Bar */}
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
                 {[
@@ -1506,7 +1488,6 @@ export function TherapistDashboardPage({
               </div>
             </div>
 
-            {/* Bookings List */}
             {loadingData ? (
               <p className="text-sm text-slate-500 py-8 text-center">
                 Memuat antrean jadwal kunjungan dari Supabase...
@@ -1547,6 +1528,15 @@ export function TherapistDashboardPage({
                             >
                               {statusMeta.label}
                             </span>
+                            {booking.booking_type === 'package_6' ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-800 border border-violet-200">
+                                Paket 6 Sesi • Sesi {booking.session_number || 1}/6
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                Sekali Datang
+                              </span>
+                            )}
                             <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200 text-[11px] font-mono font-bold text-slate-700">
                               {formatDateID(booking.booking_date)} • {booking.booking_time} WIB
                             </span>
@@ -1822,9 +1812,6 @@ export function TherapistDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB PANEL 2: DIREKTORI PASIEN PEGANGAN
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="portal-tab-patients"
@@ -2259,9 +2246,6 @@ export function TherapistDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB PANEL 3: REKAM MEDIS DIGITAL FISIOTERAPI (SOAP)
-            =================================================================== */}
         <div role="tabpanel" aria-labelledby="portal-tab-soap" hidden={activeTab !== 'soap'}>
           <div className="bg-white/95 border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-6">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -2379,12 +2363,12 @@ export function TherapistDashboardPage({
 
                   <div className="space-y-1">
                     <label htmlFor="soap-num" className="block text-xs font-bold text-slate-700">
-                      Sesi Ke-
+                      Sesi Ke- <span className="text-[11px] font-normal text-slate-500">(0 jika Sekali Datang)</span>
                     </label>
                     <input
                       id="soap-num"
                       type="number"
-                      min={1}
+                      min={0}
                       max={500}
                       value={soapForm.sessionNumber}
                       onChange={(e) =>
@@ -2582,7 +2566,9 @@ export function TherapistDashboardPage({
               </div>
             ) : (
               <div className="space-y-4">
-                {filteredSoapRecords.map((rec) => (
+                {filteredSoapRecords.map((rec) => {
+                  const isPackageRec = isMedicalRecordInPackage(rec, bookings);
+                  return (
                   <div
                     key={rec.id}
                     className="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-4"
@@ -2590,9 +2576,11 @@ export function TherapistDashboardPage({
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
-                            Sesi Ke-{rec.session_number}
-                          </span>
+                          {isPackageRec && (
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
+                              Sesi Ke-{rec.session_number}
+                            </span>
+                          )}
                           <span className="text-xs font-mono font-bold text-slate-600">
                             {formatDateID(rec.session_date)}
                           </span>
@@ -2620,7 +2608,8 @@ export function TherapistDashboardPage({
                             printSoapRecordWindow(
                               rec,
                               accountForm.fullName || currentTherapist.fullName,
-                              accountForm.strNumber
+                              accountForm.strNumber,
+                              isPackageRec
                             )
                           }
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
@@ -2717,15 +2706,13 @@ export function TherapistDashboardPage({
                       </div>
                     )}
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB PANEL CV: KELOLA CV PUBLIK (1 AKUN = 1 CV)
-            =================================================================== */}
         <div role="tabpanel" aria-labelledby="portal-tab-cv" hidden={activeTab !== 'cv'}>
           <TherapistCvEditor
             therapistId={currentTherapist.id}
@@ -2738,9 +2725,6 @@ export function TherapistDashboardPage({
           />
         </div>
 
-        {/* ===================================================================
-            TAB PANEL 4: PENGATURAN JAM PRAKTIK & STATUS KETERSEDIAAN
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="portal-tab-availability"
@@ -2926,9 +2910,6 @@ export function TherapistDashboardPage({
           </form>
         </div>
 
-        {/* ===================================================================
-            TAB PANEL 5: AKUN MITRA & LISENSI STR (TANPA DUPLIKASI CV)
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="portal-tab-account"

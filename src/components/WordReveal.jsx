@@ -4,10 +4,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
-/**
- * Splits text (or an array of styled text segments) into individual word units
- * and reveals each word sequentially on scroll using GSAP + ScrollTrigger.
- */
 export function WordReveal({
   as: Tag = 'div',
   text = '',
@@ -122,10 +118,6 @@ export function WordReveal({
   );
 }
 
-/**
- * Animates a group of cards / blocks with a physical 3D spring entrance on scroll
- * using GSAP + ScrollTrigger (`opacity`, `y`, `scale`, `rotateX` on compositor).
- */
 export function ScrollStaggerGroup({
   as: Tag = 'div',
   className = '',
@@ -191,13 +183,6 @@ export function ScrollStaggerGroup({
   );
 }
 
-/**
- * Interactive card wrapper providing:
- * 1. Radial cursor spotlight tracking (`--spot-x`, `--spot-y`)
- * 2. Smooth GSAP `quickTo` 3D micro-tilt on pointer hover (when `tilt` is enabled
- *    and the user does not prefer reduced motion)
- * 3. Spring lift, press scale, and keyboard focus-visible ring via `.motion-card` CSS
- */
 export function MotionCard({
   as: Tag = 'div',
   className = '',

@@ -1,13 +1,16 @@
 import { supabase, isSupabaseConfigured, getSupabaseConfigErrorMessage } from './supabaseClient';
 import {
   assertAuthRateLimitAllowed,
+  assertClientMutationRateLimit,
   assertSafeDatabaseText,
   clearAuthRateLimit,
   detectSqlInjectionAttempt,
   deriveComboPasswordHash,
   inspectAndValidateJwt,
+  isUserIdleExpired,
   purgeAllAuthTokensAndSession,
   recordAuthAttemptFailure,
+  recordUserActivityTimestamp,
 } from './securityUtils';
 import { broadcastCrossTabPing } from './globalRealtimeHub';
 
@@ -45,11 +48,16 @@ function assertSupabaseReady() {
 async function buildVerifiedSessionProfile(session) {
   if (!session?.access_token || !session?.user || !supabase) return null;
 
+  if (isUserIdleExpired(session.user.id)) {
+    await logoutTherapist();
+    return null;
+  }
+
   let activeSession = session;
   let jwtCheck = inspectAndValidateJwt(activeSession.access_token);
 
   if (!jwtCheck.valid || jwtCheck.sub !== activeSession.user.id) {
-    // Jika token kedaluwarsa, coba refresh satu kali sebelum memutus sesi
+
     if (jwtCheck.reason === 'expired_jwt') {
       const { data: refreshed } = await supabase.auth.refreshSession();
       if (refreshed?.session?.access_token) {
@@ -58,28 +66,45 @@ async function buildVerifiedSessionProfile(session) {
           activeSession = refreshed.session;
           jwtCheck = retryCheck;
         } else {
-          purgeAllAuthTokensAndSession();
+          await logoutTherapist();
           return null;
         }
       } else {
-        purgeAllAuthTokensAndSession();
+        await logoutTherapist();
         return null;
       }
     } else {
-      purgeAllAuthTokensAndSession();
+      await logoutTherapist();
       return null;
     }
   }
 
-  // Proteksi Verifikasi Dua Langkah (2FA TOTP Authenticator):
-  // Jika akun sudah memiliki faktor 2FA aktif (nextLevel = aal2) namun sesi baru di tahap password (aal1),
-  // tahan akses masuk ke dashboard sampai kode 6 digit Authenticator diverifikasi!
+  const { data: serverUserData, error: serverUserErr } = await supabase.auth.getUser(
+    activeSession.access_token
+  );
+  if (serverUserErr) {
+    const isNetworkRetryable =
+      serverUserErr.name === 'AuthRetryableFetchError' || serverUserErr.status === 0;
+    if (!isNetworkRetryable) {
+      await logoutTherapist();
+      return null;
+    }
+  } else if (!serverUserData?.user || serverUserData.user.id !== activeSession.user.id) {
+    await logoutTherapist();
+    return null;
+  }
+
   const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
     return null;
   }
 
-  return mapSupabaseUserWithJwt(activeSession.user, jwtCheck);
+  const profile = await mapSupabaseUserWithJwt(serverUserData?.user || activeSession.user, jwtCheck);
+  if (!profile) {
+    await logoutTherapist();
+    return null;
+  }
+  return profile;
 }
 
 async function mapSupabaseUserWithJwt(authUser, jwtMeta) {
@@ -92,53 +117,56 @@ async function mapSupabaseUserWithJwt(authUser, jwtMeta) {
 
   const profile = therapistRes?.data || null;
   const customerProfile = customerRes?.data || null;
-  const metaRole = String(authUser.user_metadata?.role || '').toLowerCase();
 
-  if (profile?.account_role === 'admin' || metaRole === 'admin') {
+  if (!profile && !customerProfile) {
+    return null;
+  }
+
+  if (profile?.account_role === 'admin') {
     return {
       id: authUser.id,
-      fullName: profile?.full_name || authUser.user_metadata?.full_name || 'Administrator',
-      email: profile?.email || authUser.email,
-      whatsapp: profile?.whatsapp || authUser.user_metadata?.whatsapp || '-',
+      fullName: profile.full_name || authUser.user_metadata?.full_name || 'Administrator',
+      email: profile.email || authUser.email,
+      whatsapp: profile.whatsapp || authUser.user_metadata?.whatsapp || '-',
       accountRole: 'admin',
-      strNumber: profile?.str_number || '',
-      strValidUntil: profile?.str_valid_until || 'Seumur Hidup',
-      specialty: profile?.specialty || 'Administrator Utama',
+      strNumber: profile.str_number || '',
+      strValidUntil: profile.str_valid_until || 'Seumur Hidup',
+      specialty: profile.specialty || 'Administrator Utama',
       isVerified: true,
-      createdAt: profile?.created_at || authUser.created_at,
+      createdAt: profile.created_at || authUser.created_at,
       jwtExpiresAt: jwtMeta?.expiresAt || null,
     };
   }
 
-  if (customerProfile || (!profile && metaRole === 'customer')) {
+  if (customerProfile) {
     return {
       id: authUser.id,
       fullName:
-        customerProfile?.full_name || authUser.user_metadata?.full_name || 'Pelanggan Kinetra',
-      email: customerProfile?.email || authUser.email,
-      whatsapp: customerProfile?.whatsapp || authUser.user_metadata?.whatsapp || '',
+        customerProfile.full_name || authUser.user_metadata?.full_name || 'Pelanggan Kinetra',
+      email: customerProfile.email || authUser.email,
+      whatsapp: customerProfile.whatsapp || authUser.user_metadata?.whatsapp || '',
       accountRole: 'customer',
-      age: customerProfile?.age || '-',
-      gender: customerProfile?.gender || 'Laki-laki',
-      occupation: customerProfile?.occupation || '-',
-      address: customerProfile?.address || '',
-      medicalNotes: customerProfile?.medical_notes || '',
-      createdAt: customerProfile?.created_at || authUser.created_at,
+      age: customerProfile.age || '-',
+      gender: customerProfile.gender || 'Laki-laki',
+      occupation: customerProfile.occupation || '-',
+      address: customerProfile.address || '',
+      medicalNotes: customerProfile.medical_notes || '',
+      createdAt: customerProfile.created_at || authUser.created_at,
       jwtExpiresAt: jwtMeta?.expiresAt || null,
     };
   }
 
   return {
     id: authUser.id,
-    fullName: profile?.full_name || authUser.user_metadata?.full_name || 'Mitra Fisioterapis',
-    email: profile?.email || authUser.email,
-    whatsapp: profile?.whatsapp || authUser.user_metadata?.whatsapp || '-',
+    fullName: profile.full_name || authUser.user_metadata?.full_name || 'Mitra Fisioterapis',
+    email: profile.email || authUser.email,
+    whatsapp: profile.whatsapp || authUser.user_metadata?.whatsapp || '-',
     accountRole: 'therapist',
-    strNumber: profile?.str_number || '',
-    strValidUntil: profile?.str_valid_until || 'Seumur Hidup',
-    specialty: profile?.specialty || 'Fisioterapi Umum & Homecare',
-    isVerified: Boolean(profile?.is_verified),
-    createdAt: profile?.created_at || authUser.created_at,
+    strNumber: profile.str_number || '',
+    strValidUntil: profile.str_valid_until || 'Seumur Hidup',
+    specialty: profile.specialty || 'Fisioterapi Umum & Homecare',
+    isVerified: Boolean(profile.is_verified),
+    createdAt: profile.created_at || authUser.created_at,
     jwtExpiresAt: jwtMeta?.expiresAt || null,
   };
 }
@@ -255,7 +283,6 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
     throw new Error('Kata sandi wajib memiliki panjang minimal 6 karakter.');
   }
 
-  // Enkripsi berlapis: PBKDF2-HMAC-SHA-256 + SHA-256 di sisi klien sebelum Bcrypt di server
   assertAuthRateLimitAllowed('register', cleanEmail);
   const derivedPassword = await deriveComboPasswordHash(cleanEmail, password);
 
@@ -282,14 +309,13 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
     }
     if (/rate limit/i.test(error.message)) {
       throw new Error(
-        'Batas pengiriman email verifikasi tercapai sementara. Coba beberapa saat lagi atau nonaktifkan Confirm Email di pengaturan Auth Supabase.'
+        'Batas pengiriman email verifikasi tercapai sementara. Silakan tunggu beberapa saat lalu coba lagi.'
       );
     }
     throw new Error(error.message || 'Gagal mendaftarkan akun terapis ke database.');
   }
   clearAuthRateLimit('register', cleanEmail);
 
-  // Deteksi respons tersamar ketika Confirm Email aktif & email sudah terdaftar sebelumnya
   if (Array.isArray(data?.user?.identities) && data.user.identities.length === 0) {
     throw new Error('Alamat email Gmail tersebut sudah pernah didaftarkan. Silakan masuk atau cek kotak masuk Gmail Anda.');
   }
@@ -304,7 +330,7 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
       },
       { onConflict: 'id' }
     );
-    // Hapus sesi sementara pasca-registrasi agar pengguna login resmi melalui halaman /login
+
     await logoutTherapist();
     return {
       requiresEmailVerification: false,
@@ -315,6 +341,81 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
   return {
     requiresEmailVerification: true,
   };
+}
+
+export async function completeEmailVerificationFromUrl(search = '', hash = '') {
+  if (!isSupabaseConfigured || !supabase) return { verified: false };
+
+  const params = new URLSearchParams(search || '');
+  const code = params.get('code');
+  const tokenHash = params.get('token_hash');
+  const otpType = params.get('type') || 'signup';
+  const errDesc = params.get('error_description') || params.get('error');
+
+  if (errDesc) {
+    throw new Error('Tautan verifikasi email tidak valid atau sudah kedaluwarsa. Silakan kirim ulang email verifikasi.');
+  }
+
+  if (code) {
+    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    await logoutTherapist();
+    if (error) {
+      throw new Error('Tautan verifikasi email sudah kedaluwarsa atau sudah digunakan. Silakan kirim ulang email verifikasi.');
+    }
+    return { verified: true };
+  }
+
+  if (tokenHash) {
+    const { error } = await supabase.auth.verifyOtp({
+      token_hash: tokenHash,
+      type: otpType,
+    });
+    await logoutTherapist();
+    if (error) {
+      throw new Error('Kode verifikasi email tidak valid atau sudah kedaluwarsa.');
+    }
+    return { verified: true };
+  }
+
+  if (hash && hash.includes('access_token=')) {
+    await logoutTherapist();
+    return { verified: true };
+  }
+
+  return { verified: params.get('verified') === '1' };
+}
+
+export async function resendAccountVerificationEmail(email) {
+  assertSupabaseReady();
+  const cleanEmail = assertSafeDatabaseText('Email', email, 100).toLowerCase();
+  if (!isValidGmailAddress(cleanEmail)) {
+    throw new Error('Masukkan alamat email @gmail.com yang Anda daftarkan.');
+  }
+
+  assertClientMutationRateLimit('resend_verification_email', {
+    minIntervalMs: 15000,
+    maxPerMinute: 3,
+  });
+
+  const redirectLoginUrl =
+    typeof window !== 'undefined' ? `${window.location.origin}/login?verified=1` : undefined;
+
+  const { error } = await supabase.auth.resend({
+    type: 'signup',
+    email: cleanEmail,
+    options: {
+      emailRedirectTo: redirectLoginUrl,
+    },
+  });
+
+  if (error) {
+    if (/rate limit/i.test(error.message)) {
+      throw new Error('Permintaan kirim ulang terlalu sering. Silakan tunggu sekitar 1 menit sebelum mengirim lagi.');
+    }
+    throw new Error(error.message || 'Gagal mengirim ulang email verifikasi.');
+  }
+
+  return true;
 }
 
 export async function loginTherapist({ email, password }) {
@@ -354,7 +455,6 @@ export async function loginTherapist({ email, password }) {
   clearAuthRateLimit('login_global', 'browser');
   clearAuthRateLimit('login', cleanEmail);
 
-  // Periksa apakah akun mengaktifkan Verifikasi Dua Langkah (Aplikasi Authenticator / TOTP)
   const { data: aalData } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
     const { data: factorsData } = await supabase.auth.mfa.listFactors();
@@ -370,27 +470,17 @@ export async function loginTherapist({ email, password }) {
 
   const verifiedProfile = await buildVerifiedSessionProfile(data.session);
   if (!verifiedProfile) {
-    throw new Error('Token sesi autentikasi tidak valid. Silakan coba masuk kembali.');
+    await logoutTherapist();
+    throw new Error('Akun tidak ditemukan atau telah dihapus dari sistem Kinetra.');
   }
 
+  recordUserActivityTimestamp(verifiedProfile.id, true);
+
   if (verifiedProfile.accountRole === 'customer') {
-    if (verifiedProfile.whatsapp && isValidWhatsappNumber(verifiedProfile.whatsapp)) {
-      await supabase.from('customer_profiles').upsert(
-        {
-          id: verifiedProfile.id,
-          full_name: verifiedProfile.fullName,
-          email: verifiedProfile.email,
-          whatsapp: verifiedProfile.whatsapp,
-          last_login_at: new Date().toISOString(),
-        },
-        { onConflict: 'id' }
-      );
-    } else {
-      await supabase
-        .from('customer_profiles')
-        .update({ last_login_at: new Date().toISOString() })
-        .eq('id', verifiedProfile.id);
-    }
+    await supabase
+      .from('customer_profiles')
+      .update({ last_login_at: new Date().toISOString() })
+      .eq('id', verifiedProfile.id);
   } else {
     await supabase
       .from('therapist_profiles')
@@ -431,8 +521,11 @@ export async function verifyLoginTotpCode({ factorId, code }) {
   const activeSession = sessionRes?.session || data;
   const verifiedProfile = await buildVerifiedSessionProfile(activeSession);
   if (!verifiedProfile) {
-    throw new Error('Gagal meningkatkan level keamanan sesi 2FA. Silakan masuk ulang.');
+    await logoutTherapist();
+    throw new Error('Akun tidak ditemukan atau sesi 2FA tidak valid. Silakan masuk ulang.');
   }
+
+  recordUserActivityTimestamp(verifiedProfile.id, true);
 
   if (verifiedProfile.accountRole === 'customer') {
     await supabase
@@ -449,9 +542,6 @@ export async function verifyLoginTotpCode({ factorId, code }) {
   return verifiedProfile;
 }
 
-// ============================================================================
-// MANAJEMEN VERIFIKASI DUA LANGKAH (TOTP AUTHENTICATOR APP — GOOGLE/MS/AUTHY)
-// ============================================================================
 export async function getAuthenticatorMfaStatus() {
   if (!isSupabaseConfigured || !supabase) {
     return { enabled: false, factorId: null, friendlyName: '' };
@@ -471,7 +561,6 @@ export async function getAuthenticatorMfaStatus() {
 export async function startEnrollAuthenticatorMfa(accountEmail = '') {
   assertSupabaseReady();
 
-  // Bersihkan sisa pendaftaran QR sebelumnya yang belum sempat diverifikasi agar tidak bentrok
   const { data: existing } = await supabase.auth.mfa.listFactors();
   const staleUnverified = (existing?.all || []).filter(
     (f) => f.factor_type === 'totp' && f.status === 'unverified'
@@ -554,12 +643,12 @@ export async function logoutTherapist() {
       try {
         supabase.realtime.setAuth('');
       } catch {
-        // Abaikan jika WebSocket belum terhubung
+
       }
       await supabase.auth.signOut({ scope: 'local' });
     }
   } finally {
-    // Autoclear seluruh JWT token, sessionStorage, localStorage, dan cookie sesi
+
     purgeAllAuthTokensAndSession();
   }
 }

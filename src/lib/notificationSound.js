@@ -1,10 +1,3 @@
-// ============================================================================
-// KINETRA PHYSIO — Mesin Suara Notifikasi (Web Audio API Synthesizer)
-// Tanpa ketergantungan file audio eksternal (bebas gagal muat / 404),
-// otomatis membuka kunci AudioContext pada interaksi pertama pengguna,
-// dan menyediakan fitur Aktifkan / Senyapkan (Mute) suara notifikasi.
-// ============================================================================
-
 const SOUND_MUTE_STORAGE_KEY = 'ui_notification_sound_muted';
 
 let sharedAudioCtx = null;
@@ -59,7 +52,7 @@ export function setNotificationSoundMuted(muted) {
     }
     window.dispatchEvent(new CustomEvent('kinetra:sound-pref-changed', { detail: { muted } }));
   } catch {
-    // Abaikan jika mode privat membatasi localStorage
+
   }
 }
 
@@ -84,14 +77,6 @@ function scheduleTone(ctx, { freq, startOffset, duration, peakGain = 0.14, wave 
   osc.stop(end + 0.01);
 }
 
-/**
- * Memutar nada notifikasi lembut sesuai kategori toast:
- * - 'booking'  : Nada lonceng 3 tingkat naik yang jernih (pesanan baru masuk)
- * - 'schedule' : Nada bel 2 tingkat hangat (jadwal diubah / dikonfirmasi)
- * - 'error'    : Nada peringatan ganda rendah (kesalahan form / validasi)
- * - 'warning'  : Nada perhatian lembut
- * - 'success' / 'info' : Nada konfirmasi singkat
- */
 export function playNotificationChime(type = 'info', forcePlay = false) {
   if (!forcePlay && isNotificationSoundMuted()) return;
 
@@ -123,7 +108,7 @@ export function playNotificationChime(type = 'info', forcePlay = false) {
         scheduleTone(ctx, { freq: 880.0, startOffset: 0.09, duration: 0.2, peakGain: 0.13, wave: 'sine' });
       }
     } catch {
-      // Abaikan apabila konteks audio dibatasi browser sebelum gesture pertama
+
     }
   };
 

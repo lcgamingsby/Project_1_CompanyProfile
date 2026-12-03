@@ -42,7 +42,6 @@ function getBroadcastBus() {
   return sharedBroadcast;
 }
 
-// Persistent Supabase WebSocket Broadcast channel (shared across all tabs, browsers, & devices)
 let sharedWsChannel = null;
 let sharedWsSubscribed = false;
 
@@ -107,6 +106,9 @@ function buildSafeBroadcastMeta(row, oldRow) {
     service_name: sanitizeTextInput(src.service_name || '', 140),
     booking_date: sanitizeTextInput(src.booking_date || '', 20),
     booking_time: sanitizeTextInput(src.booking_time || '', 10),
+    booking_type: sanitizeTextInput(src.booking_type || '', 20),
+    session_number: Number.isFinite(Number(src.session_number)) ? Number(src.session_number) : null,
+    total_sessions: Number.isFinite(Number(src.total_sessions)) ? Number(src.total_sessions) : null,
     status: sanitizeTextInput(src.status || '', 30),
     source: sanitizeTextInput(src.source || '', 20),
     session_number: Number.isFinite(Number(src.session_number)) ? Number(src.session_number) : null,
@@ -116,11 +118,6 @@ function buildSafeBroadcastMeta(row, oldRow) {
   };
 }
 
-/**
- * Mengirim event perubahan 1 baris spesifik (INSERT / UPDATE / DELETE) sekaligus melalui:
- * 1. BroadcastChannel (instan < 5ms antar tab pada browser yang sama)
- * 2. Supabase WebSocket Broadcast (instan < 200ms lintas browser, Incognito, & HP <-> Laptop)
- */
 export function broadcastRowChange(table, eventType, newRow = null, oldRow = null) {
   const bus = getBroadcastBus();
   if (bus) {
@@ -134,7 +131,7 @@ export function broadcastRowChange(table, eventType, newRow = null, oldRow = nul
         old: oldRow,
       });
     } catch {
-      // Abaikan error BroadcastChannel
+
     }
   }
 
@@ -175,7 +172,7 @@ function dispatchRowEventToSubscribers(evt) {
     try {
       fn(evt);
     } catch {
-      // Abaikan error listener individual
+
     }
   });
 }
@@ -196,15 +193,6 @@ const PATIENT_STATUS_LABELS = {
   inactive: 'Program Ditunda Sementara',
 };
 
-/**
- * Pusat WebSocket Realtime Lintas-Peran (TANPA auto-refresh berkala):
- * Menggabungkan:
- * - Supabase Realtime WebSocket Broadcast (bekerja untuk INSERT, UPDATE, dan DELETE lintas perangkat/Incognito)
- * - Supabase Postgres Changes WebSocket (dengan JWT RLS auth & auto-reconnect)
- * - BroadcastChannel (instan antar-tab di browser yang sama)
- * Untuk INSERT/UPDATE via WebSocket Broadcast, baris terkait langsung diambil via query 1 baris ber-RLS.
- * Untuk DELETE, baris tersebut langsung dihilangkan dari state UI & memunculkan toast + suara.
- */
 export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNotify) {
   if (!isSupabaseConfigured || !supabase || !userId || !role) {
     return () => { };
@@ -226,8 +214,6 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
     onNotify(toastObj);
   };
 
-  // One-time seed pada saat mount agar event DELETE dari postgres_changes yang hanya membawa { id }
-  // tetap mengetahui pemilik serta nama pasien/layanannya untuk notifikasi.
   const seedMemoryOnce = async () => {
     try {
       const bQuery =
@@ -254,7 +240,7 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
       (pRes.data || []).forEach((p) => patientsMemory.set(p.id, p));
       (sRes.data || []).forEach((s) => soapMemory.set(s.id, s));
     } catch {
-      // Abaikan jika gagal
+
     }
   };
 
@@ -276,28 +262,40 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
       return;
     }
 
-    // 1. Update UI in-place (tambah / perbarui / hapus 1 item saja tanpa auto-refresh!)
     dispatchRowEventToSubscribers({ table, eventType, new: row, old: oldRow });
 
-    // 2. Proses notifikasi toast + suara lintas sisi untuk INSERT, UPDATE, dan DELETE
     if (table === 'bookings') {
       if (eventType === 'INSERT' && row?.id) {
         bookingsMemory.set(row.id, row);
 
         const insertKey = `booking:insert:${row.id}`;
-        if (role === 'therapist') {
-          if (row.therapist_id === userId && row.source === 'website') {
+        const isPackageFollowup =
+          row.booking_type === 'package_6' && Number(row.session_number || 1) > 1;
+        if (role === 'customer' && row.customer_id === userId && isPackageFollowup) {
+          fireToastOnce(insertKey, {
+            type: 'schedule',
+            title: `Jadwal Paket Sesi ke-${row.session_number}/6 Ditambahkan`,
+            message: `Admin menjadwalkan Sesi ke-${row.session_number} layanan ${row.service_name} pada ${row.booking_date} pukul ${row.booking_time} WIB.`,
+          });
+        } else if (role === 'therapist') {
+          if (row.therapist_id === userId && isPackageFollowup) {
+            fireToastOnce(insertKey, {
+              type: 'schedule',
+              title: `Jadwal Paket Sesi ke-${row.session_number}/6`,
+              message: `Admin menambahkan jadwal Sesi ke-${row.session_number} untuk ${row.patient_name} (${row.booking_date} • ${row.booking_time} WIB).`,
+            });
+          } else if (row.therapist_id === userId && row.source === 'website') {
             fireToastOnce(insertKey, {
               type: 'booking',
               title: 'Pesanan Kunjungan Baru Masuk!',
-              message: `${row.patient_name} memesan layanan ${row.service_name} (${row.booking_date} • ${row.booking_time} WIB).`,
+              message: `${row.patient_name} memesan layanan ${row.service_name}${row.booking_type === 'package_6' ? ' (Paket 6 Sesi • Sesi 1/6)' : ''} (${row.booking_date} • ${row.booking_time} WIB).`,
             });
           }
         } else if (role === 'admin' && row.source === 'website') {
           fireToastOnce(insertKey, {
             type: 'booking',
             title: 'Pesanan Pelanggan Baru Masuk!',
-            message: `${row.patient_name} memesan ${row.service_name} (${row.booking_date} • ${row.booking_time} WIB).`,
+            message: `${row.patient_name} memesan ${row.service_name}${row.booking_type === 'package_6' ? ' (Paket 6 Sesi • Sesi 1/6)' : ''} (${row.booking_date} • ${row.booking_time} WIB).`,
           });
         }
       } else if (eventType === 'UPDATE' && row?.id) {
@@ -328,7 +326,7 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
               {
                 type: 'schedule',
                 title: 'Jadwal Kunjungan Dijadwalkan Ulang',
-                message: `Jadwal ${row.service_name} diperbarui fisioterapis ke ${row.booking_date} pukul ${row.booking_time} WIB.${row.therapist_notes ? ` Catatan: ${row.therapist_notes}` : ''
+                message: `Jadwal ${row.service_name} diperbarui ke ${row.booking_date} pukul ${row.booking_time} WIB.${row.therapist_notes ? ` Catatan: ${row.therapist_notes}` : ''
                   }`,
               }
             );
@@ -360,6 +358,15 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
               title: 'Penugasan Jadwal Kunjungan Baru',
               message: `Admin menugaskan kunjungan pasien ${row.patient_name} (${row.booking_date} • ${row.booking_time} WIB) kepada Anda.`,
             });
+          } else if (scheduleChanged && row.status === 'rescheduled') {
+            fireToastOnce(
+              `booking:${row.id}:resched:${row.booking_date}:${row.booking_time}:${row.therapist_notes || ''}`,
+              {
+                type: 'schedule',
+                title: 'Jadwal Kunjungan Dijadwalkan Ulang',
+                message: `Admin menjadwalkan ulang kunjungan ${row.patient_name} ke ${row.booking_date} pukul ${row.booking_time} WIB.${row.therapist_notes ? ` Catatan: ${row.therapist_notes}` : ''}`,
+              }
+            );
           } else if (statusChanged && row.status === 'cancelled') {
             fireToastOnce(`booking:${row.id}:status:cancelled`, {
               type: 'warning',
@@ -469,15 +476,13 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
           fireToastOnce(`soap:insert:${row.id}`, {
             type: 'info',
             title: 'Evaluasi & Latihan Mandiri Baru',
-            message: `Fisioterapis menambahkan catatan evaluasi Sesi ke-${row.session_number || 1
-              }.`,
+            message: 'Fisioterapis menambahkan catatan evaluasi & latihan mandiri baru.',
           });
         } else if (role === 'admin') {
           fireToastOnce(`soap:insert:${row.id}`, {
             type: 'info',
             title: 'Rekam Medis SOAP Baru',
-            message: `Dokumen SOAP Sesi ke-${row.session_number || 1} untuk ${row.patient_name
-              } telah disimpan.`,
+            message: `Dokumen SOAP untuk ${row.patient_name} telah disimpan.`,
           });
         }
       } else if (eventType === 'UPDATE' && row?.id) {
@@ -486,8 +491,7 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
           fireToastOnce(`soap:update:${row.id}:${row.updated_at || Date.now()}`, {
             type: 'info',
             title: 'Evaluasi Sesi Diperbarui',
-            message: `Catatan evaluasi Sesi ke-${row.session_number || 1
-              } telah diperbarui oleh fisioterapis.`,
+            message: 'Catatan evaluasi & latihan mandiri telah diperbarui oleh fisioterapis.',
           });
         }
       } else if (eventType === 'DELETE' && oldRow?.id) {
@@ -502,9 +506,8 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
         if (role === 'customer' && (belongsToCustomerPatient || mem)) {
           fireToastOnce(delKey, {
             type: 'warning',
-            title: 'Catatan Evaluasi Sesi Dihapus',
-            message: `Catatan evaluasi Sesi ke-${mergedOld.session_number || 1
-              } telah dihapus oleh fisioterapis.`,
+            title: 'Catatan Evaluasi Dihapus',
+            message: 'Catatan evaluasi & latihan mandiri telah dihapus oleh fisioterapis.',
           });
         } else if (role === 'therapist' && (mergedOld.therapist_id === userId || mem)) {
           fireToastOnce(delKey, {
@@ -541,6 +544,10 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
           title: 'Mitra Fisioterapis Baru',
           message: `${row.full_name} baru saja mendaftarkan akun mitra fisioterapis.`,
         });
+      } else if (eventType === 'DELETE' && oldRow?.id === userId && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('kinetra:account-deleted', { detail: { userId, table } })
+        );
       }
     } else if (table === 'customer_profiles') {
       if (role === 'admin' && eventType === 'INSERT' && row?.id) {
@@ -549,12 +556,14 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
           title: 'Akun Pelanggan Baru',
           message: `${row.full_name} baru saja membuat akun pelanggan.`,
         });
+      } else if (eventType === 'DELETE' && oldRow?.id === userId && typeof window !== 'undefined') {
+        window.dispatchEvent(
+          new CustomEvent('kinetra:account-deleted', { detail: { userId, table } })
+        );
       }
     }
   };
 
-  // Tangani pesan WebSocket Broadcast dari pengguna/perangkat lain:
-  // Memvalidasi skema tabel/UUID & memverifikasi ke Supabase RLS untuk mencegah spoofing INSERT/UPDATE/DELETE!
   const handleWsBroadcastSync = async (msg) => {
     if (disposed || !msg || msg.senderTabId === INSTANCE_TAB_ID || msg.kind !== 'ws_row_sync') {
       return;
@@ -579,12 +588,11 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
           .eq(pkCol, recordId)
           .maybeSingle();
 
-        // Jika baris masih ditemukan di PostgreSQL, sinyal DELETE adalah palsu/spoofed -> tolak!
         if (!verifyErr && stillExists) {
           return;
         }
       } catch {
-        // Lanjutkan jika baris sudah tidak dapat diakses
+
       }
 
       processIncomingEvent({
@@ -605,7 +613,6 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
 
     const meta = safeMeta;
 
-    // Cek cepat agar customer maupun terapis lain tidak mem-fetch baris yang bukan miliknya
     if (role === 'customer') {
       if (table === 'bookings' && meta?.customer_id && meta.customer_id !== userId) return;
       if (table === 'patients' && meta?.customer_id && meta.customer_id !== userId) return;
@@ -647,7 +654,7 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
         });
       }
     } catch {
-      // Abaikan jika baris memang tidak diizinkan oleh RLS pengguna ini
+
     }
   };
 
@@ -660,12 +667,11 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
         await supabase.realtime.setAuth(sessionData.session.access_token);
       }
     } catch {
-      // Lanjutkan koneksi
+
     }
 
     if (disposed) return;
 
-    // Pastikan WebSocket Broadcast channel selalu hidup
     const wsChannel = ensureWsBroadcastChannel();
     const wsHandler = (packet) => {
       handleWsBroadcastSync(packet?.payload);

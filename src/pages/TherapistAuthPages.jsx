@@ -13,6 +13,7 @@ import {
   Smartphone,
 } from 'lucide-react';
 import {
+  completeEmailVerificationFromUrl,
   getPortalPathForRole,
   isValidGmailAddress,
   isValidWhatsappNumber,
@@ -20,6 +21,7 @@ import {
   registerTherapist,
   loginTherapist,
   logoutTherapist,
+  resendAccountVerificationEmail,
   verifyLoginTotpCode,
 } from '../lib/therapistAuth';
 import { detectSqlInjectionAttempt } from '../lib/securityUtils';
@@ -47,7 +49,6 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  // State Verifikasi Dua Langkah (Aplikasi Authenticator / TOTP)
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [totpCode, setTotpCode] = useState('');
   const [verifyingTotp, setVerifyingTotp] = useState(false);
@@ -239,7 +240,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
           )}
 
           <form method="post" action="#daftar-terapis" onSubmit={handleSubmit} className="space-y-4">
-            {/* 1. Nama Lengkap (serta Gelar) */}
+
             <div className="space-y-1.5">
               <label
                 htmlFor="signup-fullname"
@@ -277,7 +278,6 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 2. Email (@gmail.com) */}
             <div className="space-y-1.5">
               <label
                 htmlFor="signup-email"
@@ -321,7 +321,6 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 3. No. WhatsApp */}
             <div className="space-y-1.5">
               <label
                 htmlFor="signup-whatsapp"
@@ -361,7 +360,6 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 4. Kata Sandi (Minimal 6 karakter) */}
             <div className="space-y-1.5">
               <label
                 htmlFor="new-password"
@@ -429,7 +427,6 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 5. Konfirmasi Kata Sandi */}
             <div className="space-y-1.5">
               <label
                 htmlFor="confirm-password"
@@ -531,15 +528,67 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
   const [passwordError, setPasswordError] = useState('');
   const [formError, setFormError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [verifiedSuccessByCallback, setVerifiedSuccessByCallback] = useState(false);
+  const [showResendVerification, setShowResendVerification] = useState(() =>
+    Boolean(location.state?.requiresEmailVerification)
+  );
+  const [resendingVerification, setResendingVerification] = useState(false);
 
-  // State Verifikasi Dua Langkah (Aplikasi Authenticator / TOTP)
   const [mfaChallenge, setMfaChallenge] = useState(null);
   const [totpCode, setTotpCode] = useState('');
   const [verifyingTotp, setVerifyingTotp] = useState(false);
 
   const searchParams = new URLSearchParams(location.search);
-  const isVerifiedRedirect = searchParams.get('verified') === '1';
+  const isVerifiedRedirect = searchParams.get('verified') === '1' || verifiedSuccessByCallback;
   const verifiedRole = searchParams.get('role');
+
+  useEffect(() => {
+    const hasCallbackParams =
+      location.search.includes('code=') ||
+      location.search.includes('token_hash=') ||
+      location.search.includes('error=') ||
+      location.hash.includes('access_token=');
+    if (!hasCallbackParams) return;
+
+    completeEmailVerificationFromUrl(location.search, location.hash)
+      .then((res) => {
+        if (res?.verified) {
+          setVerifiedSuccessByCallback(true);
+          setShowResendVerification(false);
+          if (onNotify) {
+            onNotify('Verifikasi email berhasil! Akun Anda sudah aktif, silakan masuk.');
+          }
+        }
+        window.history.replaceState({}, document.title, '/login?verified=1');
+      })
+      .catch((err) => {
+        setFormError(err.message || 'Verifikasi email gagal.');
+        setShowResendVerification(true);
+        window.history.replaceState({}, document.title, '/login');
+      });
+  }, [location.search, location.hash, onNotify]);
+
+  const handleResendVerification = async () => {
+    if (resendingVerification) return;
+    setResendingVerification(true);
+    setFormError('');
+    try {
+      await resendAccountVerificationEmail(email);
+      if (onNotify) {
+        onNotify(
+          `Email verifikasi baru telah dikirim ke ${email.trim().toLowerCase()}. Cek kotak masuk atau folder Spam Gmail Anda.`
+        );
+      }
+    } catch (err) {
+      const msg = err.message || 'Gagal mengirim ulang email verifikasi.';
+      setFormError(msg);
+      if (onNotify) {
+        onNotify({ type: 'error', title: 'Gagal Kirim Ulang', message: msg });
+      }
+    } finally {
+      setResendingVerification(false);
+    }
+  };
 
   const registrationSuccessBanner = isVerifiedRedirect
     ? verifiedRole === 'customer'
@@ -650,6 +699,9 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
     } catch (err) {
       const msg = err.message || 'Gagal masuk ke portal Kinetra.';
       setFormError(msg);
+      if (/belum dikonfirmasi|verifikasi/i.test(msg)) {
+        setShowResendVerification(true);
+      }
       if (onNotify) {
         onNotify({ type: 'error', title: 'Gagal Masuk Akun', message: msg });
       }
@@ -741,6 +793,20 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
             </div>
           )}
 
+          {showResendVerification && !mfaChallenge && (
+            <div className="p-3.5 rounded-2xl bg-sky-50/80 border border-sky-200 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <span>Belum menerima tautan verifikasi di Gmail Anda?</span>
+              <button
+                type="button"
+                disabled={resendingVerification || !isValidGmailAddress(email)}
+                onClick={handleResendVerification}
+                className="px-3.5 py-2 rounded-xl bg-white hover:bg-sky-100 border border-sky-300 text-sky-700 font-bold text-xs cursor-pointer disabled:opacity-50 shrink-0"
+              >
+                {resendingVerification ? 'Mengirim...' : 'Kirim Ulang Verifikasi'}
+              </button>
+            </div>
+          )}
+
           {mfaChallenge ? (
             <form
               method="post"
@@ -766,7 +832,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
                 >
                   Kode 6 Digit Authenticator <span aria-hidden="true" className="text-rose-500">*</span>
                 </label>
-                {/* Petunjuk ditempatkan di atas input agar tidak tertutup autofill / keyboard mobile */}
+
                 <p id="login-totp-hint" className="text-xs text-slate-500 leading-relaxed">
                   Buka aplikasi Google Authenticator / Microsoft Authenticator / Authy Anda dan
                   masukkan 6 digit kode yang tampil saat ini.
@@ -1121,7 +1187,7 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
             onSubmit={handleSubmit}
             className="space-y-4"
           >
-            {/* 1. Nama Lengkap */}
+
             <div className="space-y-1.5">
               <label
                 htmlFor="customer-signup-fullname"
@@ -1167,7 +1233,6 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 2. Email (@gmail.com) */}
             <div className="space-y-1.5">
               <label
                 htmlFor="customer-signup-email"
@@ -1218,7 +1283,6 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 3. Nomor WhatsApp */}
             <div className="space-y-1.5">
               <label
                 htmlFor="customer-signup-whatsapp"
@@ -1268,7 +1332,6 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
               )}
             </div>
 
-            {/* 4. Kata Sandi (Single password field + Show toggle per modern-web-guidance) */}
             <div className="space-y-1.5">
               <label
                 htmlFor="customer-new-password"

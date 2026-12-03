@@ -4,11 +4,12 @@ import {
   Activity,
   ShieldCheck,
   CircleChevronRight,
+  HeartPulse,
   Brain,
-  Trophy,
-  Baby,
-  HeartHandshake,
-  Wind,
+  Bandage,
+  PersonStanding,
+  Dumbbell,
+  Sparkles,
   Clock,
   Award,
   ArrowRight,
@@ -32,12 +33,12 @@ import {
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 const SERVICE_ICONS = {
-  Activity,
+  HeartPulse,
   Brain,
-  Trophy,
-  Baby,
-  HeartHandshake,
-  Wind,
+  Bandage,
+  PersonStanding,
+  Dumbbell,
+  Sparkles,
 };
 
 const STEP_ICONS = {
@@ -133,7 +134,7 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
 
   return (
     <div>
-      {/* 1. HERO SECTION */}
+
       <header className="relative pt-28 md:pt-36 pb-16 md:pb-24 overflow-hidden bg-gradient-to-b from-sky-50/40 via-emerald-50/35 to-white/40">
         <div className="max-w-4xl mx-auto px-6 text-center space-y-7 relative z-10">
           <div className="space-y-3">
@@ -165,11 +166,15 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
           <div className="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3">
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/85 border border-emerald-200/70 rounded-full text-xs font-bold shadow-sm">
               <ShieldCheck className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-              <span className="text-pastel-gradient">100% Fisioterapis Terverifikasi STR Resmi</span>
+              <span className="text-pastel-gradient dark-text-white">
+                100% Fisioterapis Terverifikasi STR Resmi
+              </span>
             </div>
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 bg-white/85 border border-emerald-200/70 rounded-full text-xs font-bold shadow-sm">
               <Lock className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-              <span className="text-pastel-gradient">100% Privasi &amp; Data Pasien Aman Terpercaya</span>
+              <span className="text-pastel-gradient dark-text-white">
+                100% Privasi &amp; Data Pasien Aman Terpercaya
+              </span>
             </div>
           </div>
 
@@ -202,7 +207,7 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
                 className="w-full sm:w-auto px-7 py-4 min-h-[48px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 font-bold rounded-2xl transition-all shadow-sm hover:shadow-md hover:scale-[1.02] text-sm flex items-center justify-center gap-2 cursor-pointer"
               >
                 <MessageCircle className="w-5 h-5 text-[#34b086] shrink-0" aria-hidden="true" />
-                <span className="text-pastel-gradient">Konsultasi Gratis</span>
+                <span className="text-pastel-gradient dark-text-white">Konsultasi Gratis</span>
               </a>
             </div>
 
@@ -232,7 +237,6 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
         </div>
       </header>
 
-      {/* 2. SERVICES SECTION */}
       <section id="services" className="py-20 bg-white/55 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-2xl mx-auto space-y-3">
@@ -285,7 +289,6 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
                     </div>
                   )}
 
-                  {/* Translucent separator layer: keeps background photo sharp & clearly visible while preserving text legibility */}
                   <div
                     aria-hidden="true"
                     className="!absolute inset-0 !z-[1] pointer-events-none bg-gradient-to-t from-white/80 via-white/58 to-white/32 group-hover:from-white/74 group-hover:via-white/48 group-hover:to-white/22 transition-colors duration-300"
@@ -334,7 +337,6 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
         </div>
       </section>
 
-      {/* EDITORIAL SCRUBBED WORD-BY-WORD STATEMENT */}
       <section className="py-14 bg-gradient-to-r from-sky-50/35 via-emerald-50/45 to-teal-50/35 border-y border-emerald-100/60">
         <div className="max-w-4xl mx-auto px-6 text-center space-y-3">
           <span className="text-[11px] font-bold uppercase tracking-widest text-pastel-gradient">
@@ -362,7 +364,6 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
         </div>
       </section>
 
-      {/* 3. FEATURED THERAPISTS SECTION */}
       <section id="therapists" className="py-20 bg-white/60 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-xl mx-auto space-y-3">
@@ -475,69 +476,6 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
         </div>
       </section>
 
-      {/* 5. HOW IT WORKS SECTION (DISABLED TEMPORARILY)
-      <section id="how-it-works" className="py-20 bg-slate-50/50 scroll-mt-20">
-        <div className="max-w-7xl mx-auto px-6 space-y-12">
-          <div className="text-center max-w-xl mx-auto space-y-3">
-            <WordReveal
-              as="span"
-              className="text-xs font-bold text-teal-600 uppercase tracking-widest block"
-              text="Proses Layanan"
-            />
-            <WordReveal
-              as="h2"
-              className="text-3xl font-extrabold text-slate-800"
-              stagger={0.06}
-              text="4 Langkah Mudah Menuju Pemulihan"
-            />
-            <WordReveal
-              as="p"
-              className="text-sm text-slate-500 font-normal"
-              stagger={0.025}
-              text="Memulai perjalanan pemulihan fisik di rumah secara profesional hanya dalam hitungan menit."
-            />
-          </div>
-
-          <ScrollStaggerGroup
-            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
-            stagger={0.1}
-          >
-            {HOW_IT_WORKS.map((item) => {
-              const StepIcon = STEP_ICONS[item.icon] || Activity;
-              return (
-                <MotionCard
-                  key={item.step}
-                  className="bg-white p-6 border border-slate-100 rounded-2xl shadow-sm"
-                >
-                  <span className="absolute top-4 right-4 text-3xl font-black text-slate-100 pointer-events-none">
-                    {item.step}
-                  </span>
-                  <span
-                    className={`card-icon-badge p-3 ${item.iconBg} rounded-xl inline-block mb-4`}
-                  >
-                    <StepIcon className="w-5 h-5" aria-hidden="true" />
-                  </span>
-                  <WordReveal
-                    as="h4"
-                    className="font-bold text-slate-800 text-sm md:text-base mb-1"
-                    stagger={0.05}
-                    text={item.title}
-                  />
-                  <WordReveal
-                    as="p"
-                    className="text-xs text-slate-500 leading-relaxed font-normal"
-                    stagger={0.025}
-                    text={item.description}
-                  />
-                </MotionCard>
-              );
-            })}
-          </ScrollStaggerGroup>
-        </div>
-      </section>
-      */}
-
-      {/* 7. MAIN FEATURES SECTION */}
       <section id="features" className="py-20 bg-white/60 border-t border-emerald-100/50 scroll-mt-20">
         <div className="max-w-7xl mx-auto px-6 space-y-12">
           <div className="text-center max-w-3xl mx-auto space-y-3">
@@ -597,7 +535,6 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
         </div>
       </section>
 
-      {/* 8. FAQ ACCORDION SECTION */}
       <section
         id="faq"
         aria-labelledby="faq-heading"

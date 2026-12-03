@@ -115,7 +115,7 @@ export function AuthenticatorMfaCard({ accountEmail, onNotify }) {
       setCopiedSecret(true);
       setTimeout(() => setCopiedSecret(false), 2000);
     } catch {
-      // Abaikan jika browser membatasi clipboard
+
     }
   };
 
@@ -253,7 +253,7 @@ export function AuthenticatorMfaCard({ accountEmail, onNotify }) {
               >
                 Langkah Konfirmasi Kode 6 Digit *
               </label>
-              {/* Petunjuk ditempatkan di atas input agar tidak tertutup keyboard mobile / autofill */}
+
               <p id={codeHintId} className="text-xs text-slate-500 leading-relaxed">
                 1. Buka aplikasi <strong>Google / Microsoft Authenticator</strong> di HP Anda, ketuk{' '}
                 <strong>+ Scan QR Code</strong>.<br />

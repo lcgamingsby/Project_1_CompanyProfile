@@ -1,17 +1,5 @@
--- ============================================================================
--- KINETRA PHYSIOTHERAPY — Skema Database Supabase Lengkap (Idempoten & Aman)
--- Jalankan seluruh isi file ini di: Supabase Dashboard -> SQL Editor -> Run
--- Mencakup:
---   1. public.therapist_profiles  (Akun Mitra & Lisensi STR — tanpa duplikasi CV)
---   2. public.therapist_availability (Pengaturan Jam Praktik & Ketersediaan)
---   3. public.bookings            (Antrean Booking Website & Jadwal Homecare)
---   4. public.patients            (Direktori & Profil Klinis Pasien Pegangan)
---   5. public.medical_records     (Rekam Medis Digital Fisioterapi — SOAP)
--- ============================================================================
-
 create extension if not exists pgcrypto;
 
--- Fungsi utilitas otomatis memperbarui kolom updated_at
 create or replace function public.set_updated_at_timestamp()
 returns trigger
 language plpgsql
@@ -23,9 +11,6 @@ begin
 end;
 $$;
 
--- Fungsi validator teks aman tingkat database (menolak tag HTML/XSS & skema URI berbahaya;
--- catatan: tipe `text` PostgreSQL UTF-8 sudah menolak NUL byte secara native di level protokol,
--- sehingga tidak boleh memanggil `chr(0)` yang justru memicu error SQLSTATE 54000!)
 create or replace function public.is_safe_plain_text(p_val text)
 returns boolean
 language sql
@@ -42,7 +27,6 @@ $$;
 
 grant execute on function public.is_safe_plain_text(text) to anon, authenticated;
 
--- Fungsi validator URL/Data foto CV terapis (menolak SVG data URI XSS, //open-redirect, & path traversal)
 create or replace function public.is_safe_cv_image_url(p_url text)
 returns boolean
 language sql
@@ -69,9 +53,143 @@ $$;
 
 grant execute on function public.is_safe_cv_image_url(text) to anon, authenticated;
 
--- ============================================================================
--- 1. TABEL PROFIL AKUN TERAPIS & ADMINISTRATOR (public.therapist_profiles)
--- ============================================================================
+create table if not exists public.rate_limit_buckets (
+  bucket_key text primary key,
+  hit_count integer not null default 1,
+  window_started_at timestamptz not null default now()
+);
+
+create index if not exists idx_rate_limit_buckets_window
+  on public.rate_limit_buckets(window_started_at);
+
+alter table public.rate_limit_buckets enable row level security;
+revoke all on public.rate_limit_buckets from public, anon, authenticated;
+
+create or replace function public.get_request_actor_fingerprint()
+returns text
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_headers jsonb;
+  v_ip text := '';
+begin
+  if v_uid is not null then
+    return 'uid:' || v_uid::text;
+  end if;
+
+  begin
+    v_headers := nullif(current_setting('request.headers', true), '')::jsonb;
+    v_ip := coalesce(
+      nullif(trim(split_part(coalesce(v_headers->>'cf-connecting-ip', ''), ',', 1)), ''),
+      nullif(trim(split_part(coalesce(v_headers->>'x-real-ip', ''), ',', 1)), ''),
+      nullif(trim(split_part(coalesce(v_headers->>'x-forwarded-for', ''), ',', 1)), '')
+    );
+  exception
+    when others then
+      v_ip := '';
+  end;
+
+  if v_ip is not null and v_ip <> '' then
+    return 'ip:' || left(v_ip, 64);
+  end if;
+
+  return 'anon:shared';
+end;
+$$;
+
+revoke all on function public.get_request_actor_fingerprint() from public, anon, authenticated;
+
+create or replace function public.enforce_db_rate_limit(
+  p_scope text,
+  p_max_hits integer,
+  p_window_seconds integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_actor text;
+  v_key text;
+  v_hits integer;
+  v_started timestamptz;
+  v_wait_sec integer;
+begin
+
+  if current_user in ('postgres', 'supabase_admin', 'supabase_auth_admin')
+     or coalesce(current_setting('kinetra.allow_admin_seed', true), '') = 'true' then
+    return;
+  end if;
+
+  if random() < 0.03 then
+    delete from public.rate_limit_buckets
+    where window_started_at < now() - interval '2 hours';
+  end if;
+
+  v_actor := public.get_request_actor_fingerprint();
+  v_key := left(coalesce(p_scope, 'op'), 60) || ':' || v_actor;
+
+  select hit_count, window_started_at
+  into v_hits, v_started
+  from public.rate_limit_buckets
+  where bucket_key = v_key
+  for update;
+
+  if found and v_started + make_interval(secs => p_window_seconds) > now() then
+    if v_hits >= p_max_hits then
+      v_wait_sec := greatest(
+        1,
+        ceil(extract(epoch from ((v_started + make_interval(secs => p_window_seconds)) - now())))::integer
+      );
+      raise exception 'Batas keamanan database (Rate-Limit Lapis 3) tercapai untuk aksi ini. Silakan tunggu % detik.', v_wait_sec;
+    end if;
+
+    update public.rate_limit_buckets
+    set hit_count = hit_count + 1
+    where bucket_key = v_key;
+  else
+    insert into public.rate_limit_buckets (bucket_key, hit_count, window_started_at)
+    values (v_key, 1, now())
+    on conflict (bucket_key) do update
+      set hit_count = 1,
+          window_started_at = now();
+  end if;
+end;
+$$;
+
+revoke all on function public.enforce_db_rate_limit(text, integer, integer) from public, anon, authenticated;
+
+create or replace function public.enforce_table_mutation_rate_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+
+  if pg_trigger_depth() > 1 then
+    if tg_op = 'DELETE' then
+      return old;
+    end if;
+    return new;
+  end if;
+
+  perform public.enforce_db_rate_limit('tbl:' || tg_table_name, 30, 60);
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.enforce_table_mutation_rate_limit() from public, anon, authenticated;
+
 create table if not exists public.therapist_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null check (char_length(trim(full_name)) between 2 and 120),
@@ -87,7 +205,6 @@ create table if not exists public.therapist_profiles (
   updated_at timestamptz not null default now()
 );
 
--- Pastikan kolom tambahan tersedia jika tabel sudah dibuat sebelumnya
 alter table public.therapist_profiles
   add column if not exists account_role text not null default 'therapist',
   add column if not exists str_number text,
@@ -102,8 +219,6 @@ alter table public.therapist_profiles
   add constraint therapist_profiles_account_role_check
   check (account_role in ('therapist', 'admin'));
 
--- Fungsi pemeriksa level jaminan MFA (Verifikasi 2 Langkah Authenticator / AAL2):
--- Jika akun sudah mengaktifkan 2FA Authenticator (verified), wajib berada di level sesi aal2!
 create or replace function public.has_valid_mfa_assurance()
 returns boolean
 language sql
@@ -124,7 +239,6 @@ as $$
     end;
 $$;
 
--- Fungsi pemeriksa apakah pengguna yang sedang login berstatus ADMIN (dan lolos 2FA bila aktif)
 create or replace function public.is_admin_user()
 returns boolean
 language sql
@@ -141,7 +255,6 @@ as $$
     );
 $$;
 
--- Fungsi pemeriksa apakah pengguna yang sedang login berstatus MITRA TERAPIS (dan lolos 2FA AAL2 bila aktif)
 create or replace function public.is_therapist_user()
 returns boolean
 language sql
@@ -158,7 +271,6 @@ as $$
     );
 $$;
 
--- Trigger anti-eskalasi hak akses: pendaftaran publik tidak pernah bisa menjadi admin sendiri
 create or replace function public.protect_account_role_escalation()
 returns trigger
 language plpgsql
@@ -227,10 +339,6 @@ create policy "Admin menghapus profil terapis"
   to authenticated
   using (public.is_admin_user() and account_role <> 'admin');
 
--- Trigger sinkronisasi otomatis saat akun baru didaftarkan di auth.users
--- ============================================================================
--- 1B. TABEL PROFIL AKUN PELANGGAN / PASIEN (public.customer_profiles)
--- ============================================================================
 create table if not exists public.customer_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text not null check (char_length(trim(full_name)) between 2 and 120),
@@ -260,7 +368,6 @@ create trigger trg_customer_profiles_updated_at
 before update on public.customer_profiles
 for each row execute function public.set_updated_at_timestamp();
 
--- Fungsi pemeriksa apakah pengguna yang sedang login berstatus PELANGGAN (dan lolos 2FA bila aktif)
 create or replace function public.is_customer_user()
 returns boolean
 language sql
@@ -315,7 +422,6 @@ create policy "Admin menghapus profil pelanggan"
   to authenticated
   using (public.is_admin_user());
 
--- Trigger sinkronisasi otomatis saat akun baru didaftarkan di auth.users (Pelanggan vs Terapis)
 create or replace function public.handle_new_therapist_user()
 returns trigger
 language plpgsql
@@ -374,9 +480,6 @@ create trigger on_auth_user_created_therapist
 after insert on auth.users
 for each row execute function public.handle_new_therapist_user();
 
--- ============================================================================
--- 2. TABEL KETERSEDIAAN & JAM PRAKTIK TERAPIS (public.therapist_availability)
--- ============================================================================
 create table if not exists public.therapist_availability (
   therapist_id uuid primary key references public.therapist_profiles(id) on delete cascade,
   availability_status text not null default 'available'
@@ -434,10 +537,6 @@ create policy "Admin hapus jam praktik terapis"
   to authenticated
   using (public.is_admin_user());
 
--- ============================================================================
--- 3. TABEL DIREKTORI PASIEN PEGANGAN (public.patients)
--- Otomatis terisi saat pasien mengirim form booking ke WhatsApp dari website!
--- ============================================================================
 create table if not exists public.patients (
   id uuid primary key default gen_random_uuid(),
   therapist_id uuid references public.therapist_profiles(id) on delete set null,
@@ -457,7 +556,6 @@ create table if not exists public.patients (
   updated_at timestamptz not null default now()
 );
 
--- Migrasi aman jika tabel public.patients sudah terlanjur dibuat sebelumnya
 alter table public.patients alter column therapist_id drop not null;
 alter table public.patients
   add column if not exists customer_id uuid references public.customer_profiles(id) on delete set null,
@@ -530,9 +628,6 @@ create policy "Terapis menghapus pasien sendiri"
   to authenticated
   using ((public.is_therapist_user() and therapist_id = auth.uid()) or public.is_admin_user());
 
--- ============================================================================
--- 4. TABEL ANTREAN BOOKING & JADWAL KUNJUNGAN HOMECARE (public.bookings)
--- ============================================================================
 create table if not exists public.bookings (
   id uuid primary key default gen_random_uuid(),
   therapist_id uuid references public.therapist_profiles(id) on delete set null,
@@ -561,19 +656,35 @@ create index if not exists idx_bookings_date_time on public.bookings(booking_dat
 create index if not exists idx_bookings_therapist_id on public.bookings(therapist_id);
 
 alter table public.bookings
-  add column if not exists customer_id uuid references public.customer_profiles(id) on delete set null;
+  add column if not exists customer_id uuid references public.customer_profiles(id) on delete set null,
+  add column if not exists booking_type text not null default 'single',
+  add column if not exists package_group_id uuid,
+  add column if not exists session_number integer not null default 1,
+  add column if not exists total_sessions integer not null default 1;
+
+alter table public.bookings drop constraint if exists bookings_booking_type_check;
+alter table public.bookings
+  add constraint bookings_booking_type_check
+  check (booking_type in ('single', 'package_6'));
+
+alter table public.bookings drop constraint if exists bookings_session_number_check;
+alter table public.bookings
+  add constraint bookings_session_number_check
+  check (session_number between 1 and 6);
+
+alter table public.bookings drop constraint if exists bookings_total_sessions_check;
+alter table public.bookings
+  add constraint bookings_total_sessions_check
+  check (total_sessions in (1, 6));
 
 create index if not exists idx_bookings_customer_id on public.bookings(customer_id, booking_date desc);
+create index if not exists idx_bookings_package_group on public.bookings(package_group_id, session_number asc);
 
 drop trigger if exists trg_bookings_updated_at on public.bookings;
 create trigger trg_bookings_updated_at
 before update on public.bookings
 for each row execute function public.set_updated_at_timestamp();
 
--- Proteksi Ketat Perubahan Jadwal Booking (Anti-Tampering Kolom & Khusus Terapis untuk Reschedule):
--- 1) Perubahan tanggal kunjungan, jam kunjungan, maupun status 'rescheduled' HANYA boleh oleh Terapis ber-AAL2.
--- 2) Jika yang memperbarui adalah Pelanggan, HANYA kolom `status = 'cancelled'` (dari `pending`) yang boleh berubah;
---    seluruh kolom lain (`therapist_id`, `patient_id`, `customer_id`, `therapist_notes`, dll.) dikunci penuh!
 create or replace function public.enforce_therapist_only_reschedule()
 returns trigger
 language plpgsql
@@ -584,8 +695,8 @@ begin
   if new.booking_date is distinct from old.booking_date
      or new.booking_time is distinct from old.booking_time
      or (new.status = 'rescheduled' and old.status is distinct from 'rescheduled') then
-    if not public.is_therapist_user() then
-      raise exception 'Akses ditolak: Penjadwalan ulang (perubahan tanggal/jam kunjungan) hanya dapat dilakukan oleh Fisioterapis melalui Dashboard Terapis.';
+    if not (public.is_therapist_user() or public.is_admin_user()) then
+      raise exception 'Akses ditolak: Penjadwalan ulang (perubahan tanggal/jam kunjungan) hanya dapat dilakukan oleh Fisioterapis atau Administrator.';
     end if;
   end if;
 
@@ -613,8 +724,6 @@ create trigger trg_enforce_therapist_only_reschedule
 before update on public.bookings
 for each row execute function public.enforce_therapist_only_reschedule();
 
--- Proteksi Rate-Limiting & Anti-Spam Pemesanan Tingkat Database (PostgreSQL):
--- Mencegah banjir spam booking (maksimal 6 pengajuan per jam & 15 per 24 jam per akun pelanggan / nomor WA)
 create or replace function public.enforce_booking_rate_limit_and_sanitization()
 returns trigger
 language plpgsql
@@ -638,9 +747,34 @@ begin
     raise exception 'Input pemesanan ditolak oleh sistem keamanan database karena mengandung karakter berbahaya.';
   end if;
 
+  if coalesce(new.booking_type, 'single') = 'package_6' then
+    new.total_sessions := 6;
+    if coalesce(new.session_number, 1) > 1 then
+      if not public.is_admin_user() then
+        raise exception 'Akses ditolak: Jadwal sesi ke-2 sampai ke-6 pada Paket 6 Sesi hanya dapat ditambahkan oleh Administrator.';
+      end if;
+      if new.package_group_id is null then
+        raise exception 'ID grup paket wajib disertakan untuk sesi lanjutan.';
+      end if;
+    else
+      new.session_number := 1;
+      if new.package_group_id is null then
+        new.package_group_id := new.id;
+      end if;
+    end if;
+  else
+    new.booking_type := 'single';
+    new.session_number := 1;
+    new.total_sessions := 1;
+    new.package_group_id := null;
+  end if;
+
   if coalesce(new.source, 'website') = 'website'
      and not public.is_admin_user()
      and not public.is_therapist_user() then
+
+    perform public.enforce_db_rate_limit('booking_website_submit', 5, 60);
+
     if auth.uid() is not null then
       select count(*) into v_hourly_count
       from public.bookings b
@@ -677,8 +811,6 @@ create trigger trg_booking_rate_limit_and_sanitization
 before insert on public.bookings
 for each row execute function public.enforce_booking_rate_limit_and_sanitization();
 
--- Otomatis cocokkan therapist_id, customer_id, DAN langsung masukkan/perbarui ke tabel public.patients
--- setiap kali pasien mengirim form pemesanan ke WhatsApp maupun dari Dashboard Pelanggan!
 create or replace function public.assign_booking_therapist_by_name()
 returns trigger
 language plpgsql
@@ -691,14 +823,13 @@ declare
   existing_patient_id uuid;
   v_wa_tail text;
 begin
-  -- Jika pelanggan sedang login saat memesan, tautkan otomatis ke akun pelanggannya
+
   if new.customer_id is null and auth.uid() is not null then
     if exists (select 1 from public.customer_profiles cp where cp.id = auth.uid()) then
       new.customer_id := auth.uid();
     end if;
   end if;
 
-  -- Jika belum tertaut namun nomor WhatsApp valid (bukan nomor placeholder dummy) cocok dengan akun pelanggan terdaftar, tautkan otomatis
   if new.customer_id is null and new.patient_whatsapp is not null then
     v_wa_tail := right(regexp_replace(new.patient_whatsapp, '[^0-9]', '', 'g'), 9);
     if char_length(v_wa_tail) = 9
@@ -717,7 +848,6 @@ begin
     end if;
   end if;
 
-  -- Validasi therapist_id jika dikirim langsung dari form pemesanan pelanggan
   if new.therapist_id is not null then
     if not exists (
       select 1
@@ -729,7 +859,6 @@ begin
     end if;
   end if;
 
-  -- Jika therapist_id belum terisi, cocokkan ke tabel public.therapist_cvs atau public.therapist_profiles
   if new.therapist_id is null and new.practitioner_name is not null then
     select cv.therapist_id into matched_id
     from public.therapist_cvs cv
@@ -754,7 +883,6 @@ begin
     end if;
   end if;
 
-  -- Cari apakah pasien dengan customer_id atau nama yang sama sudah ada pada terapis yang SAMA
   select p.id into existing_patient_id
   from public.patients p
   where (
@@ -838,7 +966,6 @@ for each row execute function public.assign_booking_therapist_by_name();
 
 alter table public.bookings enable row level security;
 
--- Pengunjung website (anon) HANYA boleh INSERT pesanan baru, TIDAK BISA membaca data pasien lain!
 revoke all on public.bookings from anon;
 grant insert on public.bookings to anon;
 grant select, insert, update, delete on public.bookings to authenticated;
@@ -852,6 +979,8 @@ create policy "Publik kirim form booking homecare"
     and status = 'pending'
     and source = 'website'
     and coalesce(therapist_notes, '') = ''
+    and coalesce(booking_type, 'single') in ('single', 'package_6')
+    and coalesce(session_number, 1) = 1
     and (customer_id is null or customer_id = auth.uid())
     and (auth.uid() is null or public.has_valid_mfa_assurance())
     and public.is_safe_plain_text(patient_name)
@@ -915,9 +1044,6 @@ create policy "Pelanggan membatalkan booking pending sendiri"
     and status in ('pending', 'cancelled')
   );
 
--- ============================================================================
--- 5. TABEL REKAM MEDIS DIGITAL FISIOTERAPI — SOAP (public.medical_records)
--- ============================================================================
 create table if not exists public.medical_records (
   id uuid primary key default gen_random_uuid(),
   therapist_id uuid not null references public.therapist_profiles(id) on delete cascade,
@@ -925,18 +1051,43 @@ create table if not exists public.medical_records (
   booking_id uuid references public.bookings(id) on delete set null,
   patient_name text not null check (char_length(trim(patient_name)) between 2 and 120),
   session_date date not null default current_date,
-  session_number integer not null default 1 check (session_number between 1 and 500),
+  session_number integer not null default 0 check (session_number between 0 and 500),
   service_name text not null default 'Managemen Nyeri',
   pain_scale integer not null default 5 check (pain_scale between 0 and 10),
   vital_notes text default '',
-  soap_subjective text not null check (char_length(trim(soap_subjective)) between 2 and 2000),
-  soap_objective text not null check (char_length(trim(soap_objective)) between 2 and 2000),
-  soap_assessment text not null check (char_length(trim(soap_assessment)) between 2 and 2000),
-  soap_plan text not null check (char_length(trim(soap_plan)) between 2 and 2000),
+  soap_subjective text not null check (char_length(trim(soap_subjective)) between 1 and 2000),
+  soap_objective text not null check (char_length(trim(soap_objective)) between 1 and 2000),
+  soap_assessment text not null check (char_length(trim(soap_assessment)) between 1 and 2000),
+  soap_plan text not null check (char_length(trim(soap_plan)) between 1 and 2000),
   home_program text default '',
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.medical_records drop constraint if exists medical_records_session_number_check;
+alter table public.medical_records
+  add constraint medical_records_session_number_check
+  check (session_number between 0 and 500);
+
+alter table public.medical_records drop constraint if exists medical_records_soap_subjective_check;
+alter table public.medical_records
+  add constraint medical_records_soap_subjective_check
+  check (char_length(trim(soap_subjective)) between 1 and 2000);
+
+alter table public.medical_records drop constraint if exists medical_records_soap_objective_check;
+alter table public.medical_records
+  add constraint medical_records_soap_objective_check
+  check (char_length(trim(soap_objective)) between 1 and 2000);
+
+alter table public.medical_records drop constraint if exists medical_records_soap_assessment_check;
+alter table public.medical_records
+  add constraint medical_records_soap_assessment_check
+  check (char_length(trim(soap_assessment)) between 1 and 2000);
+
+alter table public.medical_records drop constraint if exists medical_records_soap_plan_check;
+alter table public.medical_records
+  add constraint medical_records_soap_plan_check
+  check (char_length(trim(soap_plan)) between 1 and 2000);
 
 create index if not exists idx_medical_records_therapist_date
   on public.medical_records(therapist_id, session_date desc, created_at desc);
@@ -979,11 +1130,6 @@ create policy "Pelanggan melihat progres sesi & latihan mandiri sendiri"
     )
   );
 
--- ============================================================================
--- 6. TABEL CV PUBLIK TERAPIS — 1 AKUN = 1 CV (public.therapist_cvs)
--- Otomatis tampil di Beranda, Halaman Detail CV, dan Pilihan Booking setelah
--- terapis melengkapi CV, Nama Lengkap, dan Nomor Lisensi STR!
--- ============================================================================
 create table if not exists public.therapist_cvs (
   therapist_id uuid primary key references public.therapist_profiles(id) on delete cascade,
   slug text not null unique check (char_length(trim(slug)) between 2 and 160),
@@ -1014,7 +1160,6 @@ create trigger trg_therapist_cvs_updated_at
 before update on public.therapist_cvs
 for each row execute function public.set_updated_at_timestamp();
 
--- Sinkronisasi otomatis Nama & STR dari therapist_profiles ke therapist_cvs
 create or replace function public.sync_profile_to_therapist_cv()
 returns trigger
 language plpgsql
@@ -1086,11 +1231,6 @@ create policy "Terapis menghapus CV sendiri"
   to authenticated
   using ((auth.uid() = therapist_id and public.is_therapist_user()) or public.is_admin_user());
 
--- ============================================================================
--- 7. SEED OTOMATIS 2 AKUN ADMINISTRATOR RESMI (TANPA HALAMAN DAFTAR ADMIN)
---    1) Admin Michael  -> michael.kinetraphysio@gmail.com  | Sandi: MichaelAdmin2026!
---    2) Admin Tsaniodi -> tsaniodi.kinetraphysio@gmail.com | Sandi: TsaniodiAdmin2026!
--- ============================================================================
 create or replace function public.seed_kinetra_admin_account(
   p_default_id uuid,
   p_email text,
@@ -1237,7 +1377,6 @@ $$;
 
 revoke all on function public.seed_kinetra_admin_account(uuid, text, text, text, text) from public, anon, authenticated;
 
--- Buat otomatis 2 Akun Admin: Admin Michael & Admin Tsaniodi
 select public.seed_kinetra_admin_account(
   'a0000000-0000-4000-8000-000000000001'::uuid,
   'michael.kinetraphysio@gmail.com',
@@ -1254,10 +1393,6 @@ select public.seed_kinetra_admin_account(
   'kp1$2N1PwqhdHzIJKAkxRvk1G9nHTJCxsD2E9bc71pCv1AY'
 );
 
--- ============================================================================
--- 7B. TABEL LOG AUDIT KEAMANAN IMMUTABLE & PEMBATAS RPC (public.security_audit_logs)
---     Mencatat operasi sensitif secara permanen (Append-Only: tidak bisa diubah/dihapus via API)
--- ============================================================================
 create table if not exists public.security_audit_logs (
   id uuid primary key default gen_random_uuid(),
   actor_id uuid,
@@ -1316,28 +1451,21 @@ language plpgsql
 security definer
 set search_path = public
 as $$
-declare
-  v_recent_calls integer := 0;
 begin
   if auth.uid() is null then
     raise exception 'Akses ditolak: Sesi autentikasi diperlukan.';
   end if;
 
-  select count(*) into v_recent_calls
-  from public.security_audit_logs sal
-  where sal.actor_id = auth.uid()
-    and sal.action_type = p_action_type
-    and sal.created_at > now() - make_interval(mins => p_window_minutes);
-
-  if v_recent_calls >= p_max_calls then
-    raise exception 'Batas keamanan aksi sensitif tercapai sementara. Silakan tunggu beberapa menit lagi.';
-  end if;
+  perform public.enforce_db_rate_limit(
+    'rpc:' || coalesce(p_action_type, 'unknown'),
+    p_max_calls,
+    greatest(60, p_window_minutes * 60)
+  );
 end;
 $$;
 
 revoke all on function public.enforce_rpc_rate_limit(text, integer, integer) from public, anon, authenticated;
 
--- Trigger audit otomatis saat verifikasi STR terapis diubah atau data klinis dihapus
 create or replace function public.audit_sensitive_data_changes()
 returns trigger
 language plpgsql
@@ -1393,10 +1521,74 @@ create trigger trg_audit_medical_records_delete
 after delete on public.medical_records
 for each row execute function public.audit_sensitive_data_changes();
 
--- ============================================================================
--- 8. RPC KHUSUS ADMIN: GANTI PASSWORD AKUN TERAPIS & KONTROL 2FA TERAPIS
---    Hanya dapat dipanggil oleh akun ber-role 'admin' (terapis ditolak penuh!)
--- ============================================================================
+create or replace function public.cascade_delete_auth_user_on_profile_delete()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, auth
+as $$
+begin
+  if coalesce(current_setting('kinetra.allow_admin_seed', true), '') = 'true' then
+    return old;
+  end if;
+
+  if pg_trigger_depth() > 1 then
+    return old;
+  end if;
+
+  delete from auth.users where id = old.id;
+  return old;
+exception
+  when others then
+    return old;
+end;
+$$;
+
+drop trigger if exists trg_cascade_delete_auth_therapist on public.therapist_profiles;
+create trigger trg_cascade_delete_auth_therapist
+after delete on public.therapist_profiles
+for each row execute function public.cascade_delete_auth_user_on_profile_delete();
+
+drop trigger if exists trg_cascade_delete_auth_customer on public.customer_profiles;
+create trigger trg_cascade_delete_auth_customer
+after delete on public.customer_profiles
+for each row execute function public.cascade_delete_auth_user_on_profile_delete();
+
+drop trigger if exists trg_rl_l3_therapist_profiles on public.therapist_profiles;
+create trigger trg_rl_l3_therapist_profiles
+before insert or update or delete on public.therapist_profiles
+for each row execute function public.enforce_table_mutation_rate_limit();
+
+drop trigger if exists trg_rl_l3_customer_profiles on public.customer_profiles;
+create trigger trg_rl_l3_customer_profiles
+before insert or update or delete on public.customer_profiles
+for each row execute function public.enforce_table_mutation_rate_limit();
+
+drop trigger if exists trg_rl_l3_therapist_availability on public.therapist_availability;
+create trigger trg_rl_l3_therapist_availability
+before insert or update or delete on public.therapist_availability
+for each row execute function public.enforce_table_mutation_rate_limit();
+
+drop trigger if exists trg_rl_l3_therapist_cvs on public.therapist_cvs;
+create trigger trg_rl_l3_therapist_cvs
+before insert or update or delete on public.therapist_cvs
+for each row execute function public.enforce_table_mutation_rate_limit();
+
+drop trigger if exists trg_rl_l3_patients on public.patients;
+create trigger trg_rl_l3_patients
+before insert or update or delete on public.patients
+for each row execute function public.enforce_table_mutation_rate_limit();
+
+drop trigger if exists trg_rl_l3_bookings on public.bookings;
+create trigger trg_rl_l3_bookings
+before insert or update or delete on public.bookings
+for each row execute function public.enforce_table_mutation_rate_limit();
+
+drop trigger if exists trg_rl_l3_medical_records on public.medical_records;
+create trigger trg_rl_l3_medical_records
+before insert or update or delete on public.medical_records
+for each row execute function public.enforce_table_mutation_rate_limit();
+
 create or replace function public.admin_reset_therapist_password(
   p_therapist_id uuid,
   p_derived_password text
@@ -1445,7 +1637,6 @@ $$;
 revoke all on function public.admin_reset_therapist_password(uuid, text) from public, anon;
 grant execute on function public.admin_reset_therapist_password(uuid, text) to authenticated;
 
--- RPC khusus Admin untuk melihat status 2FA Authenticator seluruh akun terapis
 create or replace function public.admin_list_therapists_mfa_status()
 returns table (user_id uuid, has_totp boolean)
 language plpgsql
@@ -1474,7 +1665,6 @@ $$;
 revoke all on function public.admin_list_therapists_mfa_status() from public, anon;
 grant execute on function public.admin_list_therapists_mfa_status() to authenticated;
 
--- RPC khusus Admin untuk mereset 2FA Authenticator terapis jika perangkat HP hilang/berganti
 create or replace function public.admin_reset_therapist_mfa(p_therapist_id uuid)
 returns void
 language plpgsql
@@ -1503,12 +1693,6 @@ $$;
 revoke all on function public.admin_reset_therapist_mfa(uuid) from public, anon;
 grant execute on function public.admin_reset_therapist_mfa(uuid) to authenticated;
 
--- ============================================================================
--- 9. RPC KHUSUS PELANGGAN (HANYA SAAT SUDAH LOGIN):
---    a) Sinkronisasi otomatis riwayat booking/pasien ke akun pelanggan berdasarkan WA
---    b) Sistem "Lupa Password" yang HANYA dapat diakses saat pelanggan SUDAH LOGIN
---       (memverifikasi sesi login aktif + AAL2 2FA bila aktif + rate-limit + audit)
--- ============================================================================
 create or replace function public.sync_customer_records_by_whatsapp()
 returns void
 language plpgsql
@@ -1521,6 +1705,8 @@ begin
   if not public.is_customer_user() then
     return;
   end if;
+
+  perform public.enforce_db_rate_limit('rpc:sync_customer_wa', 30, 60);
 
   select right(regexp_replace(cp.whatsapp, '[^0-9]', '', 'g'), 9)
   into v_wa_tail
@@ -1591,12 +1777,6 @@ $$;
 revoke all on function public.customer_reset_own_password(text) from public, anon;
 grant execute on function public.customer_reset_own_password(text) to authenticated;
 
--- ============================================================================
--- 10. AKTIVASI OTOMATIS SUPABASE REALTIME & REPLICA IDENTITY FULL
---     Memastikan seluruh pembaruan data & notifikasi (pesanan baru, reschedule,
---     konfirmasi, pembatalan, status pasien, SOAP, CV, & jam praktik) langsung
---     terkirim otomatis secara real-time ke Pelanggan, Terapis, Admin, & Beranda!
--- ============================================================================
 alter table public.therapist_profiles replica identity full;
 alter table public.customer_profiles replica identity full;
 alter table public.therapist_availability replica identity full;

@@ -1,5 +1,6 @@
 import { supabase, isSupabaseConfigured, getSupabaseConfigErrorMessage } from './supabaseClient';
 import {
+  assertClientMutationRateLimit,
   assertSafeDatabaseText,
   deriveComboPasswordHash,
   detectSqlInjectionAttempt,
@@ -28,10 +29,6 @@ function isMissingSchemaError(err) {
   );
 }
 
-/**
- * Memuat seluruh data klinik untuk Administrator:
- * semua akun terapis, semua CV, semua jam praktik, semua booking, semua pasien, dan semua rekam medis SOAP.
- */
 export async function fetchAdminGlobalBundle() {
   const client = ensureClient();
 
@@ -142,11 +139,6 @@ export async function adminUpdateTherapistAccount(therapistId, form) {
 
 export async function adminUpdateBookingAssignmentOrStatus(bookingId, updates) {
   const client = ensureClient();
-  if (updates.status === 'rescheduled') {
-    throw new Error(
-      'Penjadwalan ulang (Reschedule) hanya dapat dilakukan oleh Fisioterapis melalui Dashboard Terapis.'
-    );
-  }
   const payload = {};
   if (updates.status) {
     payload.status = updates.status;
@@ -170,6 +162,107 @@ export async function adminUpdateBookingAssignmentOrStatus(bookingId, updates) {
     throw new Error(error.message || 'Gagal memperbarui jadwal booking.');
   }
   broadcastRowChange('bookings', 'UPDATE', data, { id: bookingId });
+  return data;
+}
+
+export async function adminRescheduleBooking(
+  bookingId,
+  { bookingDate, bookingTime, therapistNotes = '' }
+) {
+  assertClientMutationRateLimit('admin_reschedule', { minIntervalMs: 700, maxPerMinute: 15 });
+  const client = ensureClient();
+
+  if (!bookingDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(bookingDate))) {
+    throw new Error('Pilih tanggal kunjungan baru yang valid.');
+  }
+  if (!bookingTime || !/^[0-2][0-9]:[0-5][0-9]$/.test(String(bookingTime))) {
+    throw new Error('Pilih jam kunjungan baru yang valid.');
+  }
+  const cleanNotes = assertSafeDatabaseText('Catatan Penjadwalan Ulang', therapistNotes || '', 400);
+  markLocalMutation(
+    `booking:${bookingId}:resched:${bookingDate}:${bookingTime}:${cleanNotes || ''}`
+  );
+
+  const { data, error } = await client
+    .from('bookings')
+    .update({
+      booking_date: bookingDate,
+      booking_time: bookingTime,
+      therapist_notes: cleanNotes,
+      status: 'rescheduled',
+    })
+    .eq('id', bookingId)
+    .select('*')
+    .single();
+
+  if (error) {
+    throw new Error(error.message || 'Gagal menyimpan penjadwalan ulang kunjungan.');
+  }
+  broadcastRowChange('bookings', 'UPDATE', data, { id: bookingId });
+  return data;
+}
+
+export async function adminAddPackageNextSession(
+  parentBooking,
+  { sessionNumber, bookingDate, bookingTime, therapistNotes = '' }
+) {
+  assertClientMutationRateLimit('admin_add_package_session', {
+    minIntervalMs: 700,
+    maxPerMinute: 20,
+  });
+  const client = ensureClient();
+
+  if (!parentBooking || parentBooking.booking_type !== 'package_6') {
+    throw new Error('Jadwal ini bukan merupakan pesanan Paket 6 Sesi.');
+  }
+  const parsedSession = Number(sessionNumber);
+  if (!Number.isInteger(parsedSession) || parsedSession < 2 || parsedSession > 6) {
+    throw new Error('Nomor sesi lanjutan harus berada di antara sesi ke-2 sampai ke-6.');
+  }
+  if (!bookingDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(bookingDate))) {
+    throw new Error('Pilih tanggal kunjungan yang valid.');
+  }
+  if (!bookingTime || !/^[0-2][0-9]:[0-5][0-9]$/.test(String(bookingTime))) {
+    throw new Error('Pilih jam kunjungan yang valid.');
+  }
+
+  const cleanNotes = assertSafeDatabaseText('Catatan Sesi Paket', therapistNotes || '', 400);
+  const groupId = parentBooking.package_group_id || parentBooking.id;
+
+  const payload = {
+    therapist_id: parentBooking.therapist_id || null,
+    customer_id: parentBooking.customer_id || null,
+    patient_id: parentBooking.patient_id || null,
+    patient_name: sanitizeTextInput(parentBooking.patient_name, 120),
+    patient_age: sanitizeTextInput(parentBooking.patient_age || '-', 30) || '-',
+    patient_gender: parentBooking.patient_gender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
+    patient_whatsapp: parentBooking.patient_whatsapp || '',
+    patient_address: sanitizeTextInput(parentBooking.patient_address || 'Surabaya', 350),
+    patient_occupation: sanitizeTextInput(parentBooking.patient_occupation || '-', 100) || '-',
+    service_name: sanitizeTextInput(parentBooking.service_name, 140),
+    booking_date: bookingDate,
+    booking_time: bookingTime,
+    practitioner_name: sanitizeTextInput(parentBooking.practitioner_name, 140),
+    chief_complaint: sanitizeTextInput(parentBooking.chief_complaint || '-', 500) || '-',
+    medical_history: sanitizeTextInput(parentBooking.medical_history || 'Tidak ada', 500),
+    therapist_notes: cleanNotes,
+    booking_type: 'package_6',
+    package_group_id: groupId,
+    session_number: parsedSession,
+    total_sessions: 6,
+    status: 'confirmed',
+    source: 'manual',
+  };
+
+  const { data, error } = await client.from('bookings').insert(payload).select('*').single();
+
+  if (error) {
+    throw new Error(error.message || `Gagal menambahkan jadwal Sesi ke-${parsedSession}.`);
+  }
+  if (data?.id) {
+    markLocalMutation(`booking:insert:${data.id}`);
+    broadcastRowChange('bookings', 'INSERT', data, null);
+  }
   return data;
 }
 
@@ -220,11 +313,8 @@ export async function adminDeleteSoapById(recordId) {
   return data;
 }
 
-/**
- * KHUSUS ADMIN: Mengganti kata sandi akun mitra terapis menggunakan hash berlapis
- * PBKDF2-HMAC-SHA-256 + SHA-256 (kp1$...) -> Bcrypt di Supabase Auth.
- */
 export async function adminChangeTherapistPassword(therapistId, therapistEmail, newRawPassword) {
+  assertClientMutationRateLimit('admin_pw_reset', { minIntervalMs: 1500, maxPerMinute: 8 });
   const client = ensureClient();
   const raw = String(newRawPassword || '');
   if (raw.length < 6) {
@@ -252,10 +342,8 @@ export async function adminChangeTherapistPassword(therapistId, therapistEmail, 
   return true;
 }
 
-/**
- * KHUSUS ADMIN: Mereset Verifikasi Dua Langkah (2FA Authenticator) terapis jika ganti/hilang HP.
- */
 export async function adminResetTherapistMfa(therapistId) {
+  assertClientMutationRateLimit('admin_mfa_reset', { minIntervalMs: 1500, maxPerMinute: 8 });
   const client = ensureClient();
   const { error } = await client.rpc('admin_reset_therapist_mfa', {
     p_therapist_id: therapistId,

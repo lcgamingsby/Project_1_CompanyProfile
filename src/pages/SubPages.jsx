@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   Activity,
+  HeartPulse,
   Brain,
-  Trophy,
-  Baby,
-  HeartHandshake,
-  Wind,
+  Bandage,
+  PersonStanding,
+  Dumbbell,
+  Sparkles,
   Video,
   Check,
   Clock,
@@ -25,12 +26,12 @@ import { BRAND, SERVICES, ARTICLES, THERAPISTS } from '../data/siteData';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 const ICON_MAP = {
-  Activity,
+  HeartPulse,
   Brain,
-  Trophy,
-  Baby,
-  HeartHandshake,
-  Wind,
+  Bandage,
+  PersonStanding,
+  Dumbbell,
+  Sparkles,
 };
 
 export function ServicesPage({ onOpenBooking }) {
@@ -109,7 +110,6 @@ export function ServicesPage({ onOpenBooking }) {
                 </div>
               </div>
 
-              {/* Nested Box Inside Main Card: Full-width 2-Column Checklist */}
               {activeService.whoNeedsIt && (
                 <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 space-y-4">
                   <div className="space-y-1">
@@ -153,7 +153,6 @@ export function ServicesPage({ onOpenBooking }) {
                 </div>
               )}
 
-              {/* Nested Box Inside Main Card: Apa yang dilakukan saat sesi? */}
               {activeService.sessionSteps && (
                 <div className="bg-slate-50/90 border border-slate-200/80 rounded-2xl p-5 sm:p-6 md:p-7 space-y-5">
                   <div className="space-y-1">
@@ -257,7 +256,6 @@ export function ServicesPage({ onOpenBooking }) {
                   </div>
                 )}
 
-                {/* Translucent separator layer matching Homepage service cards */}
                 <div
                   aria-hidden="true"
                   className="!absolute inset-0 !z-[1] pointer-events-none bg-gradient-to-t from-white/85 via-white/62 to-white/32 group-hover:from-white/78 group-hover:via-white/52 group-hover:to-white/22 transition-colors duration-300"
@@ -672,7 +670,6 @@ export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) 
           <span className="text-pastel-gradient">Kembali ke Daftar Mitra Terapis</span>
         </Link>
 
-        {/* CV Header Card */}
         <ScrollStaggerGroup>
           <MotionCard
             tilt={false}
@@ -784,9 +781,8 @@ export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) 
           </MotionCard>
         </ScrollStaggerGroup>
 
-        {/* Detailed CV Sections Grid */}
         <ScrollStaggerGroup className="grid grid-cols-1 lg:grid-cols-12 gap-6" stagger={0.1}>
-          {/* Riwayat Pendidikan */}
+
           <MotionCard
             tilt={false}
             className="lg:col-span-4 bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
@@ -815,7 +811,6 @@ export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) 
             </ol>
           </MotionCard>
 
-          {/* Pengalaman Klinis (2 Kolom) */}
           <MotionCard
             tilt={false}
             className="lg:col-span-8 bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5"
@@ -858,7 +853,6 @@ export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) 
             </ol>
           </MotionCard>
 
-          {/* Sertifikasi & Lisensi */}
           <MotionCard
             tilt={false}
             className="lg:col-span-6 bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4"
@@ -886,7 +880,6 @@ export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) 
             </ul>
           </MotionCard>
 
-          {/* Fokus Penanganan Medis */}
           <MotionCard
             tilt={false}
             className="lg:col-span-6 bg-white/95 border border-slate-100 rounded-3xl p-6 sm:p-8 shadow-sm space-y-4"
@@ -927,7 +920,6 @@ export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) 
           </MotionCard>
         </ScrollStaggerGroup>
 
-        {/* Other Therapists Quick Switcher (hanya tampil jika sudah ada lebih dari 1 terapis aktif) */}
         {otherTherapists.length > 0 && (
           <div className="pt-4 space-y-4">
             <h2 className="text-base font-extrabold text-slate-800">

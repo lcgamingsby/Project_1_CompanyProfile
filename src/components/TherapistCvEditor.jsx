@@ -92,7 +92,6 @@ export function TherapistCvEditor({
     }
   };
 
-  // Dynamic Array Helpers
   const updateEducation = (idx, field, val) => {
     setCvForm((prev) => ({
       ...prev,
@@ -167,7 +166,7 @@ export function TherapistCvEditor({
       onSubmit={onSubmitCv}
       className="bg-white/95 border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-8"
     >
-      {/* Header Status 1 Akun = 1 CV */}
+
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-100 pb-5">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -207,7 +206,6 @@ export function TherapistCvEditor({
         )}
       </div>
 
-      {/* SECTION 1: FOTO PORTRAIT & IDENTITAS KARTU BERANDA */}
       <div className="space-y-5">
         <h3 className="text-sm font-extrabold uppercase tracking-wider text-slate-700">
           1. Identitas Utama, Foto Portrait &amp; Lisensi STR
@@ -408,7 +406,6 @@ export function TherapistCvEditor({
         </div>
       </div>
 
-      {/* SECTION 2: RIWAYAT PENDIDIKAN */}
       <div className="space-y-4 pt-4 border-t border-slate-100">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -490,7 +487,6 @@ export function TherapistCvEditor({
         </div>
       </div>
 
-      {/* SECTION 3: PENGALAMAN PRAKTIK KLINIS */}
       <div className="space-y-4 pt-4 border-t border-slate-100">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
@@ -588,9 +584,8 @@ export function TherapistCvEditor({
         </div>
       </div>
 
-      {/* SECTION 4 & 5: SERTIFIKASI & FOKUS PENANGANAN */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 pt-4 border-t border-slate-100">
-        {/* Sertifikasi */}
+
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -636,7 +631,6 @@ export function TherapistCvEditor({
           </div>
         </div>
 
-        {/* Fokus Penanganan */}
         <div className="space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
@@ -687,7 +681,6 @@ export function TherapistCvEditor({
         </div>
       </div>
 
-      {/* PUBLISH SWITCH & SUBMIT */}
       <div className="pt-5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <label
           htmlFor="cv-publish-toggle"

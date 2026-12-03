@@ -32,6 +32,11 @@ import {
   subscribeTherapistSession,
 } from './lib/therapistAuth';
 import {
+  SESSION_MAX_IDLE_MS,
+  isUserIdleExpired,
+  recordUserActivityTimestamp,
+} from './lib/securityUtils';
+import {
   fetchPublicTherapistsDirectory,
   subscribePublicTherapistsRealtime,
 } from './lib/therapistPortalApi';
@@ -158,7 +163,6 @@ function AppContent() {
       }
       recentMsgRef.current = { text: dedupeKey, at: now };
 
-      // Tahan notifikasi jika sedang ada <dialog> modal terbuka (mis. drawer mobile) agar tidak terlewat
       if (typeof document !== 'undefined' && document.querySelector('dialog:modal')) {
         pendingModalQueueRef.current.push(normalized);
         return;
@@ -180,7 +184,6 @@ function AppContent() {
     return () => document.removeEventListener('close', flushPendingAfterDialogClose, true);
   }, [commitToastItem]);
 
-  // Aktifkan pusat sinkronisasi & notifikasi real-time lintas sisi tanpa ter-reset oleh render objek profil
   const activeUserId = currentTherapist?.id || null;
   const activeUserRole = currentTherapist?.accountRole || null;
   const activeUserVerified = Boolean(currentTherapist?.isVerified);
@@ -196,60 +199,100 @@ function AppContent() {
     return () => stopHub();
   }, [activeUserId, activeUserRole, showToast]);
 
-  // Pengaman Otomatis Sesi Idle (Auto-Logout 30 Menit Tanpa Aktivitas) & Verifikasi Sesi Saat Kembali ke Tab
   useEffect(() => {
     if (!activeUserId) return undefined;
 
-    const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+    let stopped = false;
     let idleTimer = null;
-    let lastActivityAt = Date.now();
 
-    const triggerIdleLogout = async () => {
+    const triggerForcedLogout = async (title, message) => {
+      if (stopped) return;
+      stopped = true;
       await logoutTherapist();
       setCurrentTherapist(null);
       showToast({
         type: 'warning',
-        title: 'Sesi Diakhiri Otomatis',
-        message:
-          'Demi keamanan akun dan kerahasiaan data klinis, sesi Anda ditutup otomatis setelah 30 menit tanpa aktivitas.',
+        title,
+        message,
       });
       navigate('/login', { replace: true });
     };
 
-    const resetIdleTimer = () => {
-      const now = Date.now();
-      if (idleTimer && now - lastActivityAt < 3000) return;
-      lastActivityAt = now;
+    const checkSessionAndIdle = async () => {
+      if (stopped) return;
+      if (isUserIdleExpired(activeUserId)) {
+        await triggerForcedLogout(
+          'Sesi Berakhir Otomatis (1 Hari)',
+          'Sesi akun Anda ditutup otomatis karena tidak ada aktivitas selama lebih dari 1 hari (24 jam).'
+        );
+        return;
+      }
+      const validSession = await getActiveTherapistSession();
+      if (!validSession && !stopped) {
+        await triggerForcedLogout(
+          'Sesi Akun Dihentikan',
+          'Akun atau sesi autentikasi Anda sudah tidak tersedia di server. Silakan masuk kembali.'
+        );
+      }
+    };
+
+    const scheduleIdleCheck = (forceWrite = false) => {
+      recordUserActivityTimestamp(activeUserId, forceWrite);
       clearTimeout(idleTimer);
-      idleTimer = setTimeout(triggerIdleLogout, IDLE_TIMEOUT_MS);
+      idleTimer = setTimeout(() => {
+        checkSessionAndIdle();
+      }, SESSION_MAX_IDLE_MS + 1000);
+    };
+
+    const handleUserActivity = () => {
+      if (isUserIdleExpired(activeUserId)) {
+        triggerForcedLogout(
+          'Sesi Berakhir Otomatis (1 Hari)',
+          'Sesi akun Anda ditutup otomatis karena tidak ada aktivitas selama lebih dari 1 hari (24 jam).'
+        );
+        return;
+      }
+      scheduleIdleCheck(false);
     };
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'visible') {
-        if (Date.now() - lastActivityAt >= IDLE_TIMEOUT_MS) {
-          triggerIdleLogout();
-          return;
-        }
-        resetIdleTimer();
-        getActiveTherapistSession().then((validSession) => {
-          if (!validSession) {
-            setCurrentTherapist(null);
-          }
-        });
+        checkSessionAndIdle();
       }
     };
 
-    resetIdleTimer();
+    const handleAccountDeleted = () => {
+      triggerForcedLogout(
+        'Akun Telah Dihapus',
+        'Akun Anda telah dihapus dari sistem. Sesi aktif dihentikan otomatis.'
+      );
+    };
+
+    if (isUserIdleExpired(activeUserId)) {
+      triggerForcedLogout(
+        'Sesi Berakhir Otomatis (1 Hari)',
+        'Sesi akun Anda ditutup otomatis karena tidak ada aktivitas selama lebih dari 1 hari (24 jam).'
+      );
+      return undefined;
+    }
+
+    scheduleIdleCheck(true);
+
+    const heartbeatInterval = setInterval(checkSessionAndIdle, 60 * 1000);
     const activityEvents = ['pointerdown', 'keydown', 'scroll', 'touchstart'];
     activityEvents.forEach((evt) =>
-      window.addEventListener(evt, resetIdleTimer, { passive: true })
+      window.addEventListener(evt, handleUserActivity, { passive: true })
     );
     document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('kinetra:account-deleted', handleAccountDeleted);
 
     return () => {
+      stopped = true;
       clearTimeout(idleTimer);
-      activityEvents.forEach((evt) => window.removeEventListener(evt, resetIdleTimer));
+      clearInterval(heartbeatInterval);
+      activityEvents.forEach((evt) => window.removeEventListener(evt, handleUserActivity));
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('kinetra:account-deleted', handleAccountDeleted);
     };
   }, [activeUserId, navigate, showToast]);
 

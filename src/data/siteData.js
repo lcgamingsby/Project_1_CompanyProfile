@@ -10,7 +10,7 @@ export const BRAND = {
   whatsappDisplay: '081803435906',
   whatsappLink: 'https://wa.me/6281803435906',
   bookingWhatsappNumber: '6281803435906',
-  //notificationNumber: '+62 851-0000-4567',
+
   email: 'physiokinetra.id@gmail.com',
 };
 
@@ -24,7 +24,7 @@ export const SERVICES = [
     id: 'srv-1',
     name: 'Managemen Nyeri',
     slug: 'fisioterapi-nyeri-punggung-leher',
-    icon: 'Activity',
+    icon: 'HeartPulse',
     imageUrl: '/managemen_nyeri.jpg',
     imageScale: 'scale-[1.16] sm:scale-[1.04] md:scale-100',
     catalogImageScale: 'scale-[1.68]',
@@ -141,7 +141,7 @@ export const SERVICES = [
     id: 'srv-3',
     name: 'Cedera Olahraga',
     slug: 'fisioterapi-cedera-olahraga',
-    icon: 'Trophy',
+    icon: 'Bandage',
     imageUrl: '/cedera_olahraga.jpg',
     imageScale: 'scale-[1.22]',
     catalogImageScale: 'scale-[1.36]',
@@ -203,7 +203,7 @@ export const SERVICES = [
     id: 'srv-4',
     name: 'Rehabilitasi Lansia',
     slug: 'fisioterapi-anak',
-    icon: 'Baby',
+    icon: 'PersonStanding',
     imageUrl: '/rehabilitasi_lansia.jpg',
     imageScale: 'scale-[1.2]',
     catalogImageScale: 'scale-[1.28]',
@@ -262,7 +262,7 @@ export const SERVICES = [
     id: 'srv-5',
     name: 'Recovery Olahraga',
     slug: 'fisioterapi-lansia-di-rumah',
-    icon: 'HeartHandshake',
+    icon: 'Dumbbell',
     imageUrl: '/recovery.jpg',
     imageScale: 'scale-[1.2]',
     catalogImageScale: 'scale-[1.28]',
@@ -316,7 +316,7 @@ export const SERVICES = [
     id: 'srv-6',
     name: 'Wellness & Performance',
     slug: 'fisioterapi-jantung-paru',
-    icon: 'Wind',
+    icon: 'Sparkles',
     imageUrl: '/wellness.jpg',
     imageScale: 'scale-[1.2]',
     catalogImageScale: 'scale-[1.28]',
@@ -652,7 +652,6 @@ export const GOOGLE_MAPS_REVIEWS = {
   locationLabel: 'Surabaya, Jawa Timur',
 };
 
-// Ulasan asli dari Google Maps (https://maps.app.goo.gl/qDQtzcLeUcuRoZ237)
 export const TESTIMONIALS = [
   {
     id: 'gmap-review-1',

@@ -7,6 +7,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Clock,
+  Download,
   Eye,
   EyeOff,
   KeyRound,
@@ -26,6 +27,7 @@ import { MotionCard, ScrollStaggerGroup } from '../components/WordReveal';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
+import { isMedicalRecordInPackage } from '../lib/securityUtils';
 import {
   getAuthenticatorMfaStatus,
   getPortalPathForRole,
@@ -38,6 +40,7 @@ import {
   resetCustomerForgottenPasswordLoggedIn,
   saveCustomerProfile,
 } from '../lib/customerPortalApi';
+import { downloadCustomerProgressPdf } from '../lib/progressPdfGenerator';
 
 const CUSTOMER_TABS = [
   { id: 'bookings', label: 'Jadwal & Booking Saya', icon: CalendarCheck },
@@ -193,7 +196,6 @@ export function CustomerDashboardPage({
     [onNotify]
   );
 
-  // Portal Data
   const [customerProfile, setCustomerProfile] = useState(null);
   const [bookings, setBookings] = useState([]);
   const [patientRecords, setPatientRecords] = useState([]);
@@ -207,7 +209,6 @@ export function CustomerDashboardPage({
     [publicTherapists]
   );
 
-  // Tab 1: Form Buat Booking Baru dari Dashboard
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [savingBooking, setSavingBooking] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState(null);
@@ -220,6 +221,7 @@ export function CustomerDashboardPage({
     patientOccupation: '',
     patientAddress: '',
     serviceName: SERVICES[0].name,
+    bookingType: 'single',
     therapistId: resolvePractitionerUuid(availablePractitioners[0]),
     practitionerName: availablePractitioners[0]?.name || '',
     bookingDate: getTomorrowISO(),
@@ -228,7 +230,8 @@ export function CustomerDashboardPage({
     medicalHistory: '',
   });
 
-  // Tab 3: Form Profil & Data Diri Pelanggan
+  const [selectedProgressIds, setSelectedProgressIds] = useState([]);
+
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileForm, setProfileForm] = useState({
     fullName: '',
@@ -240,7 +243,6 @@ export function CustomerDashboardPage({
     medicalNotes: '',
   });
 
-  // Tab 4: Form Lupa / Ganti Password
   const [newPassword, setNewPassword] = useState('');
   const [confirmNewPassword, setConfirmNewPassword] = useState('');
   const [showNewPassword, setShowNewPassword] = useState(false);
@@ -346,7 +348,6 @@ export function CustomerDashboardPage({
     [currentTherapist, refreshMfaStatus, syncFormsFromProfile, setActionError]
   );
 
-  // Guard Sesi Login + Role Pelanggan + Auto-Logout Saat JWT Kedaluwarsa
   useEffect(() => {
     if (!currentTherapist) {
       navigate('/login', { replace: true });
@@ -491,6 +492,7 @@ export function CustomerDashboardPage({
       setShowBookingForm(false);
       setBookingForm((prev) => ({
         ...prev,
+        bookingType: 'single',
         chiefComplaint: '',
       }));
       loadCustomerData(true);
@@ -501,6 +503,50 @@ export function CustomerDashboardPage({
       setActionError(err.message);
     } finally {
       setSavingBooking(false);
+    }
+  };
+
+  const handleToggleSelectProgress = (recordId) => {
+    setSelectedProgressIds((prev) =>
+      prev.includes(recordId) ? prev.filter((id) => id !== recordId) : [...prev, recordId]
+    );
+  };
+
+  const handleToggleSelectAllProgress = () => {
+    if (selectedProgressIds.length === medicalRecords.length) {
+      setSelectedProgressIds([]);
+    } else {
+      setSelectedProgressIds(medicalRecords.map((r) => r.id));
+    }
+  };
+
+  const handleDownloadProgressPdf = (targetRecords) => {
+    setActionError('');
+    try {
+      const enrichedRecords = (targetRecords || []).map((rec) => ({
+        ...rec,
+        _isPackage: isMedicalRecordInPackage(rec, bookings),
+      }));
+      const fileName = downloadCustomerProgressPdf({
+        records: enrichedRecords,
+        patientName:
+          customerProfile?.full_name ||
+          currentTherapist?.fullName ||
+          primaryPatientRecord?.full_name ||
+          'Pasien Kinetra',
+        serviceName:
+          primaryPatientRecord?.service_name ||
+          enrichedRecords[0]?.service_name ||
+          'Fisioterapi Homecare',
+        therapistName:
+          primaryPatientRecord?.practitioner_name || 'Tim Fisioterapis Kinetra',
+        programStatusLabel: currentProgramMeta?.label || 'Program Terapi Kinetra',
+      });
+      if (onNotify) {
+        onNotify(`File PDF berhasil diunduh: ${fileName}`);
+      }
+    } catch (err) {
+      setActionError(err.message || 'Gagal membuat file PDF.');
     }
   };
 
@@ -602,7 +648,7 @@ export function CustomerDashboardPage({
   return (
     <div className="pt-28 pb-20 bg-transparent min-h-screen px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* HEADER DASHBOARD PELANGGAN */}
+
         <ScrollStaggerGroup>
           <MotionCard
             tilt={false}
@@ -686,7 +732,6 @@ export function CustomerDashboardPage({
               </div>
             </div>
 
-            {/* RINGKASAN DATA PELANGGAN */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
               <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70 space-y-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
@@ -771,7 +816,6 @@ export function CustomerDashboardPage({
               </div>
             )}
 
-            {/* TABLIST PORTAL PELANGGAN */}
             <div
               role="tablist"
               aria-label="Menu Dashboard Pelanggan"
@@ -804,9 +848,6 @@ export function CustomerDashboardPage({
           </MotionCard>
         </ScrollStaggerGroup>
 
-        {/* ===================================================================
-            TAB 1: JADWAL & BOOKING SAYA
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="customer-tab-bookings"
@@ -975,6 +1016,50 @@ export function CustomerDashboardPage({
                     </select>
                   </div>
 
+                  <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                    <span className="block text-xs font-bold text-slate-700">
+                      Pilihan Paket Kunjungan *
+                    </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() => setBookingForm((p) => ({ ...p, bookingType: 'single' }))}
+                        aria-pressed={bookingForm.bookingType === 'single'}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          bookingForm.bookingType === 'single'
+                            ? 'bg-emerald-50/90 border-[#34b086] ring-2 ring-emerald-200/70'
+                            : 'bg-white border-slate-300 hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="text-xs sm:text-sm font-extrabold text-slate-800">
+                          Sekali Datang (1 Sesi)
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          Pemesanan kunjungan tunggal sesuai tanggal &amp; jam pilihan Anda.
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setBookingForm((p) => ({ ...p, bookingType: 'package_6' }))}
+                        aria-pressed={bookingForm.bookingType === 'package_6'}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                          bookingForm.bookingType === 'package_6'
+                            ? 'bg-violet-50/90 border-violet-500 ring-2 ring-violet-200/70'
+                            : 'bg-white border-slate-300 hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="text-xs sm:text-sm font-extrabold text-violet-950">
+                          Paket 6 Sesi (Program Terjadwal)
+                        </div>
+                        <div className="text-[11px] text-slate-600 mt-0.5">
+                          Sesi 1 dipesan sekarang; jadwal Sesi 2 s.d. 6 ditambahkan khusus oleh
+                          Admin Kinetra.
+                        </div>
+                      </button>
+                    </div>
+                  </div>
+
                   <div className="space-y-1">
                     <label
                       htmlFor="cust-book-date"
@@ -1129,6 +1214,15 @@ export function CustomerDashboardPage({
                             >
                               {meta.label}
                             </span>
+                            {b.booking_type === 'package_6' ? (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-violet-50 text-violet-800 border border-violet-200">
+                                Paket 6 Sesi • Sesi {b.session_number || 1}/6
+                              </span>
+                            ) : (
+                              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+                                Sekali Datang
+                              </span>
+                            )}
                             <span className="inline-flex items-center gap-1 text-xs font-bold text-teal-800">
                               <Clock className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
                               <span>
@@ -1221,9 +1315,6 @@ export function CustomerDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 2: PROGRES PROGRAM & LATIHAN MANDIRI DI RUMAH
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="customer-tab-progress"
@@ -1274,10 +1365,50 @@ export function CustomerDashboardPage({
               )}
 
               <div className="space-y-3 pt-2">
-                <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
-                  <ClipboardList className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
-                  <span>Riwayat Evaluasi Sesi &amp; Program Latihan di Rumah</span>
-                </h3>
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <h3 className="text-sm font-extrabold text-slate-800 flex items-center gap-2">
+                    <ClipboardList className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
+                    <span>Riwayat Evaluasi Sesi &amp; Program Latihan di Rumah</span>
+                  </h3>
+
+                  {medicalRecords.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleToggleSelectAllProgress}
+                        className="px-3 py-2 min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                      >
+                        {selectedProgressIds.length === medicalRecords.length
+                          ? 'Batal Pilih Semua'
+                          : 'Pilih Semua Sesi'}
+                      </button>
+
+                      {selectedProgressIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleDownloadProgressPdf(
+                              medicalRecords.filter((r) => selectedProgressIds.includes(r.id))
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                          <span>Download Terpilih ({selectedProgressIds.length} Sesi)</span>
+                        </button>
+                      )}
+
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadProgressPdf(medicalRecords)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 text-white text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Download Semua (PDF Batch)</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
 
                 {medicalRecords.length === 0 ? (
                   <p className="text-xs text-slate-500 p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
@@ -1286,52 +1417,89 @@ export function CustomerDashboardPage({
                   </p>
                 ) : (
                   <div className="space-y-4">
-                    {medicalRecords.map((rec) => (
-                      <div
-                        key={rec.id}
-                        className="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-extrabold">
-                              Sesi Ke-{rec.session_number}
-                            </span>
-                            <span className="text-xs font-semibold text-slate-600">
-                              {formatDateID(rec.session_date)}
-                            </span>
-                          </div>
-                          <span className="text-xs font-bold text-slate-700">
-                            Skala Nyeri (VAS): {rec.pain_scale}/10
-                          </span>
-                        </div>
+                    {medicalRecords.map((rec) => {
+                      const isChecked = selectedProgressIds.includes(rec.id);
+                      const isPackageRec = isMedicalRecordInPackage(rec, bookings);
+                      return (
+                        <div
+                          key={rec.id}
+                          className={`p-5 rounded-2xl border space-y-3 transition-colors ${
+                            isChecked
+                              ? 'bg-emerald-50/40 border-emerald-300'
+                              : 'bg-slate-50/80 border-slate-200/80'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={() => handleToggleSelectProgress(rec.id)}
+                                  aria-label={
+                                    isPackageRec
+                                      ? `Pilih Sesi Ke-${rec.session_number} untuk batch PDF`
+                                      : `Pilih catatan ${formatDateID(rec.session_date)} untuk batch PDF`
+                                  }
+                                  className="w-4 h-4 accent-[#34b086] rounded cursor-pointer"
+                                />
+                                <span className="sr-only">Pilih untuk batch</span>
+                              </label>
+                              {isPackageRec && (
+                                <span className="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-extrabold">
+                                  Sesi Ke-{rec.session_number}
+                                </span>
+                              )}
+                              <span className="text-xs font-semibold text-slate-600">
+                                {formatDateID(rec.session_date)}
+                              </span>
+                            </div>
 
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                          <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                            <strong className="text-slate-800 block">
-                              Evaluasi Fisioterapis (Assessment):
-                            </strong>
-                            <p className="text-slate-600 leading-relaxed">{rec.soap_assessment}</p>
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              <span className="text-xs font-bold text-slate-700">
+                                Skala Nyeri (VAS): {rec.pain_scale}/10
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleDownloadProgressPdf([rec])}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-emerald-50 border border-slate-300 hover:border-emerald-300 text-teal-800 text-xs font-bold cursor-pointer"
+                              >
+                                <Download className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                                <span>
+                                  {isPackageRec ? 'Download PDF Sesi Ini' : 'Download PDF'}
+                                </span>
+                              </button>
+                            </div>
                           </div>
-                          <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                            <strong className="text-slate-800 block">
-                              Program &amp; Intervensi Terapi:
-                            </strong>
-                            <p className="text-slate-600 leading-relaxed">{rec.soap_plan}</p>
-                          </div>
-                        </div>
 
-                        {rec.home_program && (
-                          <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1 text-xs">
-                            <strong className="text-teal-900 block">
-                              Panduan Latihan Mandiri di Rumah (Home Exercise Program):
-                            </strong>
-                            <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                              {rec.home_program}
-                            </p>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                              <strong className="text-slate-800 block">
+                                Evaluasi Fisioterapis (Assessment):
+                              </strong>
+                              <p className="text-slate-600 leading-relaxed">{rec.soap_assessment}</p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                              <strong className="text-slate-800 block">
+                                Program &amp; Intervensi Terapi:
+                              </strong>
+                              <p className="text-slate-600 leading-relaxed">{rec.soap_plan}</p>
+                            </div>
                           </div>
-                        )}
-                      </div>
-                    ))}
+
+                          {rec.home_program && (
+                            <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1 text-xs">
+                              <strong className="text-teal-900 block">
+                                Panduan Latihan Mandiri di Rumah (Home Exercise Program):
+                              </strong>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.home_program}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -1339,9 +1507,6 @@ export function CustomerDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 3: PROFIL & DATA DIRI PELANGGAN
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="customer-tab-profile"
@@ -1502,16 +1667,13 @@ export function CustomerDashboardPage({
           </div>
         </div>
 
-        {/* ===================================================================
-            TAB 4: LUPA PASSWORD & AUTH 2 LANGKAH (2FA)
-            =================================================================== */}
         <div
           role="tabpanel"
           aria-labelledby="customer-tab-security"
           hidden={activeTab !== 'security'}
         >
           <div className="space-y-6">
-            {/* GANTI / ATUR ULANG PASSWORD */}
+
             <div className="bg-white/95 border border-slate-200/80 rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
               <div className="space-y-1 border-b border-slate-100 pb-4">
                 <h2 className="text-xl font-extrabold text-slate-800">
@@ -1608,7 +1770,6 @@ export function CustomerDashboardPage({
               </form>
             </div>
 
-            {/* AUTENTIKASI DUA LANGKAH (2FA TOTP AUTHENTICATOR APP) */}
             <AuthenticatorMfaCard
               accountEmail={currentTherapist.email}
               onNotify={(msg) => {

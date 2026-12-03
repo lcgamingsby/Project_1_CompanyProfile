@@ -1,11 +1,32 @@
 @import "tailwindcss";
 
+@theme {
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 @layer base {
   :root {
-    --background: #fcfefd;
-    --foreground: #0f172a;
-    --font-sans: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --background: light-dark(#fcfefd, #090f1a);
+    --foreground: light-dark(#0f172a, #f1f5f9);
+    --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --scrollbar-track: light-dark(#f1f5f9, #0f172a);
+    --scrollbar-thumb: light-dark(#94a3b8, #475569);
+
+    color-scheme: light dark;
+    accent-color: light-dark(#34b086, #43c39b);
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="dark"]),
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+  }
+
+  :root:has(> head > meta[name="color-scheme"][content="light"]),
+  :root[data-theme="light"] {
+    color-scheme: light;
   }
 
   html {
@@ -19,7 +40,6 @@
   }
 }
 
-/* Ultra-soft white-dominant pastel blue-green background */
 .bg-pastel-page {
   background-color: #ffffff;
   background-image:
@@ -29,7 +49,6 @@
     linear-gradient(180deg, #ffffff 0%, #f8fdfb 28%, #f3fbf7 55%, #f8fdfa 82%, #ffffff 100%);
 }
 
-/* Soft pastel blue-green (green-dominant) text gradient — supports both plain nodes and WordReveal spans */
 .text-pastel-gradient:not(:has(.gsap-word-inner)),
 .text-pastel-gradient .gsap-word-inner {
   background-image: linear-gradient(100deg, #5eb5d7 0%, #48c4b4 24%, #43c39b 60%, #34b086 100%);
@@ -45,7 +64,6 @@
   color: transparent;
 }
 
-/* Visually hidden utility keeping accessible text intact for screen readers */
 .visually-hidden:where(:not(:focus-within, :active)) {
   position: absolute !important;
   clip-path: inset(50%) !important;
@@ -58,7 +76,6 @@
   white-space: nowrap !important;
 }
 
-/* Inline custom 'I' brand glyph flush with uppercase cap-height and baseline */
 .kinetra-i-glyph {
   display: inline-block;
   height: 0.72em;
@@ -70,7 +87,6 @@
   forced-color-adjust: none;
 }
 
-/* Hide horizontal scrollbar on article carousel */
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
@@ -79,7 +95,6 @@
   display: none;
 }
 
-/* Accessible <details> FAQ Accordion with progressive ::details-content slide */
 .faq-details > summary {
   list-style: none;
 }
@@ -114,7 +129,6 @@
   rotate: 180deg;
 }
 
-/* Top-layer Modal Dialog transitions (Mobile Drawer & Booking Modal) */
 dialog.top-layer-modal {
   transition: opacity 0.22s ease-out, translate 0.22s ease-out, display 0.22s, overlay 0.22s;
   transition-behavior: allow-discrete;
@@ -151,7 +165,6 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-/* Native Scroll-Snap Mobile Navigation Drawer */
 .Drawer {
   --drawer-width: min(20em, 82dvw, 100dvw - 24px);
   --drawer-backdrop: 0;
@@ -233,18 +246,15 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-/* Accessible focus-visible indicators (3:1+ contrast against light backgrounds) */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
   outline: 2px solid #0284c7;
   outline-offset: 3px;
 }
 
-/* Non-intrusive user-invalid state for form controls (never highlights untouched empty fields) */
 :where(input, select, textarea):user-invalid {
   border-color: #dc2626;
 }
 
-/* Interactive Motion Cards: distinct hover, press, focus, and pointer spotlight */
 .motion-card {
   position: relative;
   isolation: isolate;
@@ -293,7 +303,7 @@ dialog.top-layer-modal::backdrop {
 
 @media (prefers-reduced-motion: no-preference) {
   .motion-card {
-    /* Keyword fallback precedes inline linear() spring curve per modern-web-guidance */
+
     transition:
       box-shadow 240ms ease-out,
       border-color 240ms ease-out,
@@ -350,7 +360,6 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-/* Decorative horizontal ViewTimeline entry/exit on article snap scroller */
 @media (prefers-reduced-motion: no-preference) {
   @supports ((animation-timeline: view()) and (animation-range: entry)) {
     @keyframes article-grow-in {
@@ -376,7 +385,6 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-/* Invisible Infinite Horizontal Reviews Marquee */
 .reviews-marquee {
   position: relative;
   width: 100%;
@@ -431,9 +439,6 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-/* ============================================================================
-   Accessible Horizontal Scrollable Tablist (Therapist Portal)
-   ============================================================================ */
 @property --tab-fade-start {
   syntax: '<length>';
   inherits: false;
@@ -574,7 +579,6 @@ body {
   border-block-end: 3px solid #34b086;
 }
 
-/* Top-Layer Floating Toast Notifications (popover="manual" + discrete transitions + reflow-safe) */
 .kinetra-toast-item {
   position: fixed;
   inset: var(--toast-top, 4.75rem) 1rem auto auto;
@@ -629,7 +633,204 @@ body {
   }
 }
 
+:is(:root[data-theme="dark"], :root:has(> head > meta[name="color-scheme"][content="dark"])) body {
+  background-color: #090f1a;
+  color: #f1f5f9;
+}
 
+:is(:root[data-theme="dark"], :root:has(> head > meta[name="color-scheme"][content="dark"])) .bg-pastel-page {
+  background-color: #090f1a;
+  background-image:
+    radial-gradient(ellipse 75% 42% at 12% 6%, rgb(56 189 248 / 0.12) 0%, transparent 66%),
+    radial-gradient(ellipse 85% 50% at 88% 18%, rgb(52 211 153 / 0.14) 0%, transparent 72%),
+    radial-gradient(ellipse 80% 48% at 50% 62%, rgb(45 212 191 / 0.08) 0%, transparent 74%),
+    linear-gradient(180deg, #090f1a 0%, #0c1424 35%, #0b1623 65%, #090f1a 100%);
+}
 
+:is(:root[data-theme="dark"], :root:has(> head > meta[name="color-scheme"][content="dark"])) .Drawer-sheet {
+  background: #0f172a;
+  color: #f1f5f9;
+}
 
+:is(:root[data-theme="dark"], :root:has(> head > meta[name="color-scheme"][content="dark"])) {
+  .bg-white,
+  .bg-white\/95,
+  .bg-white\/90,
+  .bg-white\/85 {
+    background-color: rgb(15 23 42 / 0.94);
+  }
 
+  .bg-white\/55 {
+    background-color: rgb(15 23 42 / 0.55);
+  }
+
+  .bg-slate-50,
+  .bg-slate-50\/90,
+  .bg-slate-50\/80 {
+    background-color: rgb(22 32 50 / 0.88);
+  }
+
+  .bg-slate-100 {
+    background-color: #1e293b;
+  }
+
+  .hover\:bg-slate-50:hover,
+  .hover\:bg-slate-100:hover,
+  .hover\:bg-slate-200:hover {
+    background-color: #243247;
+  }
+
+  .from-white\/80 {
+    --tw-gradient-from: rgb(9 15 26 / 0.9) var(--tw-gradient-from-position);
+  }
+  .from-white\/85 {
+    --tw-gradient-from: rgb(9 15 26 / 0.92) var(--tw-gradient-from-position);
+  }
+  .via-white\/58,
+  .via-white\/62 {
+    --tw-gradient-via: rgb(9 15 26 / 0.72) var(--tw-gradient-via-position);
+  }
+  .to-white\/32 {
+    --tw-gradient-to: rgb(9 15 26 / 0.44) var(--tw-gradient-to-position);
+  }
+
+  .text-slate-900,
+  .text-slate-800 {
+    color: #f1f5f9;
+  }
+  .text-slate-700 {
+    color: #e2e8f0;
+  }
+  .text-slate-600 {
+    color: #cbd5e1;
+  }
+  .text-slate-500 {
+    color: #94a3b8;
+  }
+  .text-slate-400 {
+    color: #94a3b8;
+  }
+
+  .text-teal-950,
+  .text-teal-900,
+  .text-teal-800,
+  .text-teal-700 {
+    color: #5eead4;
+  }
+  .text-emerald-950,
+  .text-emerald-800,
+  .text-emerald-700 {
+    color: #6ee7b7;
+  }
+  .text-sky-700,
+  .text-sky-600 {
+    color: #7dd3fc;
+  }
+  .text-amber-800,
+  .text-amber-700 {
+    color: #fcd34d;
+  }
+  .text-violet-950,
+  .text-violet-900,
+  .text-violet-800 {
+    color: #ddd6fe;
+  }
+  .text-rose-700,
+  .text-rose-600 {
+    color: #fda4af;
+  }
+
+  .border-slate-100,
+  .border-slate-200,
+  .border-slate-200\/80,
+  .border-slate-200\/90,
+  .border-slate-300,
+  .border-slate-300\/60 {
+    border-color: #293548;
+  }
+  .border-emerald-100,
+  .border-emerald-100\/60,
+  .border-emerald-200,
+  .border-emerald-200\/80,
+  .border-emerald-200\/90,
+  .border-teal-200 {
+    border-color: rgb(52 211 153 / 0.28);
+  }
+  .border-sky-200 {
+    border-color: rgb(56 189 248 / 0.28);
+  }
+  .border-amber-200 {
+    border-color: rgb(251 191 36 / 0.28);
+  }
+  .border-violet-200,
+  .border-violet-300 {
+    border-color: rgb(167 139 250 / 0.3);
+  }
+  .border-rose-200 {
+    border-color: rgb(251 113 133 / 0.3);
+  }
+
+  .bg-emerald-50,
+  .bg-emerald-50\/80,
+  .bg-emerald-50\/70,
+  .bg-emerald-50\/50,
+  .bg-emerald-50\/40,
+  .bg-teal-50 {
+    background-color: rgb(16 185 129 / 0.14);
+  }
+  .bg-sky-50 {
+    background-color: rgb(14 165 233 / 0.14);
+  }
+  .bg-amber-50 {
+    background-color: rgb(245 158 11 / 0.14);
+  }
+  .bg-violet-50,
+  .bg-violet-50\/80,
+  .bg-violet-50\/60 {
+    background-color: rgb(139 92 246 / 0.16);
+  }
+  .bg-rose-50,
+  .bg-rose-50\/70 {
+    background-color: rgb(244 63 94 / 0.15);
+  }
+
+  input:not([type="checkbox"]):not([type="radio"]),
+  select,
+  textarea {
+    background-color: #0b1322;
+    color: #f1f5f9;
+    border-color: #334155;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: #64748b;
+  }
+
+  .drop-shadow-\[0_1px_2px_rgba\(255\,255\,255\,0\.95\)\] {
+    --tw-drop-shadow: drop-shadow(0 1px 2px rgb(0 0 0 / 0.7));
+  }
+
+  .text-pastel-gradient:not(h1 .text-pastel-gradient):not(.text-xl .text-pastel-gradient):not(.text-2xl .text-pastel-gradient):not(.text-3xl .text-pastel-gradient):not(:has(.gsap-word-inner)),
+  .text-pastel-gradient:not(h1 .text-pastel-gradient):not(.text-xl .text-pastel-gradient):not(.text-2xl .text-pastel-gradient):not(.text-3xl .text-pastel-gradient) .gsap-word-inner {
+    background-image: none;
+    -webkit-background-clip: border-box;
+    background-clip: border-box;
+    color: #000000;
+  }
+
+  .bg-white\/60 > div > .text-center .text-slate-800,
+  .bg-white\/60 > div > .text-center .text-slate-600,
+  .bg-white\/60 > div > .text-center .text-slate-500,
+  .bg-white\/60 > div > .text-center .text-slate-400 {
+    color: #000000;
+  }
+
+  .dark-text-white,
+  .dark-text-white .gsap-word-inner {
+    background-image: none !important;
+    -webkit-background-clip: border-box !important;
+    background-clip: border-box !important;
+    color: #ffffff !important;
+  }
+}

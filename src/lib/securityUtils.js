@@ -1,13 +1,3 @@
-// ============================================================================
-// KINETRA PHYSIO — Utilitas Keamanan Terpadu (Defense-in-Depth):
-// - Anti-SQLi, Anti-XSS, & Anti-Unicode Bidi Spoofing
-// - Trusted Types Policy & Safe DOM Sanitizer
-// - Validasi Origin & Sanitasi URL/Gambar Anti-SVG-XSS
-// - Progressive Rate Limiter & Anti-Brute-Force Lockout
-// - Combo Password Hashing (PBKDF2-HMAC-SHA-256 100k + SHA-256 -> Bcrypt Server)
-// - Validasi Ketat JWT Token & Pembersihan Otomatis Session/Storage
-// ============================================================================
-
 const SQL_INJECTION_PATTERNS = [
   /(\b(union\s+all\s+select|union\s+select|insert\s+into|delete\s+from|drop\s+table|drop\s+database|truncate\s+table|alter\s+table|update\s+\w+\s+set|exec\s*\(|execute\s*\(|xp_cmdshell)\b)/i,
   /(--|\/\*|\*\/|;\s*(select|insert|update|delete|drop|alter|create|truncate)\b)/i,
@@ -24,7 +14,6 @@ const XSS_AND_SCHEME_PATTERNS = [
   /\bon(load|error|click|mouseover|focus|blur|submit|animationstart|toggle)\s*=/i,
 ];
 
-// Karakter kontrol ASCII berbahaya (tetap menjaga \t, \n, \r untuk paragraf SOAP/alamat) + Bidi Override
 const UNSAFE_CONTROL_AND_BIDI_REGEX =
   /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g;
 
@@ -55,9 +44,6 @@ export function assertSafeDatabaseText(fieldLabel, rawValue, maxLength = 120) {
   return sanitizeTextInput(rawValue, maxLength);
 }
 
-// ============================================================================
-// TRUSTED TYPES POLICY & RUNTIME BROWSER HARDENING
-// ============================================================================
 let securityPoliciesInitialized = false;
 let escapeHtmlPolicy = null;
 
@@ -100,7 +86,6 @@ export function initBrowserSecurityPolicies() {
   if (securityPoliciesInitialized || typeof window === 'undefined') return;
   securityPoliciesInitialized = true;
 
-  // Tinyfill fallback untuk browser yang belum mendukung Trusted Types secara native
   if (!window.trustedTypes) {
     window.trustedTypes = {
       createPolicy: (_name, rules) => rules,
@@ -112,7 +97,7 @@ export function initBrowserSecurityPolicies() {
       createHTML: (input) => escapeHtmlString(input),
     });
   } catch {
-    // Abaikan jika policy sudah terdaftar pada HMR reload
+
   }
 
   try {
@@ -127,7 +112,7 @@ export function initBrowserSecurityPolicies() {
       },
     });
   } catch {
-    // Abaikan jika default policy sudah terdaftar
+
   }
 }
 
@@ -138,16 +123,35 @@ export function createTrustedEscapedHtml(input) {
   return escapeHtmlString(input);
 }
 
-/**
- * Membangun jendela cetak dokumen klinis SOAP secara 100% aman menggunakan DOM API murni
- * (`createElement` & `textContent`) tanpa `document.write`, tanpa `innerHTML`, dan tanpa `<script>` inline,
- * sehingga patuh penuh terhadap Content-Security-Policy (CSP) dan Trusted Types.
- */
+export function isMedicalRecordInPackage(record, bookings = []) {
+  if (!record || Number(record.session_number ?? 0) <= 0) return false;
+  if (!Array.isArray(bookings) || bookings.length === 0) return false;
+  if (record.booking_id) {
+    const exact = bookings.find((b) => b.id === record.booking_id);
+    if (exact) return exact.booking_type === 'package_6';
+  }
+  const byPatientId = record.patient_id
+    ? bookings.filter((b) => b.patient_id === record.patient_id)
+    : [];
+  if (byPatientId.length > 0) {
+    return byPatientId.some((b) => b.booking_type === 'package_6');
+  }
+  const normName = String(record.patient_name || '').trim().toLowerCase();
+  const normSvc = String(record.service_name || '').trim().toLowerCase();
+  return bookings.some(
+    (b) =>
+      b.booking_type === 'package_6' &&
+      String(b.patient_name || '').trim().toLowerCase() === normName &&
+      (!normSvc || String(b.service_name || '').trim().toLowerCase() === normSvc)
+  );
+}
+
 export function openSafeSoapPrintWindow({
   record,
   formattedDate,
   therapistName,
   strNumber,
+  showSessionNumber = false,
   subtitle = 'Dokumen Ringkasan Rekam Medis Fisioterapi Homecare (SOAP)',
   footerCaption = 'Dokumen medis rahasia pasien — Kinetra Physio Surabaya',
 }) {
@@ -158,7 +162,7 @@ export function openSafeSoapPrintWindow({
   try {
     printWin.opener = null;
   } catch {
-    // Abaikan jika properti read-only
+
   }
 
   const doc = printWin.document;
@@ -167,7 +171,6 @@ export function openSafeSoapPrintWindow({
     doc.documentElement.lang = 'id';
   }
 
-  // Bersihkan head & body tanpa menyentuh innerHTML
   while (doc.head.firstChild) doc.head.removeChild(doc.head.firstChild);
   while (doc.body.firstChild) doc.body.removeChild(doc.body.firstChild);
 
@@ -201,7 +204,6 @@ export function openSafeSoapPrintWindow({
     parent.appendChild(item);
   };
 
-  // Header
   const header = doc.createElement('div');
   header.className = 'header';
 
@@ -222,16 +224,17 @@ export function openSafeSoapPrintWindow({
   const dateStrong = doc.createElement('strong');
   dateStrong.textContent = String(formattedDate || record.session_date || '-');
   dateRow.appendChild(dateStrong);
-  const sessRow = doc.createElement('div');
-  sessRow.textContent = `Sesi Ke-${String(record.session_number || 1)}`;
   rightHdr.appendChild(dateRow);
-  rightHdr.appendChild(sessRow);
+  if (showSessionNumber) {
+    const sessRow = doc.createElement('div');
+    sessRow.textContent = `Paket Sesi Ke-${String(record.session_number || 1)}`;
+    rightHdr.appendChild(sessRow);
+  }
 
   header.appendChild(leftHdr);
   header.appendChild(rightHdr);
   doc.body.appendChild(header);
 
-  // Meta Grid
   const meta = doc.createElement('div');
   meta.className = 'meta';
   appendLabeledValue(meta, 'Nama Pasien', record.patient_name || '-');
@@ -240,7 +243,6 @@ export function openSafeSoapPrintWindow({
   appendLabeledValue(meta, 'Tanda Vital / Catatan', record.vital_notes || '-');
   doc.body.appendChild(meta);
 
-  // SOAP Sections
   const sections = [
     ['S — Subjective (Keluhan & Anamnesis)', record.soap_subjective],
     ['O — Objective (Pemeriksaan Fisik & Fungsional)', record.soap_objective],
@@ -263,7 +265,6 @@ export function openSafeSoapPrintWindow({
     doc.body.appendChild(sec);
   });
 
-  // Footer
   const footer = doc.createElement('div');
   footer.className = 'footer';
   const fLeft = doc.createElement('div');
@@ -286,14 +287,11 @@ export function openSafeSoapPrintWindow({
       printWin.focus();
       printWin.print();
     } catch {
-      // Abaikan jika dialog print ditutup pengguna
+
     }
   }, 150);
 }
 
-// ============================================================================
-// VALIDASI ORIGIN & SANITASI URL / GAMBAR (ANTI-OPEN-REDIRECT & ANTI-SVG-XSS)
-// ============================================================================
 function extractOriginObject(candidate) {
   try {
     return globalThis.Origin.from(candidate);
@@ -325,12 +323,6 @@ export function isTrustedSameOrigin(candidate) {
   }
 }
 
-/**
- * Memvalidasi sumber foto profil / gambar CV secara ketat:
- * - Menolak protocol-relative URL (`//evil.com`) dan path traversal (`..`)
- * - Menolak `data:image/svg+xml` yang dapat mengeksekusi script XSS
- * - Hanya mengizinkan path aset lokal aman, raster base64 (PNG/JPEG/WebP), atau HTTPS bersih
- */
 export function sanitizeSafeImageUrl(rawImageUrl, maxLength = 350000) {
   const raw = String(rawImageUrl || '').trim();
   if (!raw) return '';
@@ -338,7 +330,6 @@ export function sanitizeSafeImageUrl(rawImageUrl, maxLength = 350000) {
     throw new Error('Ukuran data foto terlalu besar. Gunakan foto berukuran lebih ringkas.');
   }
 
-  // 1. Path relatif lokal (misal `/potrait_odi.png`), tolak `//` dan `..`
   if (raw.startsWith('/')) {
     if (
       raw.startsWith('//') ||
@@ -351,7 +342,6 @@ export function sanitizeSafeImageUrl(rawImageUrl, maxLength = 350000) {
     return raw;
   }
 
-  // 2. Data URL khusus format gambar raster terkompresi (tanpa SVG yang rawan XSS)
   if (raw.startsWith('data:')) {
     if (!/^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/i.test(raw)) {
       throw new Error(
@@ -361,7 +351,6 @@ export function sanitizeSafeImageUrl(rawImageUrl, maxLength = 350000) {
     return raw;
   }
 
-  // 3. URL eksternal wajib HTTPS murni tanpa kredensial di URL
   try {
     const parsed = new URL(raw);
     if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
@@ -373,14 +362,11 @@ export function sanitizeSafeImageUrl(rawImageUrl, maxLength = 350000) {
   }
 }
 
-// ============================================================================
-// PROGRESSIVE ANTI-BRUTE-FORCE RATE LIMITER (LOGIN, REGISTER, & 2FA TOTP)
-// ============================================================================
 const RATE_LIMIT_PREFIX = 'kinetra_sec_rl_';
-const WINDOW_MS = 10 * 60 * 1000; // Jendela pengamatan 10 menit
+const WINDOW_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS_BEFORE_LOCK = 5;
-const BASE_LOCK_MS = 60 * 1000; // 60 detik pada penguncian pertama, meningkat progresif
-const MAX_LOCK_MS = 15 * 60 * 1000; // Maksimal 15 menit
+const BASE_LOCK_MS = 60 * 1000;
+const MAX_LOCK_MS = 15 * 60 * 1000;
 
 function getRateLimitKey(scope, identifier = 'global') {
   const cleanId = String(identifier || 'global')
@@ -415,7 +401,7 @@ function writeRateLimitBucket(key, bucket) {
   try {
     window.sessionStorage.setItem(key, JSON.stringify(bucket));
   } catch {
-    // Abaikan jika storage penuh
+
   }
 }
 
@@ -470,13 +456,65 @@ export function clearAuthRateLimit(scope, identifier = 'global') {
   try {
     window.sessionStorage.removeItem(getRateLimitKey(scope, identifier));
   } catch {
-    // Abaikan
+
   }
 }
 
-// ============================================================================
-// KRIPTOGRAFI PASSWORD & INSPEKSI JWT
-// ============================================================================
+const MUTATION_RL_MEMORY = new Map();
+
+export function assertClientMutationRateLimit(
+  actionScope,
+  { minIntervalMs = 800, maxPerMinute = 12, windowMs = 60000 } = {}
+) {
+  const cleanScope = String(actionScope || 'mutation')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9:_-]/g, '')
+    .slice(0, 60);
+  const storageKey = `${RATE_LIMIT_PREFIX}mut:${cleanScope}`;
+  const now = Date.now();
+
+  let timestamps = MUTATION_RL_MEMORY.get(storageKey) || null;
+  if (!timestamps && typeof window !== 'undefined' && window.sessionStorage) {
+    try {
+      const parsed = JSON.parse(window.sessionStorage.getItem(storageKey) || '[]');
+      if (Array.isArray(parsed)) {
+        timestamps = parsed.map(Number).filter((t) => Number.isFinite(t) && t > 0);
+      }
+    } catch {
+      timestamps = [];
+    }
+  }
+  const active = (timestamps || []).filter((ts) => now - ts < windowMs);
+
+  if (active.length > 0 && minIntervalMs > 0) {
+    const elapsed = now - active[active.length - 1];
+    if (elapsed < minIntervalMs) {
+      throw new Error(
+        'Permintaan dikirim terlalu berdekatan (Proteksi Rate-Limit Lapis 1). Silakan tunggu sesaat sebelum menekan lagi.'
+      );
+    }
+  }
+
+  if (active.length >= maxPerMinute) {
+    const oldest = active[0];
+    const waitSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    throw new Error(
+      `Batas keamanan aplikasi (Rate-Limit Lapis 1) tercapai: maksimal ${maxPerMinute} aksi per menit. Silakan tunggu ${waitSec} detik.`
+    );
+  }
+
+  active.push(now);
+  MUTATION_RL_MEMORY.set(storageKey, active);
+  if (typeof window !== 'undefined' && window.sessionStorage) {
+    try {
+      window.sessionStorage.setItem(storageKey, JSON.stringify(active));
+    } catch {
+
+    }
+  }
+}
+
 function bytesToBase64Url(uint8Array) {
   let binary = '';
   for (let i = 0; i < uint8Array.length; i += 1) {
@@ -533,9 +571,6 @@ export async function deriveComboPasswordHash(email, rawPassword) {
 
 const ALLOWED_JWT_ALGS = new Set(['HS256', 'RS256', 'ES256', 'EdDSA']);
 
-/**
- * Memeriksa struktur, algoritma tanda tangan, dan klaim masa berlaku JWT Access Token sesi pengguna.
- */
 export function inspectAndValidateJwt(accessToken) {
   if (!accessToken || typeof accessToken !== 'string') {
     return { valid: false, reason: 'missing_token' };
@@ -582,11 +617,57 @@ export function inspectAndValidateJwt(accessToken) {
   }
 }
 
-/**
- * Menghapus bersih seluruh token JWT, session state, dan sisa storage saat Logout
- * atau ketika sesi terdeteksi kedaluwarsa, sambil mempertahankan bucket rate-limit anti-brute-force.
- */
+export const SESSION_MAX_IDLE_MS = 24 * 60 * 60 * 1000;
+const LAST_ACTIVITY_STORAGE_KEY = 'kinetra_last_activity_v1';
+let lastActivityWriteAt = 0;
+
+export function recordUserActivityTimestamp(userId, force = false) {
+  if (typeof window === 'undefined' || !window.localStorage || !userId) return;
+  const now = Date.now();
+  if (!force && now - lastActivityWriteAt < 5000) return;
+  lastActivityWriteAt = now;
+  try {
+    window.localStorage.setItem(
+      LAST_ACTIVITY_STORAGE_KEY,
+      JSON.stringify({ userId: String(userId), at: now })
+    );
+  } catch {
+
+  }
+}
+
+export function readUserActivityTimestamp(userId) {
+  if (typeof window === 'undefined' || !window.localStorage || !userId) return null;
+  try {
+    const raw = window.localStorage.getItem(LAST_ACTIVITY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed?.userId !== String(userId)) return null;
+    const at = Number(parsed?.at);
+    return Number.isFinite(at) && at > 0 ? at : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isUserIdleExpired(userId, now = Date.now()) {
+  const lastAt = readUserActivityTimestamp(userId);
+  if (!lastAt) return false;
+  return now - lastAt > SESSION_MAX_IDLE_MS;
+}
+
+export function clearUserActivityTimestamp() {
+  lastActivityWriteAt = 0;
+  if (typeof window === 'undefined' || !window.localStorage) return;
+  try {
+    window.localStorage.removeItem(LAST_ACTIVITY_STORAGE_KEY);
+  } catch {
+
+  }
+}
+
 export function purgeAllAuthTokensAndSession() {
+  lastActivityWriteAt = 0;
   if (typeof window === 'undefined') return;
 
   const shouldPurgeKey = (key) =>
@@ -603,7 +684,7 @@ export function purgeAllAuthTokensAndSession() {
       }
     }
   } catch {
-    // Ignore storage access errors in restricted contexts
+
   }
 
   try {
@@ -614,7 +695,7 @@ export function purgeAllAuthTokensAndSession() {
       }
     }
   } catch {
-    // Ignore storage access errors in restricted contexts
+
   }
 
   try {
@@ -628,6 +709,6 @@ export function purgeAllAuthTokensAndSession() {
       }
     });
   } catch {
-    // Ignore cookie access errors
+
   }
 }

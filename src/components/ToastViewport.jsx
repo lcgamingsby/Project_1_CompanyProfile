@@ -130,7 +130,6 @@ function ToastCardItem({ toast, topOffsetPx, onDismiss, onHeightChange, register
     return () => registerCloseBtn(toast.id, null);
   }, [toast.id, registerCloseBtn]);
 
-  // Promote toast into Top Layer via popover="manual" when supported
   useEffect(() => {
     const el = popoverRef.current;
     if (!el) return undefined;
@@ -141,7 +140,7 @@ function ToastCardItem({ toast, topOffsetPx, onDismiss, onHeightChange, register
           el.showPopover();
         }
       } catch {
-        // Fallback CSS handles rendering when showPopover is unavailable
+
       }
     }
 
@@ -160,7 +159,6 @@ function ToastCardItem({ toast, topOffsetPx, onDismiss, onHeightChange, register
     return undefined;
   }, [toast.id, onHeightChange]);
 
-  // Auto-dismiss timer that pauses whenever the user hovers or focuses inside the toast
   useEffect(() => {
     if (paused || !toast.duration || toast.duration <= 0) return undefined;
     const timer = setTimeout(() => {
@@ -303,7 +301,7 @@ export function ToastViewport({ toasts, onDismiss, liveAnnouncement }) {
 
   return (
     <>
-      {/* Pre-populated ARIA live region fallback when document.ariaNotify() is unavailable */}
+
       {liveAnnouncement ? (
         <p className="visually-hidden">Pengumuman notifikasi sistem</p>
       ) : null}
@@ -316,7 +314,6 @@ export function ToastViewport({ toasts, onDismiss, liveAnnouncement }) {
         {liveAnnouncement}
       </div>
 
-      {/* Consistent accessible Toast Region container */}
       <div role="region" aria-label="Notifikasi Sistem">
         {toasts.map((toast) => {
           const offset = cumulativeTop;
