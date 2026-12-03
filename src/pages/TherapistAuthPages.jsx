@@ -570,13 +570,23 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
 
   const handleResendVerification = async () => {
     if (resendingVerification) return;
+    if (!isValidGmailAddress(email)) {
+      const msg = 'Masukkan alamat email @gmail.com Anda di kolom Email terlebih dahulu untuk mengirim ulang verifikasi.';
+      setEmailError(msg);
+      setFormError(msg);
+      emailRef.current?.focus();
+      if (onNotify) {
+        onNotify({ type: 'warning', title: 'Email Diperlukan', message: msg });
+      }
+      return;
+    }
     setResendingVerification(true);
     setFormError('');
     try {
       await resendAccountVerificationEmail(email);
       if (onNotify) {
         onNotify(
-          `Email verifikasi baru telah dikirim ke ${email.trim().toLowerCase()}. Cek kotak masuk atau folder Spam Gmail Anda.`
+          `Permintaan kirim ulang verifikasi ke ${email.trim().toLowerCase()} telah diproses. Cek kotak masuk/Spam Gmail Anda (jika akun sudah terverifikasi, Anda dapat langsung masuk).`
         );
       }
     } catch (err) {
@@ -798,7 +808,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
               <span>Belum menerima tautan verifikasi di Gmail Anda?</span>
               <button
                 type="button"
-                disabled={resendingVerification || !isValidGmailAddress(email)}
+                disabled={resendingVerification}
                 onClick={handleResendVerification}
                 className="px-3.5 py-2 rounded-xl bg-white hover:bg-sky-100 border border-sky-300 text-sky-700 font-bold text-xs cursor-pointer disabled:opacity-50 shrink-0"
               >

@@ -343,6 +343,8 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
   };
 }
 
+const verificationCallbackCache = new Map();
+
 export async function completeEmailVerificationFromUrl(search = '', hash = '') {
   if (!isSupabaseConfigured || !supabase) return { verified: false };
 
@@ -351,38 +353,63 @@ export async function completeEmailVerificationFromUrl(search = '', hash = '') {
   const tokenHash = params.get('token_hash');
   const otpType = params.get('type') || 'signup';
   const errDesc = params.get('error_description') || params.get('error');
+  const isVerifiedFlag = params.get('verified') === '1';
 
   if (errDesc) {
-    throw new Error('Tautan verifikasi email tidak valid atau sudah kedaluwarsa. Silakan kirim ulang email verifikasi.');
+    throw new Error(
+      'Tautan verifikasi email tidak valid atau sudah kedaluwarsa. Silakan kirim ulang email verifikasi.'
+    );
   }
 
-  if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
-    await logoutTherapist();
-    if (error) {
-      throw new Error('Tautan verifikasi email sudah kedaluwarsa atau sudah digunakan. Silakan kirim ulang email verifikasi.');
+  const dedupeKey = code ? `code:${code}` : tokenHash ? `token:${tokenHash}` : null;
+  if (dedupeKey && verificationCallbackCache.has(dedupeKey)) {
+    return verificationCallbackCache.get(dedupeKey);
+  }
+
+  const runVerification = async () => {
+    if (code) {
+      const { error } = await supabase.auth.exchangeCodeForSession(code);
+      await logoutTherapist();
+      if (error) {
+        const msg = String(error.message || '').toLowerCase();
+        if (isVerifiedFlag && (msg.includes('code verifier') || msg.includes('both auth code'))) {
+          return { verified: true };
+        }
+        throw new Error(
+          'Tautan verifikasi email sudah kedaluwarsa atau sudah digunakan. Jika belum bisa masuk, silakan kirim ulang email verifikasi.'
+        );
+      }
+      return { verified: true };
     }
-    return { verified: true };
-  }
 
-  if (tokenHash) {
-    const { error } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: otpType,
-    });
-    await logoutTherapist();
-    if (error) {
-      throw new Error('Kode verifikasi email tidak valid atau sudah kedaluwarsa.');
+    if (tokenHash) {
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: otpType,
+      });
+      await logoutTherapist();
+      if (error) {
+        if (isVerifiedFlag) {
+          return { verified: true };
+        }
+        throw new Error('Kode verifikasi email tidak valid atau sudah kedaluwarsa.');
+      }
+      return { verified: true };
     }
-    return { verified: true };
-  }
 
-  if (hash && hash.includes('access_token=')) {
-    await logoutTherapist();
-    return { verified: true };
-  }
+    if (hash && hash.includes('access_token=')) {
+      await logoutTherapist();
+      return { verified: true };
+    }
 
-  return { verified: params.get('verified') === '1' };
+    return { verified: isVerifiedFlag };
+  };
+
+  const promise = runVerification();
+  if (dedupeKey) {
+    verificationCallbackCache.set(dedupeKey, promise);
+  }
+  return promise;
 }
 
 export async function resendAccountVerificationEmail(email) {
