@@ -152,8 +152,8 @@ export function openSafeSoapPrintWindow({
   therapistName,
   strNumber,
   showSessionNumber = false,
-  subtitle = 'Dokumen Ringkasan Rekam Medis Fisioterapi Homecare (SOAP)',
-  footerCaption = 'Dokumen medis rahasia pasien — Kinetra Physio Surabaya',
+  subtitle = 'Dokumen Rekam Medis Fisioterapi Homecare (SOAP)',
+  footerCaption = 'Dokumen medis resmi pasien — Kinetra Physiotherapy Surabaya',
 }) {
   if (typeof window === 'undefined' || !record) return;
   const printWin = window.open('about:blank', '_blank', 'width=820,height=900');
@@ -182,6 +182,8 @@ export function openSafeSoapPrintWindow({
   styleEl.textContent = `
     body { font-family: system-ui, -apple-system, sans-serif; color: #0f172a; padding: 32px; line-height: 1.55; margin: 0; }
     .header { border-bottom: 2px solid #34b086; padding-bottom: 14px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+    .brand-row { display: flex; align-items: center; gap: 12px; }
+    .brand-logo { width: 42px; height: 42px; object-fit: contain; border-radius: 8px; border: 1px solid #e2e8f0; background: #ffffff; padding: 3px; }
     .brand { font-size: 20px; font-weight: 800; color: #0f766e; letter-spacing: 0.02em; }
     .sub { font-size: 12px; color: #64748b; }
     .sub-right { font-size: 12px; color: #64748b; text-align: right; }
@@ -208,14 +210,22 @@ export function openSafeSoapPrintWindow({
   header.className = 'header';
 
   const leftHdr = doc.createElement('div');
+  leftHdr.className = 'brand-row';
+  const logoImg = doc.createElement('img');
+  logoImg.className = 'brand-logo';
+  logoImg.src = `${window.location.origin}/icon.png`;
+  logoImg.alt = 'Kinetra Physiotherapy';
+  const brandTextWrap = doc.createElement('div');
   const brand = doc.createElement('div');
   brand.className = 'brand';
   brand.textContent = 'KINETRA PHYSIOTHERAPY';
   const sub = doc.createElement('div');
   sub.className = 'sub';
   sub.textContent = subtitle;
-  leftHdr.appendChild(brand);
-  leftHdr.appendChild(sub);
+  brandTextWrap.appendChild(brand);
+  brandTextWrap.appendChild(sub);
+  leftHdr.appendChild(logoImg);
+  leftHdr.appendChild(brandTextWrap);
 
   const rightHdr = doc.createElement('div');
   rightHdr.className = 'sub-right';
@@ -241,6 +251,7 @@ export function openSafeSoapPrintWindow({
   appendLabeledValue(meta, 'Kategori Layanan', record.service_name || '-');
   appendLabeledValue(meta, 'Skala Nyeri (VAS/NRS)', `${record.pain_scale ?? '-'} / 10`);
   appendLabeledValue(meta, 'Tanda Vital / Catatan', record.vital_notes || '-');
+  appendLabeledValue(meta, 'Pemeriksaan Penunjang', record.supporting_exam || '-');
   doc.body.appendChild(meta);
 
   const sections = [

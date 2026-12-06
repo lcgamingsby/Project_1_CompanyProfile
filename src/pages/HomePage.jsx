@@ -25,7 +25,6 @@ import {
   HERO_STATS,
   SERVICES,
   SERVICE_PILLS,
-  THERAPISTS,
   HOW_IT_WORKS,
   MAIN_FEATURES,
   FAQS,
@@ -97,7 +96,7 @@ function renderFaqAnswer(answer) {
   });
 }
 
-export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
+export function HomePage({ therapists = [], onOpenBooking }) {
   const faqContainerRef = useRef(null);
   const [allFaqExpanded, setAllFaqExpanded] = useState(false);
   const location = useLocation();
@@ -386,6 +385,16 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
             />
           </div>
 
+          {therapists.length === 0 ? (
+            <div className="p-8 rounded-2xl bg-white border border-slate-100 text-center max-w-lg mx-auto shadow-sm">
+              <p className="text-sm font-bold text-slate-700">
+                Belum ada mitra fisioterapis yang mempublikasikan profilnya saat ini.
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Profil mitra fisioterapis yang telah aktif dan terverifikasi akan tampil otomatis di sini.
+              </p>
+            </div>
+          ) : (
           <ScrollStaggerGroup
             className={`grid gap-6 ${
               therapists.length === 1
@@ -473,6 +482,7 @@ export function HomePage({ therapists = THERAPISTS, onOpenBooking }) {
               </MotionCard>
             ))}
           </ScrollStaggerGroup>
+          )}
         </div>
       </section>
 

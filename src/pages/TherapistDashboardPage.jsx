@@ -8,6 +8,7 @@ import {
   Check,
   ClipboardList,
   Clock,
+  Download,
   Edit3,
   ExternalLink,
   FileText,
@@ -32,6 +33,7 @@ import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
 import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
+import { downloadCustomerProgressPdf } from '../lib/progressPdfGenerator';
 import { getPortalPathForRole, logoutTherapist } from '../lib/therapistAuth';
 import {
   DEFAULT_AVAILABILITY,
@@ -200,8 +202,6 @@ function printSoapRecordWindow(record, therapistName, strNumber, showSessionNumb
     therapistName,
     strNumber,
     showSessionNumber,
-    subtitle: 'Dokumen Ringkasan Rekam Medis Fisioterapi Homecare (SOAP)',
-    footerCaption: 'Dokumen medis rahasia pasien — Kinetra Physio Surabaya',
   });
 }
 
@@ -320,6 +320,7 @@ export function TherapistDashboardPage({
     serviceName: SERVICES[0].name,
     painScale: 5,
     vitalNotes: '',
+    supportingExam: '',
     soapSubjective: '',
     soapObjective: '',
     soapAssessment: '',
@@ -743,6 +744,7 @@ export function TherapistDashboardPage({
       serviceName: booking.service_name || SERVICES[0].name,
       painScale: 5,
       vitalNotes: '',
+      supportingExam: '',
       soapSubjective:
         booking.chief_complaint && booking.chief_complaint !== '-' ? booking.chief_complaint : '',
       soapObjective: '',
@@ -854,6 +856,7 @@ export function TherapistDashboardPage({
       serviceName: patient.service_name || SERVICES[0].name,
       painScale: 5,
       vitalNotes: '',
+      supportingExam: '',
       soapSubjective:
         patient.chief_complaint && patient.chief_complaint !== '-' ? patient.chief_complaint : '',
       soapObjective: '',
@@ -876,6 +879,7 @@ export function TherapistDashboardPage({
       serviceName: SERVICES[0].name,
       painScale: 5,
       vitalNotes: '',
+      supportingExam: '',
       soapSubjective: '',
       soapObjective: '',
       soapAssessment: '',
@@ -917,10 +921,11 @@ export function TherapistDashboardPage({
       bookingId: rec.booking_id || '',
       patientName: rec.patient_name || '',
       sessionDate: rec.session_date || getTodayISO(),
-      sessionNumber: rec.session_number || 1,
+      sessionNumber: rec.session_number ?? 0,
       serviceName: rec.service_name || SERVICES[0].name,
       painScale: rec.pain_scale ?? 5,
       vitalNotes: rec.vital_notes || '',
+      supportingExam: rec.supporting_exam || '',
       soapSubjective: rec.soap_subjective || '',
       soapObjective: rec.soap_objective || '',
       soapAssessment: rec.soap_assessment || '',
@@ -2328,7 +2333,7 @@ export function TherapistDashboardPage({
                                 ...p,
                                 patientId: chosen.id,
                                 patientName: chosen.full_name,
-                                sessionNumber: prevCount + 1,
+                                sessionNumber: p.bookingId ? p.sessionNumber : prevCount + 1,
                               }));
                             } else {
                               setSoapForm((p) => ({ ...p, patientId: '' }));
@@ -2429,6 +2434,23 @@ export function TherapistDashboardPage({
                       className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="soap-supporting" className="block text-xs font-bold text-slate-700">
+                    Hasil Pemeriksaan Penunjang (MRI / Rontgen / EMG / CT-Scan / Lab)
+                  </label>
+                  <input
+                    id="soap-supporting"
+                    type="text"
+                    maxLength={250}
+                    value={soapForm.supportingExam}
+                    onChange={(e) =>
+                      setSoapForm((p) => ({ ...p, supportingExam: e.target.value }))
+                    }
+                    placeholder="Contoh: MRI Lumbal L4-L5 HNP ringan, Rontgen Genu normal (Opsional)"
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2594,11 +2616,6 @@ export function TherapistDashboardPage({
                             • {rec.service_name}
                           </span>
                         </h3>
-                        {rec.vital_notes && (
-                          <p className="text-[11px] text-slate-500">
-                            Tanda Vital: {rec.vital_notes}
-                          </p>
-                        )}
                       </div>
 
                       <div className="flex items-center gap-1.5 shrink-0">
@@ -2608,14 +2625,45 @@ export function TherapistDashboardPage({
                             printSoapRecordWindow(
                               rec,
                               accountForm.fullName || currentTherapist.fullName,
-                              accountForm.strNumber,
+                              accountForm.strNumber || currentTherapist.strNumber || '',
                               isPackageRec
                             )
                           }
                           className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
                         >
                           <Printer className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-                          <span>Cetak / PDF</span>
+                          <span>Cetak</span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const tName = accountForm.fullName || currentTherapist.fullName;
+                              const tStr = accountForm.strNumber || currentTherapist.strNumber || '';
+                              const fileName = await downloadCustomerProgressPdf({
+                                records: [
+                                  {
+                                    ...rec,
+                                    _isPackage: isPackageRec,
+                                    _therapistName: tName,
+                                    _strNumber: tStr,
+                                  },
+                                ],
+                                patientName: rec.patient_name || 'Pasien Kinetra',
+                                serviceName: rec.service_name || 'Fisioterapi Homecare',
+                                therapistName: tName,
+                                strNumber: tStr,
+                              });
+                              if (onNotify) onNotify(`File PDF berhasil diunduh: ${fileName}`);
+                            } catch (err) {
+                              setActionError(err.message || 'Gagal mengunduh PDF SOAP.');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-teal-800 text-xs font-bold cursor-pointer"
+                        >
+                          <Download className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                          <span>Download PDF</span>
                         </button>
 
                         <button
@@ -2658,6 +2706,24 @@ export function TherapistDashboardPage({
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                      <div className="p-3.5 rounded-xl bg-white border border-slate-200/70 space-y-1">
+                        <span className="font-extrabold text-teal-700 uppercase tracking-wider text-[10px] block">
+                          Tanda Vital (TD / HR / SpO2)
+                        </span>
+                        <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                          {rec.vital_notes || '-'}
+                        </p>
+                      </div>
+
+                      <div className="p-3.5 rounded-xl bg-white border border-slate-200/70 space-y-1">
+                        <span className="font-extrabold text-teal-700 uppercase tracking-wider text-[10px] block">
+                          Hasil Pemeriksaan Penunjang
+                        </span>
+                        <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                          {rec.supporting_exam || '-'}
+                        </p>
+                      </div>
+
                       <div className="p-3.5 rounded-xl bg-white border border-slate-200/70 space-y-1">
                         <span className="font-extrabold text-teal-700 uppercase tracking-wider text-[10px] block">
                           S — Subjective

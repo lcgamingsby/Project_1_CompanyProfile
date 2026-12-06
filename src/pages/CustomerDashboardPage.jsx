@@ -15,6 +15,7 @@ import {
   MapPin,
   MessageCircle,
   Plus,
+  Printer,
   RefreshCw,
   ShieldCheck,
   Smartphone,
@@ -22,12 +23,12 @@ import {
   User,
   X,
 } from 'lucide-react';
-import { BRAND, SERVICES, BOOKING_PRACTITIONERS } from '../data/siteData';
+import { BRAND, SERVICES } from '../data/siteData';
 import { MotionCard, ScrollStaggerGroup } from '../components/WordReveal';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
-import { isMedicalRecordInPackage } from '../lib/securityUtils';
+import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
 import {
   getAuthenticatorMfaStatus,
   getPortalPathForRole,
@@ -202,10 +203,7 @@ export function CustomerDashboardPage({
   const [medicalRecords, setMedicalRecords] = useState([]);
 
   const availablePractitioners = useMemo(
-    () =>
-      Array.isArray(publicTherapists) && publicTherapists.length > 0
-        ? publicTherapists
-        : BOOKING_PRACTITIONERS,
+    () => (Array.isArray(publicTherapists) ? publicTherapists : []),
     [publicTherapists]
   );
 
@@ -378,6 +376,17 @@ export function CustomerDashboardPage({
     return undefined;
   }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
 
+  const bookingsRef = useRef(bookings);
+  const patientRecordsRef = useRef(patientRecords);
+
+  useEffect(() => {
+    bookingsRef.current = bookings;
+  }, [bookings]);
+
+  useEffect(() => {
+    patientRecordsRef.current = patientRecords;
+  }, [patientRecords]);
+
   useEffect(() => {
     if (!currentTherapist || currentTherapist.accountRole !== 'customer') return undefined;
     loadCustomerData(false, false);
@@ -415,17 +424,26 @@ export function CustomerDashboardPage({
         }
       } else if (table === 'medical_records') {
         if ((eventType === 'INSERT' || eventType === 'UPDATE') && row?.id) {
-          setPatientRecords((currentPatients) => {
-            const belongsToCustomer = currentPatients.some((p) => p.id === row.patient_id);
-            if (belongsToCustomer) {
-              setMedicalRecords((prev) => {
-                const exists = prev.some((r) => r.id === row.id);
-                return exists
-                  ? prev.map((r) => (r.id === row.id ? { ...r, ...row } : r))
-                  : [row, ...prev];
-              });
+          setMedicalRecords((prev) => {
+            const exists = prev.some((r) => r.id === row.id);
+            if (exists) {
+              return prev.map((r) => (r.id === row.id ? { ...r, ...row } : r));
             }
-            return currentPatients;
+            const belongsByBooking =
+              row.booking_id && bookingsRef.current.some((b) => b.id === row.booking_id);
+            const belongsByPatient =
+              row.patient_id && patientRecordsRef.current.some((p) => p.id === row.patient_id);
+            const belongsByName =
+              row.patient_name &&
+              patientRecordsRef.current.some(
+                (p) =>
+                  String(p.full_name || '').trim().toLowerCase() ===
+                  String(row.patient_name || '').trim().toLowerCase()
+              );
+            if (belongsByBooking || belongsByPatient || belongsByName) {
+              return [row, ...prev];
+            }
+            return prev;
           });
         } else if (eventType === 'DELETE' && oldRow?.id) {
           setMedicalRecords((prev) => prev.filter((r) => r.id !== oldRow.id));
@@ -520,14 +538,50 @@ export function CustomerDashboardPage({
     }
   };
 
-  const handleDownloadProgressPdf = (targetRecords) => {
+  const resolveSoapTherapistInfo = (rec) => {
+    const matchedBooking = rec?.booking_id
+      ? bookings.find((b) => b.id === rec.booking_id)
+      : null;
+    const matchedPatient = rec?.patient_id
+      ? patientRecords.find((p) => p.id === rec.patient_id)
+      : null;
+    const targetTherapistId =
+      rec?.therapist_id || matchedBooking?.therapist_id || matchedPatient?.therapist_id || '';
+    const fallbackName =
+      matchedBooking?.practitioner_name ||
+      matchedPatient?.practitioner_name ||
+      primaryPatientRecord?.practitioner_name ||
+      '';
+    const pubTherapist =
+      publicTherapists.find((t) => targetTherapistId && (t.therapistId || t.id) === targetTherapistId) ||
+      publicTherapists.find(
+        (t) =>
+          fallbackName &&
+          String(t.name || '').trim().toLowerCase() === String(fallbackName).trim().toLowerCase()
+      ) ||
+      null;
+    return {
+      therapistName: pubTherapist?.name || fallbackName || 'Mitra Fisioterapis',
+      strNumber: pubTherapist?.strNumber || '',
+    };
+  };
+
+  const handleDownloadProgressPdf = async (targetRecords) => {
     setActionError('');
     try {
-      const enrichedRecords = (targetRecords || []).map((rec) => ({
-        ...rec,
-        _isPackage: isMedicalRecordInPackage(rec, bookings),
-      }));
-      const fileName = downloadCustomerProgressPdf({
+      const enrichedRecords = (targetRecords || []).map((rec) => {
+        const therapistInfo = resolveSoapTherapistInfo(rec);
+        return {
+          ...rec,
+          _isPackage: isMedicalRecordInPackage(rec, bookings),
+          _therapistName: therapistInfo.therapistName,
+          _strNumber: therapistInfo.strNumber,
+        };
+      });
+      const firstInfo = enrichedRecords[0]
+        ? resolveSoapTherapistInfo(enrichedRecords[0])
+        : { therapistName: primaryPatientRecord?.practitioner_name || 'Mitra Fisioterapis', strNumber: '' };
+      const fileName = await downloadCustomerProgressPdf({
         records: enrichedRecords,
         patientName:
           customerProfile?.full_name ||
@@ -535,12 +589,12 @@ export function CustomerDashboardPage({
           primaryPatientRecord?.full_name ||
           'Pasien Kinetra',
         serviceName:
-          primaryPatientRecord?.service_name ||
           enrichedRecords[0]?.service_name ||
+          primaryPatientRecord?.service_name ||
           'Fisioterapi Homecare',
-        therapistName:
-          primaryPatientRecord?.practitioner_name || 'Tim Fisioterapis Kinetra',
-        programStatusLabel: currentProgramMeta?.label || 'Program Terapi Kinetra',
+        therapistName: firstInfo.therapistName,
+        strNumber: firstInfo.strNumber,
+        programStatusLabel: currentProgramMeta?.label || '',
       });
       if (onNotify) {
         onNotify(`File PDF berhasil diunduh: ${fileName}`);
@@ -1420,45 +1474,77 @@ export function CustomerDashboardPage({
                     {medicalRecords.map((rec) => {
                       const isChecked = selectedProgressIds.includes(rec.id);
                       const isPackageRec = isMedicalRecordInPackage(rec, bookings);
+                      const therapistInfo = resolveSoapTherapistInfo(rec);
                       return (
                         <div
                           key={rec.id}
-                          className={`p-5 rounded-2xl border space-y-3 transition-colors ${
+                          className={`p-5 rounded-2xl border space-y-3.5 transition-colors ${
                             isChecked
                               ? 'bg-emerald-50/40 border-emerald-300'
                               : 'bg-slate-50/80 border-slate-200/80'
                           }`}
                         >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                                <input
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  onChange={() => handleToggleSelectProgress(rec.id)}
-                                  aria-label={
-                                    isPackageRec
-                                      ? `Pilih Sesi Ke-${rec.session_number} untuk batch PDF`
-                                      : `Pilih catatan ${formatDateID(rec.session_date)} untuk batch PDF`
-                                  }
-                                  className="w-4 h-4 accent-[#34b086] rounded cursor-pointer"
-                                />
-                                <span className="sr-only">Pilih untuk batch</span>
-                              </label>
-                              {isPackageRec && (
-                                <span className="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-xs font-extrabold">
-                                  Sesi Ke-{rec.session_number}
+                          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                  <input
+                                    type="checkbox"
+                                    checked={isChecked}
+                                    onChange={() => handleToggleSelectProgress(rec.id)}
+                                    aria-label={
+                                      isPackageRec
+                                        ? `Pilih Sesi Ke-${rec.session_number} untuk batch PDF`
+                                        : `Pilih catatan ${formatDateID(rec.session_date)} untuk batch PDF`
+                                    }
+                                    className="w-4 h-4 accent-[#34b086] rounded cursor-pointer"
+                                  />
+                                  <span className="sr-only">Pilih untuk batch</span>
+                                </label>
+                                {isPackageRec && (
+                                  <span className="px-2.5 py-0.5 rounded-full bg-teal-50 border border-teal-200 text-teal-800 text-[11px] font-extrabold">
+                                    Sesi Ke-{rec.session_number}
+                                  </span>
+                                )}
+                                <span className="text-xs font-mono font-bold text-slate-600">
+                                  {formatDateID(rec.session_date)}
                                 </span>
-                              )}
-                              <span className="text-xs font-semibold text-slate-600">
-                                {formatDateID(rec.session_date)}
-                              </span>
+                                <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
+                                  VAS: {rec.pain_scale ?? '-'}/10
+                                </span>
+                              </div>
+                              <h4 className="text-sm sm:text-base font-extrabold text-slate-800">
+                                {rec.patient_name || customerProfile?.full_name || currentTherapist.fullName}{' '}
+                                {rec.service_name && (
+                                  <span className="text-xs font-semibold text-pastel-gradient">
+                                    • {rec.service_name}
+                                  </span>
+                                )}
+                              </h4>
+                              <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[11px] text-slate-500">
+                                <span>
+                                  Terapis Pemeriksa: <strong>{therapistInfo.therapistName}</strong>
+                                </span>
+                              </div>
                             </div>
 
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              <span className="text-xs font-bold text-slate-700">
-                                Skala Nyeri (VAS): {rec.pain_scale}/10
-                              </span>
+                            <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  openSafeSoapPrintWindow({
+                                    record: rec,
+                                    formattedDate: formatDateID(rec.session_date),
+                                    therapistName: therapistInfo.therapistName,
+                                    strNumber: therapistInfo.strNumber,
+                                    showSessionNumber: isPackageRec,
+                                  })
+                                }
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[34px] rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold cursor-pointer"
+                              >
+                                <Printer className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+                                <span>Cetak</span>
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => handleDownloadProgressPdf([rec])}
@@ -1474,23 +1560,59 @@ export function CustomerDashboardPage({
 
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                             <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-slate-800 block">
-                                Evaluasi Fisioterapis (Assessment):
+                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                                Tanda Vital (TD / HR / SpO2)
                               </strong>
-                              <p className="text-slate-600 leading-relaxed">{rec.soap_assessment}</p>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.vital_notes || '-'}
+                              </p>
                             </div>
                             <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-slate-800 block">
-                                Program &amp; Intervensi Terapi:
+                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                                Hasil Pemeriksaan Penunjang
                               </strong>
-                              <p className="text-slate-600 leading-relaxed">{rec.soap_plan}</p>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.supporting_exam || '-'}
+                              </p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                                S — Subjective
+                              </strong>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.soap_subjective || '-'}
+                              </p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                                O — Objective
+                              </strong>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.soap_objective || '-'}
+                              </p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                                A — Assessment
+                              </strong>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.soap_assessment || '-'}
+                              </p>
+                            </div>
+                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
+                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                                P — Plan &amp; Intervensi
+                              </strong>
+                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                                {rec.soap_plan || '-'}
+                              </p>
                             </div>
                           </div>
 
                           {rec.home_program && (
-                            <div className="p-4 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1 text-xs">
-                              <strong className="text-teal-900 block">
-                                Panduan Latihan Mandiri di Rumah (Home Exercise Program):
+                            <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1 text-xs">
+                              <strong className="text-teal-900 block text-[10px] uppercase tracking-wider">
+                                Edukasi &amp; Latihan Mandiri di Rumah
                               </strong>
                               <p className="text-slate-700 leading-relaxed whitespace-pre-line">
                                 {rec.home_program}

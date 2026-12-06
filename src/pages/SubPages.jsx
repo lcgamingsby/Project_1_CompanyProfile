@@ -22,7 +22,7 @@ import {
   Briefcase,
   Award,
 } from 'lucide-react';
-import { BRAND, SERVICES, ARTICLES, THERAPISTS } from '../data/siteData';
+import { BRAND, SERVICES, ARTICLES } from '../data/siteData';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 const ICON_MAP = {
@@ -635,11 +635,36 @@ function formatIDR(amount) {
   }).format(amount);
 }
 
-export function TherapistDetailPage({ therapists = THERAPISTS, onOpenBooking }) {
+export function TherapistDetailPage({ therapists = [], onOpenBooking }) {
   const { slug } = useParams();
-  const activeList = Array.isArray(therapists) && therapists.length > 0 ? therapists : THERAPISTS;
-  const therapist = activeList.find((t) => t.slug === slug) || activeList[0];
+  const activeList = Array.isArray(therapists) ? therapists : [];
+  const therapist = activeList.find((t) => t.slug === slug) || activeList[0] || null;
   const otherTherapists = activeList.filter((t) => t.slug !== therapist?.slug);
+
+  if (!therapist) {
+    return (
+      <div className="pt-28 pb-20 bg-transparent min-h-screen">
+        <div className="max-w-3xl mx-auto px-6 space-y-6">
+          <Link
+            to="/"
+            state={{ scrollTo: 'therapists' }}
+            className="inline-flex items-center gap-2 text-xs font-bold text-[#34b086] hover:opacity-80"
+          >
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+            <span className="text-pastel-gradient">Kembali ke Daftar Mitra Terapis</span>
+          </Link>
+          <div className="bg-white/95 border border-slate-100 rounded-3xl p-8 text-center space-y-2 shadow-sm">
+            <h1 className="text-lg font-extrabold text-slate-800">
+              Profil Fisioterapis Belum Tersedia
+            </h1>
+            <p className="text-xs text-slate-500">
+              Profil CV fisioterapis yang Anda cari belum dipublikasikan atau telah dihapus.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const availStatus = therapist?.availabilityStatus || 'available';
   const availBadge =

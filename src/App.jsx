@@ -25,7 +25,6 @@ import {
   AdminDashboardPage,
   CustomerDashboardPage,
 } from './pages/TherapistAuthPages';
-import { THERAPISTS } from './data/siteData';
 import {
   getActiveTherapistSession,
   logoutTherapist,
@@ -64,14 +63,14 @@ function AppContent() {
   const [toasts, setToasts] = useState([]);
   const [liveAnnouncement, setLiveAnnouncement] = useState('');
   const [currentTherapist, setCurrentTherapist] = useState(null);
-  const [publicTherapists, setPublicTherapists] = useState(THERAPISTS);
+  const [publicTherapists, setPublicTherapists] = useState([]);
   const toastCounterRef = useRef(0);
   const recentMsgRef = useRef({ text: '', at: 0 });
   const pendingModalQueueRef = useRef([]);
 
   const refreshPublicTherapists = useCallback(async () => {
     const list = await fetchPublicTherapistsDirectory();
-    if (Array.isArray(list) && list.length > 0) {
+    if (Array.isArray(list)) {
       setPublicTherapists(list);
     }
   }, []);

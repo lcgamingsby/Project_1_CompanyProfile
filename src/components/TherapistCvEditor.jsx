@@ -195,7 +195,7 @@ export function TherapistCvEditor({
           </p>
         </div>
 
-        {(hasSavedCvInDb || /tsaniodi/i.test(cvForm.displayName)) && (
+        {hasSavedCvInDb && (
           <Link
             to={`/terapis/${previewSlug}`}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-xs font-bold text-slate-700 shrink-0 transition-colors"
@@ -244,7 +244,7 @@ export function TherapistCvEditor({
                 <span>{processingImage ? 'Memproses Foto...' : 'Unggah Foto Baru'}</span>
               </button>
 
-              {cvForm.imageUrl && !cvForm.imageUrl.startsWith('/potrait_odi') && (
+              {cvForm.imageUrl && (
                 <button
                   type="button"
                   onClick={() => setCvForm((p) => ({ ...p, imageUrl: '' }))}

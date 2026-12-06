@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardList,
   Clock,
+  Download,
   Edit3,
   ExternalLink,
   Eye,
@@ -35,6 +36,7 @@ import { NotificationSoundToggle } from '../components/ToastViewport';
 import { TherapistCvEditor } from '../components/TherapistCvEditor';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
 import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
+import { downloadCustomerProgressPdf } from '../lib/progressPdfGenerator';
 import {
   changeCurrentAccountPassword,
   getPortalPathForRole,
@@ -168,8 +170,6 @@ function printAdminSoapWindow(record, therapistName, strNumber, showSessionNumbe
     therapistName,
     strNumber,
     showSessionNumber,
-    subtitle: 'Arsip Rekam Medis Fisioterapi Homecare (SOAP)',
-    footerCaption: 'Arsip Resmi Administrator Kinetra Physio',
   });
 }
 
@@ -306,6 +306,7 @@ export function AdminDashboardPage({
   });
 
   const [soapSearch, setSoapSearch] = useState('');
+  const [selectedSoapIds, setSelectedSoapIds] = useState([]);
   const [showSoapForm, setShowSoapForm] = useState(false);
   const [editingSoapId, setEditingSoapId] = useState(null);
   const [savingSoap, setSavingSoap] = useState(false);
@@ -320,6 +321,7 @@ export function AdminDashboardPage({
     serviceName: SERVICES[0].name,
     painScale: 5,
     vitalNotes: '',
+    supportingExam: '',
     soapSubjective: '',
     soapObjective: '',
     soapAssessment: '',
@@ -1007,10 +1009,61 @@ export function AdminDashboardPage({
     try {
       await adminDeleteSoapById(recordId);
       setMedicalRecords((prev) => prev.filter((r) => r.id !== recordId));
+      setSelectedSoapIds((prev) => prev.filter((id) => id !== recordId));
       setConfirmDeleteSoapId(null);
       if (onNotify) onNotify('Dokumen SOAP telah dihapus.');
     } catch (err) {
       setActionError(err.message);
+    }
+  };
+
+  const handleToggleSelectSoap = (recordId) => {
+    setSelectedSoapIds((prev) =>
+      prev.includes(recordId) ? prev.filter((id) => id !== recordId) : [...prev, recordId]
+    );
+  };
+
+  const handleToggleSelectAllSoap = () => {
+    const visibleIds = scopedSoapRecords.map((r) => r.id);
+    const allVisibleSelected =
+      visibleIds.length > 0 && visibleIds.every((id) => selectedSoapIds.includes(id));
+    if (allVisibleSelected) {
+      setSelectedSoapIds((prev) => prev.filter((id) => !visibleIds.includes(id)));
+    } else {
+      setSelectedSoapIds((prev) => Array.from(new Set([...prev, ...visibleIds])));
+    }
+  };
+
+  const handleDownloadAdminSoapPdf = async (targetRecords) => {
+    setActionError('');
+    try {
+      const enriched = (targetRecords || []).map((rec) => {
+        const author = therapistMap.get(rec.therapist_id);
+        return {
+          ...rec,
+          _isPackage: isMedicalRecordInPackage(rec, bookings),
+          _therapistName: author?.full_name || 'Mitra Fisioterapis',
+          _strNumber: author?.str_number || '',
+        };
+      });
+      const first = enriched[0];
+      const uniquePatientNames = new Set(
+        enriched.map((r) => String(r.patient_name || '').trim()).filter(Boolean)
+      );
+      const batchPatientLabel =
+        uniquePatientNames.size === 1
+          ? Array.from(uniquePatientNames)[0]
+          : `Arsip-${enriched.length}-Pasien`;
+      const fileName = await downloadCustomerProgressPdf({
+        records: enriched,
+        patientName: first && enriched.length === 1 ? first.patient_name || 'Pasien Kinetra' : batchPatientLabel,
+        serviceName: first?.service_name || 'Fisioterapi Homecare',
+        therapistName: first?._therapistName || 'Tim Fisioterapis Kinetra',
+        strNumber: first?._strNumber || '',
+      });
+      if (onNotify) onNotify(`File PDF berhasil diunduh: ${fileName}`);
+    } catch (err) {
+      setActionError(err.message || 'Gagal mengunduh PDF SOAP.');
     }
   };
 
@@ -2968,7 +3021,15 @@ export function AdminDashboardPage({
                   setSoapForm((p) => ({
                     ...p,
                     therapistId: therapists[0]?.id || '',
+                    patientId: '',
+                    bookingId: '',
                     patientName: '',
+                    sessionDate: getTodayISO(),
+                    sessionNumber: 1,
+                    serviceName: SERVICES[0].name,
+                    painScale: 5,
+                    vitalNotes: '',
+                    supportingExam: '',
                     soapSubjective: '',
                     soapObjective: '',
                     soapAssessment: '',
@@ -2996,18 +3057,25 @@ export function AdminDashboardPage({
             {showSoapForm && (
               <form
                 onSubmit={handleAdminSaveSoap}
-                className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4"
+                className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-4"
               >
+                <h3 className="text-sm font-extrabold text-slate-800">
+                  {editingSoapId
+                    ? 'Edit Dokumen Rekam Medis SOAP'
+                    : 'Formulir Dokumentasi Klinis SOAP Baru'}
+                </h3>
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">
+                    <label htmlFor="admin-soap-therapist" className="block text-xs font-bold text-slate-700">
                       Terapis Pemeriksa *
                     </label>
                     <select
+                      id="admin-soap-therapist"
                       required
                       value={soapForm.therapistId || therapists[0]?.id || ''}
                       onChange={(e) => setSoapForm((p) => ({ ...p, therapistId: e.target.value }))}
-                      className="w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     >
                       {therapists.map((t) => (
                         <option key={t.id} value={t.id}>
@@ -3016,139 +3084,320 @@ export function AdminDashboardPage({
                       ))}
                     </select>
                   </div>
-                  <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">Nama Pasien *</label>
-                    <input
-                      type="text"
-                      required
-                      value={soapForm.patientName}
-                      onChange={(e) => setSoapForm((p) => ({ ...p, patientName: e.target.value }))}
-                      className="w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300"
-                    />
+
+                  <div className="space-y-1 sm:col-span-2">
+                    <label htmlFor="admin-soap-patient" className="block text-xs font-bold text-slate-700">
+                      Nama Pasien *
+                    </label>
+                    <div className="flex gap-2">
+                      <input
+                        id="admin-soap-patient"
+                        type="text"
+                        required
+                        maxLength={120}
+                        value={soapForm.patientName}
+                        onChange={(e) => setSoapForm((p) => ({ ...p, patientName: e.target.value }))}
+                        placeholder="Ketik nama pasien atau pilih dari daftar..."
+                        className="flex-1 px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                      />
+                      {patients.length > 0 && (
+                        <select
+                          aria-label="Pilih dari daftar pasien"
+                          value={soapForm.patientId}
+                          onChange={(e) => {
+                            const chosen = patients.find((pt) => pt.id === e.target.value);
+                            if (chosen) {
+                              const prevCount = medicalRecords.filter(
+                                (r) =>
+                                  String(r.patient_name || '').trim().toLowerCase() ===
+                                  String(chosen.full_name || '').trim().toLowerCase()
+                              ).length;
+                              setSoapForm((p) => ({
+                                ...p,
+                                patientId: chosen.id,
+                                patientName: chosen.full_name,
+                                therapistId: chosen.therapist_id || p.therapistId,
+                                serviceName: chosen.service_name || p.serviceName,
+                                sessionNumber: p.bookingId ? p.sessionNumber : prevCount + 1,
+                              }));
+                            } else {
+                              setSoapForm((p) => ({ ...p, patientId: '' }));
+                            }
+                          }}
+                          className="w-40 px-2.5 py-2.5 min-h-[44px] text-xs rounded-xl bg-white border border-slate-300"
+                        >
+                          <option value="">Pilih Pasien...</option>
+                          {patients.map((pt) => (
+                            <option key={pt.id} value={pt.id}>
+                              {pt.full_name}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
                   </div>
+
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">Tanggal Sesi *</label>
+                    <label htmlFor="admin-soap-date" className="block text-xs font-bold text-slate-700">
+                      Tanggal Sesi *
+                    </label>
                     <input
+                      id="admin-soap-date"
                       type="date"
                       required
                       value={soapForm.sessionDate}
                       onChange={(e) => setSoapForm((p) => ({ ...p, sessionDate: e.target.value }))}
-                      className="w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">
-                      Sesi Ke- &amp; VAS ({soapForm.painScale}/10)
+                    <label htmlFor="admin-soap-num" className="block text-xs font-bold text-slate-700">
+                      Sesi Ke- <span className="text-[11px] font-normal text-slate-500">(0 jika Sekali Datang)</span>
                     </label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <input
-                        type="number"
-                        min={1}
-                        value={soapForm.sessionNumber}
-                        onChange={(e) =>
-                          setSoapForm((p) => ({ ...p, sessionNumber: e.target.value }))
-                        }
-                        className="w-full px-3 py-2.5 text-sm font-mono rounded-xl bg-white border border-slate-300"
-                      />
-                      <input
-                        type="number"
-                        min={0}
-                        max={10}
-                        value={soapForm.painScale}
-                        onChange={(e) =>
-                          setSoapForm((p) => ({ ...p, painScale: Number(e.target.value) }))
-                        }
-                        className="w-full px-3 py-2.5 text-sm font-mono rounded-xl bg-white border border-slate-300"
-                      />
-                    </div>
+                    <input
+                      id="admin-soap-num"
+                      type="number"
+                      min={0}
+                      max={500}
+                      value={soapForm.sessionNumber}
+                      onChange={(e) =>
+                        setSoapForm((p) => ({ ...p, sessionNumber: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                    />
                   </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="admin-soap-srv" className="block text-xs font-bold text-slate-700">
+                      Kategori Layanan *
+                    </label>
+                    <select
+                      id="admin-soap-srv"
+                      value={soapForm.serviceName}
+                      onChange={(e) => setSoapForm((p) => ({ ...p, serviceName: e.target.value }))}
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                    >
+                      {SERVICES.map((s) => (
+                        <option key={s.id} value={s.name}>
+                          {s.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="admin-soap-vas" className="block text-xs font-bold text-slate-700">
+                      Skala Nyeri VAS / NRS (0–10): <strong>{soapForm.painScale}/10</strong>
+                    </label>
+                    <input
+                      id="admin-soap-vas"
+                      type="range"
+                      min={0}
+                      max={10}
+                      value={soapForm.painScale}
+                      onChange={(e) =>
+                        setSoapForm((p) => ({ ...p, painScale: Number(e.target.value) }))
+                      }
+                      className="w-full accent-[#34b086] h-10 cursor-pointer"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="admin-soap-vital" className="block text-xs font-bold text-slate-700">
+                      Tanda Vital (TD / HR / SpO2)
+                    </label>
+                    <input
+                      id="admin-soap-vital"
+                      type="text"
+                      maxLength={200}
+                      value={soapForm.vitalNotes}
+                      onChange={(e) => setSoapForm((p) => ({ ...p, vitalNotes: e.target.value }))}
+                      placeholder="Contoh: TD 120/80 mmHg, HR 76x/m, SpO2 99%"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="admin-soap-supporting" className="block text-xs font-bold text-slate-700">
+                    Hasil Pemeriksaan Penunjang (MRI / Rontgen / EMG / CT-Scan / Lab)
+                  </label>
+                  <input
+                    id="admin-soap-supporting"
+                    type="text"
+                    maxLength={250}
+                    value={soapForm.supportingExam}
+                    onChange={(e) =>
+                      setSoapForm((p) => ({ ...p, supportingExam: e.target.value }))
+                    }
+                    placeholder="Contoh: MRI Lumbal L4-L5 HNP ringan, Rontgen Genu normal (Opsional)"
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">
-                      S — Subjective *
+                    <label htmlFor="admin-soap-s" className="block text-xs font-bold text-slate-700">
+                      S — Subjective (Keluhan &amp; Anamnesis) *
                     </label>
                     <textarea
-                      rows={2}
+                      id="admin-soap-s"
+                      rows={3}
                       required
+                      maxLength={1800}
                       value={soapForm.soapSubjective}
                       onChange={(e) =>
                         setSoapForm((p) => ({ ...p, soapSubjective: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm rounded-xl bg-white border border-slate-300"
+                      placeholder="Keluhan pasien, lokasi & sifat nyeri, faktor pemberat/peringan..."
+                      className="w-full px-3.5 py-2 text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
+
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">
-                      O — Objective *
+                    <label htmlFor="admin-soap-o" className="block text-xs font-bold text-slate-700">
+                      O — Objective (Pemeriksaan Fisik, ROM, MMT, Tes Khusus) *
                     </label>
                     <textarea
-                      rows={2}
+                      id="admin-soap-o"
+                      rows={3}
                       required
+                      maxLength={1800}
                       value={soapForm.soapObjective}
                       onChange={(e) =>
                         setSoapForm((p) => ({ ...p, soapObjective: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm rounded-xl bg-white border border-slate-300"
+                      placeholder="Inspeksi postur, palpasi spasme, keterbatasan LGS/ROM, nilai MMT, tes spesifik..."
+                      className="w-full px-3.5 py-2 text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
+
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">
-                      A — Assessment *
+                    <label htmlFor="admin-soap-a" className="block text-xs font-bold text-slate-700">
+                      A — Assessment (Diagnosa Fisioterapi / ICF) *
                     </label>
                     <textarea
-                      rows={2}
+                      id="admin-soap-a"
+                      rows={3}
                       required
+                      maxLength={1800}
                       value={soapForm.soapAssessment}
                       onChange={(e) =>
                         setSoapForm((p) => ({ ...p, soapAssessment: e.target.value }))
                       }
-                      className="w-full px-3 py-2 text-sm rounded-xl bg-white border border-slate-300"
+                      placeholder="Impairment, functional limitation, dan diagnosa fungsional fisioterapi..."
+                      className="w-full px-3.5 py-2 text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
+
                   <div className="space-y-1">
-                    <label className="block text-xs font-bold text-slate-700">
-                      P — Plan &amp; Intervensi *
+                    <label htmlFor="admin-soap-p" className="block text-xs font-bold text-slate-700">
+                      P — Plan &amp; Intervensi Fisioterapi *
                     </label>
                     <textarea
-                      rows={2}
+                      id="admin-soap-p"
+                      rows={3}
                       required
+                      maxLength={1800}
                       value={soapForm.soapPlan}
                       onChange={(e) => setSoapForm((p) => ({ ...p, soapPlan: e.target.value }))}
-                      className="w-full px-3 py-2 text-sm rounded-xl bg-white border border-slate-300"
+                      placeholder="Terapi manual, latihan terapeutik, modalitas, dosis latihan, dan evaluasi pasca-sesi..."
+                      className="w-full px-3.5 py-2 text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
                 </div>
 
-                <div className="flex justify-end gap-2">
+                <div className="space-y-1">
+                  <label htmlFor="admin-soap-hep" className="block text-xs font-bold text-slate-700">
+                    Edukasi &amp; Catatan Latihan Mandiri di Rumah (Opsional)
+                  </label>
+                  <textarea
+                    id="admin-soap-hep"
+                    rows={2}
+                    maxLength={1200}
+                    value={soapForm.homeProgram}
+                    onChange={(e) => setSoapForm((p) => ({ ...p, homeProgram: e.target.value }))}
+                    placeholder="Instruksi ergonomi atau latihan ringan di rumah beserta dosis repetisi..."
+                    className="w-full px-3.5 py-2 text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2.5 pt-1">
                   <button
                     type="button"
-                    onClick={() => setShowSoapForm(false)}
-                    className="px-4 py-2 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-600 cursor-pointer"
+                    onClick={() => {
+                      setShowSoapForm(false);
+                      setEditingSoapId(null);
+                    }}
+                    className="px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-bold cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
                     disabled={savingSoap}
-                    className="px-5 py-2 rounded-xl bg-[#34b086] text-white text-xs font-bold cursor-pointer"
+                    className="px-5 py-2.5 rounded-xl bg-[#34b086] hover:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
                   >
-                    {savingSoap ? 'Menyimpan...' : 'Simpan SOAP'}
+                    {savingSoap ? 'Menyimpan...' : 'Simpan Rekam Medis SOAP'}
                   </button>
                 </div>
               </form>
             )}
 
-            <div className="relative max-w-md">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-              <input
-                type="search"
-                value={soapSearch}
-                onChange={(e) => setSoapSearch(e.target.value)}
-                placeholder="Cari pasien, layanan, atau diagnosa SOAP..."
-                className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
-              />
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={soapSearch}
+                  onChange={(e) => setSoapSearch(e.target.value)}
+                  placeholder="Cari pasien, layanan, atau diagnosa SOAP..."
+                  className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+                />
+              </div>
+
+              {scopedSoapRecords.length > 0 && (() => {
+                const selectedVisibleRecords = scopedSoapRecords.filter((r) =>
+                  selectedSoapIds.includes(r.id)
+                );
+                const allVisibleSelected =
+                  scopedSoapRecords.length > 0 &&
+                  selectedVisibleRecords.length === scopedSoapRecords.length;
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleToggleSelectAllSoap}
+                      className="px-3 py-2 min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                    >
+                      {allVisibleSelected ? 'Batal Pilih Semua' : 'Pilih Semua Sesi'}
+                    </button>
+
+                    {selectedVisibleRecords.length > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDownloadAdminSoapPdf(selectedVisibleRecords)}
+                        className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Download Terpilih ({selectedVisibleRecords.length} Sesi)</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => handleDownloadAdminSoapPdf(scopedSoapRecords)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-[38px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 text-white text-xs font-bold shadow-xs cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Download Semua (PDF Batch)</span>
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             {scopedSoapRecords.length === 0 ? (
@@ -3160,14 +3409,33 @@ export function AdminDashboardPage({
                 {scopedSoapRecords.map((rec) => {
                   const author = therapistMap.get(rec.therapist_id);
                   const isPackageRec = isMedicalRecordInPackage(rec, bookings);
+                  const isChecked = selectedSoapIds.includes(rec.id);
                   return (
                     <div
                       key={rec.id}
-                      className="p-5 rounded-2xl bg-slate-50/80 border border-slate-200/80 space-y-3.5"
+                      className={`p-5 rounded-2xl border space-y-3.5 transition-colors ${
+                        isChecked
+                          ? 'bg-emerald-50/40 border-emerald-300'
+                          : 'bg-slate-50/80 border-slate-200/80'
+                      }`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
+                            <label className="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                              <input
+                                type="checkbox"
+                                checked={isChecked}
+                                onChange={() => handleToggleSelectSoap(rec.id)}
+                                aria-label={
+                                  isPackageRec
+                                    ? `Pilih Sesi Ke-${rec.session_number} ${rec.patient_name} untuk batch PDF`
+                                    : `Pilih catatan ${rec.patient_name} ${formatDateID(rec.session_date)} untuk batch PDF`
+                                }
+                                className="w-4 h-4 accent-[#34b086] rounded cursor-pointer"
+                              />
+                              <span className="sr-only">Pilih untuk batch</span>
+                            </label>
                             {isPackageRec && (
                               <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
                                 Sesi Ke-{rec.session_number}
@@ -3192,7 +3460,7 @@ export function AdminDashboardPage({
                           </p>
                         </div>
 
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -3203,10 +3471,41 @@ export function AdminDashboardPage({
                                 isPackageRec
                               )
                             }
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
                           >
                             <Printer className="w-3.5 h-3.5 text-[#34b086]" />
-                            <span>PDF</span>
+                            <span>Cetak</span>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                const tName = author?.full_name || 'Mitra Fisioterapis';
+                                const tStr = author?.str_number || '';
+                                const fileName = await downloadCustomerProgressPdf({
+                                  records: [
+                                    {
+                                      ...rec,
+                                      _isPackage: isPackageRec,
+                                      _therapistName: tName,
+                                      _strNumber: tStr,
+                                    },
+                                  ],
+                                  patientName: rec.patient_name || 'Pasien Kinetra',
+                                  serviceName: rec.service_name || 'Fisioterapi Homecare',
+                                  therapistName: tName,
+                                  strNumber: tStr,
+                                });
+                                if (onNotify) onNotify(`File PDF berhasil diunduh: ${fileName}`);
+                              } catch (err) {
+                                setActionError(err.message || 'Gagal mengunduh PDF SOAP.');
+                              }
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-xs font-bold text-teal-800 cursor-pointer"
+                          >
+                            <Download className="w-3.5 h-3.5 text-[#34b086]" />
+                            <span>Download PDF</span>
                           </button>
 
                           <button
@@ -3219,10 +3518,11 @@ export function AdminDashboardPage({
                                 bookingId: rec.booking_id || '',
                                 patientName: rec.patient_name || '',
                                 sessionDate: rec.session_date || getTodayISO(),
-                                sessionNumber: rec.session_number || 1,
+                                sessionNumber: rec.session_number ?? 0,
                                 serviceName: rec.service_name || SERVICES[0].name,
                                 painScale: rec.pain_scale ?? 5,
                                 vitalNotes: rec.vital_notes || '',
+                                supportingExam: rec.supporting_exam || '',
                                 soapSubjective: rec.soap_subjective || '',
                                 soapObjective: rec.soap_objective || '',
                                 soapAssessment: rec.soap_assessment || '',
@@ -3268,6 +3568,22 @@ export function AdminDashboardPage({
                       </div>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                        <div className="p-3.5 rounded-xl bg-white border border-slate-200/70 space-y-1">
+                          <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                            Tanda Vital (TD / HR / SpO2)
+                          </strong>
+                          <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                            {rec.vital_notes || '-'}
+                          </p>
+                        </div>
+                        <div className="p-3.5 rounded-xl bg-white border border-slate-200/70 space-y-1">
+                          <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
+                            Hasil Pemeriksaan Penunjang
+                          </strong>
+                          <p className="text-slate-700 leading-relaxed whitespace-pre-line">
+                            {rec.supporting_exam || '-'}
+                          </p>
+                        </div>
                         <div className="p-3 rounded-xl bg-white border border-slate-200/70">
                           <strong className="text-teal-700 block text-[10px] uppercase">
                             S — Subjective
@@ -3301,6 +3617,15 @@ export function AdminDashboardPage({
                           </p>
                         </div>
                       </div>
+
+                      {rec.home_program && (
+                        <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200/80 text-xs space-y-1">
+                          <strong className="text-teal-800 block text-[10px] uppercase">
+                            Edukasi &amp; Latihan Mandiri di Rumah
+                          </strong>
+                          <p className="text-slate-700 whitespace-pre-line">{rec.home_program}</p>
+                        </div>
+                      )}
                     </div>
                   );
                 })}

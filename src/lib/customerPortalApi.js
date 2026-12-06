@@ -57,9 +57,7 @@ export async function fetchCustomerPortalBundle(customerId) {
       .order('updated_at', { ascending: false }),
     client
       .from('medical_records')
-      .select(
-        'id, patient_id, booking_id, patient_name, session_date, session_number, service_name, pain_scale, soap_assessment, soap_plan, home_program, created_at'
-      )
+      .select('*')
       .order('session_date', { ascending: false })
       .order('created_at', { ascending: false }),
   ]);

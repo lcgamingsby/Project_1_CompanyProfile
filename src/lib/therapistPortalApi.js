@@ -12,7 +12,6 @@ import {
   broadcastRowChange,
   markLocalMutation,
 } from './globalRealtimeHub';
-import { THERAPISTS } from '../data/siteData';
 
 function ensureClient() {
   if (!isSupabaseConfigured || !supabase) {
@@ -417,6 +416,11 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
   const patientName = assertSafeDatabaseText('Nama Pasien', form.patientName, 120);
   const serviceName = assertSafeDatabaseText('Layanan', form.serviceName, 140);
   const vitalNotes = assertSafeDatabaseText('Tanda Vital / Catatan Awal', form.vitalNotes || '', 250);
+  const supportingExam = assertSafeDatabaseText(
+    'Hasil Pemeriksaan Penunjang',
+    form.supportingExam || '',
+    250
+  );
   const subjective = assertSafeDatabaseText('Subjective (S)', form.soapSubjective, 1800);
   const objective = assertSafeDatabaseText('Objective (O)', form.soapObjective, 1800);
   const assessment = assertSafeDatabaseText('Assessment (A)', form.soapAssessment, 1800);
@@ -446,6 +450,7 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
     service_name: serviceName,
     pain_scale: parsedPain,
     vital_notes: vitalNotes,
+    supporting_exam: supportingExam,
     soap_subjective: subjective,
     soap_objective: objective,
     soap_assessment: assessment,
@@ -461,6 +466,11 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
 
   if (error) {
     if (isMissingTableOrColumnError(error)) {
+      if (/supporting_exam/i.test(String(error.message || ''))) {
+        throw new Error(
+          'Kolom supporting_exam pada tabel medical_records belum aktif di Supabase. Jalankan SQL migrasi kolom supporting_exam terlebih dahulu.'
+        );
+      }
       throw new Error('Tabel medical_records belum aktif di Supabase. Jalankan file supabase/schema.sql di SQL Editor terlebih dahulu.');
     }
     throw new Error(error.message || 'Gagal menyimpan rekam medis SOAP.');
@@ -533,39 +543,6 @@ export async function saveTherapistAvailability(therapistId, form, currentTherap
       throw new Error('Tabel therapist_availability belum aktif di Supabase. Jalankan file supabase/schema.sql di SQL Editor terlebih dahulu.');
     }
     throw new Error(error.message || 'Gagal menyimpan pengaturan jam praktik.');
-  }
-
-  if (isTsaniodiIdentity(currentTherapistName)) {
-    const { data: existingCv } = await client
-      .from('therapist_cvs')
-      .select('therapist_id')
-      .eq('therapist_id', therapistId)
-      .maybeSingle();
-    if (!existingCv && THERAPISTS[0]) {
-      const seed = THERAPISTS[0];
-      await client.from('therapist_cvs').upsert(
-        {
-          therapist_id: therapistId,
-          slug: seed.slug,
-          display_name: seed.name,
-          str_number: seed.strNumber,
-          role: seed.role,
-          specialty_label: seed.specialtyLabel,
-          gender: seed.gender,
-          experience_years: seed.experienceYears,
-          price: seed.price,
-          location: coverageArea || seed.location,
-          image_url: seed.imageUrl,
-          summary: seed.summary,
-          education: seed.education,
-          career: seed.career,
-          certifications: seed.certifications,
-          clinical_focus: seed.clinicalFocus,
-          is_published: true,
-        },
-        { onConflict: 'therapist_id' }
-      );
-    }
   }
 
   broadcastCrossTabPing('therapist_availability');
@@ -681,14 +658,7 @@ export function subscribePortalRealtime(therapistId, onDataChange, onRealtimeNot
 
 const ORDERED_DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
 
-export function isTsaniodiIdentity(nameOrSlug) {
-  return /tsaniodi/i.test(String(nameOrSlug || ''));
-}
-
 export function slugifyTherapistName(name, therapistId = '') {
-  if (isTsaniodiIdentity(name)) {
-    return 'ftr-tsaniodi-fatra-nur-arintra';
-  }
   const base = String(name || '')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -786,26 +756,6 @@ export function buildInitialCvFormState(profile, existingCv) {
   }
 
   const candidateName = profile?.full_name || profile?.fullName || '';
-  if (isTsaniodiIdentity(candidateName) && THERAPISTS[0]) {
-    const seed = THERAPISTS[0];
-    return {
-      displayName: candidateName || seed.name,
-      strNumber: profile?.str_number || profile?.strNumber || seed.strNumber,
-      role: seed.role,
-      specialtyLabel: seed.specialtyLabel,
-      gender: seed.gender,
-      experienceYears: seed.experienceYears,
-      price: seed.price,
-      location: seed.location,
-      imageUrl: seed.imageUrl,
-      summary: seed.summary,
-      education: seed.education.map((item) => ({ ...item })),
-      career: seed.career.map((item) => ({ ...item })),
-      certifications: [...seed.certifications],
-      clinicalFocus: [...seed.clinicalFocus],
-      isPublished: true,
-    };
-  }
 
   return {
     displayName: candidateName,
@@ -912,7 +862,7 @@ export async function saveTherapistCv(therapistId, form) {
     experience_years: parsedExp,
     price: parsedPrice,
     location,
-    image_url: safeImage || (isTsaniodiIdentity(displayName) ? '/potrait_odi.png' : ''),
+    image_url: safeImage || '',
     summary,
     education: cleanEducation,
     career: cleanCareer,
@@ -943,9 +893,7 @@ export async function saveTherapistCv(therapistId, form) {
 function mapDbCvRowToPublicTherapist(row, availMap) {
   const avail = availMap.get(row.therapist_id) || null;
   const scheduleInfo = formatPracticeScheduleSummary(avail);
-  const fallbackImg = isTsaniodiIdentity(row.display_name)
-    ? '/potrait_odi.png'
-    : buildAvatarFallbackDataUrl(row.display_name);
+  const fallbackImg = buildAvatarFallbackDataUrl(row.display_name);
 
   let safeRowImage = '';
   if (row.image_url) {
@@ -983,18 +931,8 @@ function mapDbCvRowToPublicTherapist(row, availMap) {
 }
 
 export async function fetchPublicTherapistsDirectory() {
-  const seedTsaniodi = THERAPISTS[0]
-    ? {
-      ...THERAPISTS[0],
-      daysLabel: 'Senin – Sabtu',
-      hoursLabel: '09:00 – 19:00 WIB',
-      availabilityStatus: 'available',
-      availabilityNotes: '',
-    }
-    : null;
-
   if (!isSupabaseConfigured || !supabase) {
-    return seedTsaniodi ? [seedTsaniodi] : [];
+    return [];
   }
 
   try {
@@ -1008,7 +946,7 @@ export async function fetchPublicTherapistsDirectory() {
     ]);
 
     if (cvsRes.error) {
-      return seedTsaniodi ? [seedTsaniodi] : [];
+      return [];
     }
 
     const availMap = new Map();
@@ -1016,26 +954,15 @@ export async function fetchPublicTherapistsDirectory() {
       availMap.set(a.therapist_id, a);
     });
 
-    const dbTherapists = (cvsRes.data || [])
+    return (cvsRes.data || [])
       .filter(
         (r) =>
           String(r.display_name || '').trim().length >= 2 &&
           String(r.str_number || '').trim().length >= 3
       )
       .map((row) => mapDbCvRowToPublicTherapist(row, availMap));
-
-    const tsaniodiInDb = dbTherapists.find(
-      (t) => t.slug === 'ftr-tsaniodi-fatra-nur-arintra' || isTsaniodiIdentity(t.name)
-    );
-    const otherDbTherapists = dbTherapists.filter((t) => t !== tsaniodiInDb);
-
-    if (tsaniodiInDb) {
-      return [tsaniodiInDb, ...otherDbTherapists];
-    }
-
-    return seedTsaniodi ? [seedTsaniodi, ...otherDbTherapists] : otherDbTherapists;
   } catch {
-    return seedTsaniodi ? [seedTsaniodi] : [];
+    return [];
   }
 }
 

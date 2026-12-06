@@ -1,5 +1,48 @@
 import { jsPDF } from 'jspdf';
 
+let cachedLogoData = null;
+let cachedLogoPromise = null;
+
+function loadWebIconDataUrl() {
+  if (cachedLogoData) return Promise.resolve(cachedLogoData);
+  if (cachedLogoPromise) return cachedLogoPromise;
+  if (typeof window === 'undefined' || typeof Image === 'undefined') {
+    return Promise.resolve(null);
+  }
+
+  cachedLogoPromise = new Promise((resolve) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || 256;
+        const h = img.naturalHeight || 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        cachedLogoData = {
+          dataUrl: canvas.toDataURL('image/png'),
+          width: w,
+          height: h,
+        };
+        resolve(cachedLogoData);
+      } catch {
+        resolve(null);
+      }
+    };
+    img.onerror = () => resolve(null);
+    img.src = `${window.location.origin}/icon.png`;
+  });
+
+  return cachedLogoPromise;
+}
+
 function cleanPdfText(value) {
   return String(value ?? '-')
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
@@ -7,11 +50,13 @@ function cleanPdfText(value) {
 }
 
 function slugifyFilePart(value) {
-  return String(value || 'pasien')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 40) || 'pasien';
+  return (
+    String(value || 'pasien')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, 40) || 'pasien'
+  );
 }
 
 function formatDateIdSafe(isoStr) {
@@ -26,12 +71,13 @@ function formatDateIdSafe(isoStr) {
   }).format(d);
 }
 
-export function downloadCustomerProgressPdf({
+export async function downloadCustomerProgressPdf({
   records,
   patientName = 'Pasien Kinetra',
   serviceName = 'Fisioterapi Homecare',
-  therapistName = 'Tim Fisioterapis Kinetra',
-  programStatusLabel = '-',
+  therapistName = 'Mitra Fisioterapis',
+  strNumber = '',
+  programStatusLabel = '',
 }) {
   const list = Array.isArray(records) ? [...records] : [];
   if (list.length === 0) {
@@ -39,10 +85,22 @@ export function downloadCustomerProgressPdf({
   }
 
   list.sort((a, b) => {
-    const numDiff = Number(a.session_number || 1) - Number(b.session_number || 1);
+    const numDiff = Number(a.session_number ?? 0) - Number(b.session_number ?? 0);
     if (numDiff !== 0) return numDiff;
     return String(a.session_date || '').localeCompare(String(b.session_date || ''));
   });
+
+  const firstRec = list[0];
+  const resolvedPatientName =
+    list.length === 1 && firstRec?.patient_name ? firstRec.patient_name : patientName;
+  const resolvedServiceName =
+    list.length === 1 && firstRec?.service_name ? firstRec.service_name : serviceName;
+  const resolvedTherapistName =
+    list.length === 1 && firstRec?._therapistName ? firstRec._therapistName : therapistName;
+  const resolvedStrNumber =
+    list.length === 1 && firstRec?._strNumber !== undefined ? firstRec._strNumber : strNumber;
+
+  const logoAsset = await loadWebIconDataUrl();
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -61,22 +119,49 @@ export function downloadCustomerProgressPdf({
 
   doc.setFillColor(15, 118, 110);
   doc.roundedRect(marginX, y, contentWidth, 22, 3, 3, 'F');
+
+  let titleStartX = marginX + 5;
+  if (logoAsset?.dataUrl) {
+    const boxSize = 15;
+    const boxX = marginX + 4;
+    const boxY = y + 3.5;
+    doc.setFillColor(255, 255, 255);
+    doc.roundedRect(boxX, boxY, boxSize, boxSize, 2.2, 2.2, 'F');
+
+    const pad = 1.3;
+    const maxDim = boxSize - pad * 2;
+    const ratio = logoAsset.width / Math.max(1, logoAsset.height);
+    let drawW = maxDim;
+    let drawH = maxDim / ratio;
+    if (drawH > maxDim) {
+      drawH = maxDim;
+      drawW = maxDim * ratio;
+    }
+    const imgX = boxX + (boxSize - drawW) / 2;
+    const imgY = boxY + (boxSize - drawH) / 2;
+    doc.addImage(logoAsset.dataUrl, 'PNG', imgX, imgY, drawW, drawH);
+    titleStartX = boxX + boxSize + 4;
+  }
+
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(14);
-  doc.text('KINETRA PHYSIOTHERAPY', marginX + 5, y + 9);
+  doc.text('KINETRA PHYSIOTHERAPY', titleStartX, y + 9.5);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.text(
-    'Laporan Progres Pemulihan & Panduan Latihan Mandiri (Home Exercise Program)',
-    marginX + 5,
-    y + 15.5
+    'Dokumen Rekam Medis Fisioterapi Homecare (SOAP)',
+    titleStartX,
+    y + 15.8
   );
   y += 28;
 
+  const showProgramStatus = Boolean(programStatusLabel && programStatusLabel !== '-');
+  const metaBoxHeight = showProgramStatus ? 29 : 23.5;
+
   doc.setFillColor(248, 250, 252);
   doc.setDrawColor(226, 232, 240);
-  doc.roundedRect(marginX, y, contentWidth, 24, 2.5, 2.5, 'FD');
+  doc.roundedRect(marginX, y, contentWidth, metaBoxHeight, 2.5, 2.5, 'FD');
   doc.setTextColor(15, 23, 42);
   doc.setFontSize(9);
 
@@ -89,36 +174,55 @@ export function downloadCustomerProgressPdf({
   doc.setFont('helvetica', 'bold');
   doc.text('Nama Pasien:', marginX + 4, y + 6.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(cleanPdfText(patientName).slice(0, 42), marginX + 28, y + 6.5);
+  doc.text(cleanPdfText(resolvedPatientName).slice(0, 40), marginX + 28, y + 6.5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Layanan:', marginX + contentWidth / 2, y + 6.5);
   doc.setFont('helvetica', 'normal');
-  doc.text(cleanPdfText(serviceName).slice(0, 38), marginX + contentWidth / 2 + 18, y + 6.5);
+  doc.text(cleanPdfText(resolvedServiceName).slice(0, 36), marginX + contentWidth / 2 + 17, y + 6.5);
 
   doc.setFont('helvetica', 'bold');
   doc.text('Fisioterapis:', marginX + 4, y + 13);
   doc.setFont('helvetica', 'normal');
-  doc.text(cleanPdfText(therapistName).slice(0, 42), marginX + 28, y + 13);
+  const therapistLine = resolvedStrNumber
+    ? `${cleanPdfText(resolvedTherapistName)} (STR: ${cleanPdfText(resolvedStrNumber)})`
+    : cleanPdfText(resolvedTherapistName);
+  doc.text(therapistLine.slice(0, 44), marginX + 28, y + 13);
 
   doc.setFont('helvetica', 'bold');
-  doc.text('Status Program:', marginX + contentWidth / 2, y + 13);
-  doc.setFont('helvetica', 'normal');
-  doc.text(cleanPdfText(programStatusLabel).slice(0, 34), marginX + contentWidth / 2 + 27, y + 13);
-
-  doc.setFont('helvetica', 'bold');
-  doc.text('Cakupan Dokumen:', marginX + 4, y + 19.5);
+  doc.text('Cakupan:', marginX + contentWidth / 2, y + 13);
   doc.setFont('helvetica', 'normal');
   const scopeLabel =
     list.length === 1
-      ? list[0]._isPackage
-        ? `Paket Sesi Ke-${list[0].session_number || 1} (${formatDateIdSafe(list[0].session_date)})`
-        : `Kunjungan ${formatDateIdSafe(list[0].session_date)}`
-      : `Batch ${list.length} Catatan Evaluasi (Dicetak: ${printedAt})`;
-  doc.text(scopeLabel, marginX + 36, y + 19.5);
-  y += 30;
+      ? firstRec._isPackage
+        ? `Paket Sesi Ke-${firstRec.session_number || 1} (${formatDateIdSafe(firstRec.session_date)})`
+        : `${formatDateIdSafe(firstRec.session_date)}`
+      : `Batch ${list.length} Catatan (${printedAt})`;
+  doc.text(scopeLabel.slice(0, 38), marginX + contentWidth / 2 + 17, y + 13);
 
-  const drawTextBlock = (label, rawBody, { bgRgb = null, borderRgb = [226, 232, 240], titleRgb = [15, 118, 110] } = {}) => {
+  if (showProgramStatus) {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Status Program:', marginX + 4, y + 19.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(cleanPdfText(programStatusLabel).slice(0, 50), marginX + 32, y + 19.5);
+    doc.setFont('helvetica', 'bold');
+    doc.text('Dicetak:', marginX + contentWidth / 2, y + 19.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(printedAt, marginX + contentWidth / 2 + 17, y + 19.5);
+  } else {
+    doc.setFont('helvetica', 'bold');
+    doc.text('Tanggal Cetak:', marginX + 4, y + 19.5);
+    doc.setFont('helvetica', 'normal');
+    doc.text(printedAt, marginX + 30, y + 19.5);
+  }
+
+  y += metaBoxHeight + 6;
+
+  const drawTextBlock = (
+    label,
+    rawBody,
+    { bgRgb = null, borderRgb = [226, 232, 240], titleRgb = [15, 118, 110] } = {}
+  ) => {
     const bodyText = cleanPdfText(rawBody || '-');
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(9.5);
@@ -151,7 +255,7 @@ export function downloadCustomerProgressPdf({
   };
 
   list.forEach((rec, idx) => {
-    ensureSpace(28);
+    ensureSpace(34);
 
     doc.setFillColor(240, 253, 250);
     doc.setDrawColor(153, 246, 228);
@@ -161,26 +265,42 @@ export function downloadCustomerProgressPdf({
     doc.setFontSize(10);
     doc.setTextColor(15, 118, 110);
     const sessionHeaderTitle = rec._isPackage
-      ? `Sesi Ke-${rec.session_number || 1}  •  ${formatDateIdSafe(rec.session_date)}`
-      : `Evaluasi & Latihan  •  ${formatDateIdSafe(rec.session_date)}`;
+      ? `Paket Sesi Ke-${rec.session_number || 1}  •  ${formatDateIdSafe(rec.session_date)}`
+      : `Rekam Medis SOAP  •  ${formatDateIdSafe(rec.session_date)}`;
     doc.text(sessionHeaderTitle, marginX + 4, y + 6.2);
 
     doc.setFontSize(9);
     doc.setTextColor(51, 65, 85);
     doc.text(
-      `Skala Nyeri (VAS): ${rec.pain_scale ?? '-'}/10`,
+      `Skala Nyeri (VAS/NRS): ${rec.pain_scale ?? '-'} / 10`,
       pageWidth - marginX - 4,
       y + 6.2,
       { align: 'right' }
     );
-    y += 12.5;
+    y += 12;
 
-    drawTextBlock('Evaluasi Fisioterapis (Assessment)', rec.soap_assessment);
-    drawTextBlock('Program & Intervensi Terapi (Plan)', rec.soap_plan);
+    if (list.length > 1) {
+      const recTherapist = rec._therapistName || resolvedTherapistName;
+      const recStr = rec._strNumber || resolvedStrNumber;
+      drawTextBlock(
+        'Informasi Sesi & Fisioterapis Pemeriksa',
+        `Pasien: ${cleanPdfText(rec.patient_name || resolvedPatientName)} | Layanan: ${cleanPdfText(rec.service_name || resolvedServiceName)} | Terapis: ${cleanPdfText(recTherapist)}${recStr ? ` (STR: ${cleanPdfText(recStr)})` : ''}`
+      );
+    }
+
+    drawTextBlock('Tanda Vital / Catatan Awal', rec.vital_notes || '-');
+    drawTextBlock(
+      'Hasil Pemeriksaan Penunjang (MRI / Rontgen / EMG / CT-Scan / Lab)',
+      rec.supporting_exam || '-'
+    );
+    drawTextBlock('S — Subjective (Keluhan & Anamnesis)', rec.soap_subjective || '-');
+    drawTextBlock('O — Objective (Pemeriksaan Fisik & Fungsional)', rec.soap_objective || '-');
+    drawTextBlock('A — Assessment (Diagnosa Fisioterapi)', rec.soap_assessment || '-');
+    drawTextBlock('P — Plan & Intervensi Terapi', rec.soap_plan || '-');
 
     if (rec.home_program) {
       drawTextBlock(
-        'Panduan Latihan Mandiri di Rumah (Home Exercise Program)',
+        'Edukasi & Program Latihan Mandiri di Rumah',
         rec.home_program,
         {
           bgRgb: [236, 253, 245],
@@ -202,7 +322,7 @@ export function downloadCustomerProgressPdf({
     doc.setFontSize(8);
     doc.setTextColor(100, 116, 139);
     doc.text(
-      'Dokumen resmi progres pasien — Kinetra Physiotherapy Surabaya',
+      'Dokumen medis resmi pasien — Kinetra Physiotherapy Surabaya',
       marginX,
       pageHeight - 9
     );
@@ -211,13 +331,13 @@ export function downloadCustomerProgressPdf({
     });
   }
 
-  const patientSlug = slugifyFilePart(patientName);
+  const patientSlug = slugifyFilePart(resolvedPatientName);
   const fileName =
     list.length === 1
-      ? list[0]._isPackage
-        ? `Kinetra-Progres-Sesi-${list[0].session_number || 1}-${patientSlug}.pdf`
-        : `Kinetra-Progres-${slugifyFilePart(list[0].session_date)}-${patientSlug}.pdf`
-      : `Kinetra-Progres-Batch-${list.length}-Catatan-${patientSlug}.pdf`;
+      ? firstRec._isPackage
+        ? `Kinetra-SOAP-Sesi-${firstRec.session_number || 1}-${patientSlug}.pdf`
+        : `Kinetra-SOAP-${slugifyFilePart(firstRec.session_date)}-${patientSlug}.pdf`
+      : `Kinetra-SOAP-Batch-${list.length}-Catatan-${patientSlug}.pdf`;
 
   doc.save(fileName);
   return fileName;
