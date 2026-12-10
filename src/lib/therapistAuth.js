@@ -693,8 +693,12 @@ export function subscribeTherapistSession(callback) {
   }
 
   const { data } = supabase.auth.onAuthStateChange(async (event, session) => {
-    if (event === 'SIGNED_OUT' || !session) {
+    if (event === 'SIGNED_OUT') {
       purgeAllAuthTokensAndSession();
+      callback(null);
+      return;
+    }
+    if (!session) {
       callback(null);
       return;
     }
