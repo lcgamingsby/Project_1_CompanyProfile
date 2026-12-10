@@ -188,7 +188,7 @@ dialog.top-layer-modal::backdrop {
 .Drawer-scroller {
   position: relative;
   display: grid;
-  grid-template-columns: var(--drawer-width) 100%;
+  grid-template-columns: 100% var(--drawer-width);
   overflow-x: scroll;
   overscroll-behavior: none;
   scrollbar-width: none;
@@ -205,9 +205,9 @@ dialog.top-layer-modal::backdrop {
   }
 }
 
-.Drawer-scroller::after {
+.Drawer-scroller::before {
   content: '';
-  scroll-snap-align: end;
+  scroll-snap-align: start;
   scroll-initial-target: nearest;
 }
 
@@ -218,9 +218,9 @@ dialog.top-layer-modal::backdrop {
   background: #ffffff;
   color: #0f172a;
   overflow-y: auto;
-  scroll-snap-align: start;
+  scroll-snap-align: end;
   scrollbar-width: none;
-  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
+  box-shadow: -12px 0 35px -12px rgb(0 0 0 / 0.25);
 }
 
 @supports (animation-timeline: scroll()) {
@@ -241,8 +241,8 @@ dialog.top-layer-modal::backdrop {
   }
 
   @keyframes fade-drawer-backdrop {
-    0% { --drawer-backdrop: 1; }
-    100% { --drawer-backdrop: 0; }
+    0% { --drawer-backdrop: 0; }
+    100% { --drawer-backdrop: 1; }
   }
 }
 

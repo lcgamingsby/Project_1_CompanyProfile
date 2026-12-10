@@ -27,7 +27,9 @@ import { BRAND, SERVICES } from '../data/siteData';
 import { MotionCard, ScrollStaggerGroup } from '../components/WordReveal';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
+import { SoapClinicalDisplay } from '../components/SoapClinicalDisplay';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
+import { useDashboardDrawer } from '../lib/dashboardDrawerContext';
 import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
 import {
   getAuthenticatorMfaStatus,
@@ -207,6 +209,11 @@ export function CustomerDashboardPage({
     [publicTherapists]
   );
 
+  const bookablePractitioners = useMemo(
+    () => availablePractitioners.filter((p) => p.availabilityStatus !== 'leave'),
+    [availablePractitioners]
+  );
+
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [savingBooking, setSavingBooking] = useState(false);
   const [confirmCancelId, setConfirmCancelId] = useState(null);
@@ -220,8 +227,8 @@ export function CustomerDashboardPage({
     patientAddress: '',
     serviceName: SERVICES[0].name,
     bookingType: 'single',
-    therapistId: resolvePractitionerUuid(availablePractitioners[0]),
-    practitionerName: availablePractitioners[0]?.name || '',
+    therapistId: resolvePractitionerUuid(bookablePractitioners[0]),
+    practitionerName: bookablePractitioners[0]?.name || '',
     bookingDate: getTomorrowISO(),
     bookingTime: '09:00',
     chiefComplaint: '',
@@ -234,6 +241,7 @@ export function CustomerDashboardPage({
   const [profileForm, setProfileForm] = useState({
     fullName: '',
     whatsapp: '',
+    birthDate: '',
     age: '',
     gender: 'Laki-laki',
     occupation: '',
@@ -263,18 +271,47 @@ export function CustomerDashboardPage({
         p.name.toLowerCase().includes(sel.split(',')[0].toLowerCase())
       );
 
+      if (matchedPrac?.availabilityStatus === 'leave') {
+        setActionError(
+          `${matchedPrac.name} sedang mengambil cuti/libur dan tidak dapat dipilih atau dipesan saat ini.`
+        );
+      }
+
+      const validMatchedPrac =
+        matchedPrac && matchedPrac.availabilityStatus !== 'leave' ? matchedPrac : null;
+
       setBookingForm((prev) => ({
         ...prev,
         ...(matchedService ? { serviceName: matchedService.name } : {}),
-        ...(matchedPrac
+        ...(validMatchedPrac
           ? {
-            practitionerName: matchedPrac.name,
-            therapistId: resolvePractitionerUuid(matchedPrac),
+            practitionerName: validMatchedPrac.name,
+            therapistId: resolvePractitionerUuid(validMatchedPrac),
           }
           : {}),
       }));
     }
-  }, [location.state, availablePractitioners]);
+  }, [location.state, availablePractitioners, setActionError]);
+
+  useEffect(() => {
+    setBookingForm((prev) => {
+      if (!prev.practitionerName) {
+        if (!bookablePractitioners[0]) return prev;
+        return {
+          ...prev,
+          practitionerName: bookablePractitioners[0].name,
+          therapistId: resolvePractitionerUuid(bookablePractitioners[0]),
+        };
+      }
+      const stillBookable = bookablePractitioners.some((p) => p.name === prev.practitionerName);
+      if (stillBookable) return prev;
+      return {
+        ...prev,
+        practitionerName: bookablePractitioners[0]?.name || '',
+        therapistId: resolvePractitionerUuid(bookablePractitioners[0]),
+      };
+    });
+  }, [bookablePractitioners]);
 
   const refreshMfaStatus = useCallback(async () => {
     const status = await getAuthenticatorMfaStatus();
@@ -282,9 +319,10 @@ export function CustomerDashboardPage({
   }, []);
 
   const syncFormsFromProfile = useCallback(
-    (prof, fallbackAuth) => {
+    (prof, fallbackAuth, forceOverwrite = false) => {
       const nameVal = prof?.full_name || fallbackAuth?.fullName || '';
       const waVal = prof?.whatsapp || fallbackAuth?.whatsapp || '';
+      const birthDateVal = prof?.birth_date || fallbackAuth?.birthDate || '';
       const ageVal = prof?.age && prof.age !== '-' ? prof.age : fallbackAuth?.age && fallbackAuth.age !== '-' ? fallbackAuth.age : '';
       const genderVal = prof?.gender || fallbackAuth?.gender || 'Laki-laki';
       const occVal = prof?.occupation && prof.occupation !== '-' ? prof.occupation : '';
@@ -294,6 +332,7 @@ export function CustomerDashboardPage({
       setProfileForm({
         fullName: nameVal,
         whatsapp: waVal,
+        birthDate: birthDateVal,
         age: ageVal,
         gender: genderVal,
         occupation: occVal,
@@ -303,17 +342,22 @@ export function CustomerDashboardPage({
 
       setBookingForm((prev) => ({
         ...prev,
-        patientName: prev.patientName || nameVal,
-        patientWhatsapp: prev.patientWhatsapp || waVal,
-        patientAge: prev.patientAge || ageVal,
+        patientName: forceOverwrite ? nameVal : prev.patientName || nameVal,
+        patientWhatsapp: forceOverwrite ? waVal : prev.patientWhatsapp || waVal,
+        patientBirthDate: forceOverwrite ? birthDateVal : prev.patientBirthDate || birthDateVal,
+        patientAge: forceOverwrite ? ageVal : prev.patientAge || ageVal,
         patientGender: genderVal,
-        patientOccupation: prev.patientOccupation || occVal,
-        patientAddress: prev.patientAddress || addrVal,
-        medicalHistory: prev.medicalHistory || notesVal,
-        practitionerName: prev.practitionerName || availablePractitioners[0]?.name || '',
+        patientOccupation: forceOverwrite ? occVal : prev.patientOccupation || occVal,
+        patientAddress: forceOverwrite ? addrVal : prev.patientAddress || addrVal,
+        medicalHistory: forceOverwrite ? notesVal : prev.medicalHistory || notesVal,
+        practitionerName: prev.practitionerName || bookablePractitioners[0]?.name || '',
+        therapistId:
+          prev.practitionerName
+            ? prev.therapistId
+            : resolvePractitionerUuid(bookablePractitioners[0]),
       }));
     },
-    [availablePractitioners]
+    [bookablePractitioners]
   );
 
   const loadCustomerData = useCallback(
@@ -454,6 +498,54 @@ export function CustomerDashboardPage({
     return () => unsub();
   }, [currentTherapist?.id, currentTherapist?.accountRole, loadCustomerData]);
 
+  const { setDrawerConfig } = useDashboardDrawer();
+  const drawerHandlersRef = useRef({});
+
+  useEffect(() => {
+    if (!currentTherapist?.id) return undefined;
+    setDrawerConfig({
+      roleLabel: 'Dashboard Pelanggan',
+      userName: customerProfile?.full_name || currentTherapist.fullName || '',
+      userEmail: currentTherapist.email || '',
+      showNotificationSound: true,
+      onNotify,
+      actions: [
+        {
+          id: 'forgot-password',
+          label: 'Lupa Password',
+          icon: KeyRound,
+          variant: 'emerald',
+          onClick: () => drawerHandlersRef.current.openForgotPassword?.(),
+        },
+        {
+          id: 'sync-data',
+          label: 'Sinkronkan Data',
+          icon: RefreshCw,
+          disabled: refreshing || loading,
+          spinning: refreshing,
+          onClick: () => drawerHandlersRef.current.syncData?.(),
+        },
+        {
+          id: 'logout',
+          label: 'Keluar Akun',
+          icon: LogOut,
+          variant: 'danger',
+          onClick: () => drawerHandlersRef.current.logout?.(),
+        },
+      ],
+    });
+    return () => setDrawerConfig(null);
+  }, [
+    currentTherapist?.id,
+    currentTherapist?.fullName,
+    currentTherapist?.email,
+    customerProfile?.full_name,
+    refreshing,
+    loading,
+    onNotify,
+    setDrawerConfig,
+  ]);
+
   if (!currentTherapist || currentTherapist.accountRole !== 'customer') {
     return null;
   }
@@ -490,15 +582,31 @@ export function CustomerDashboardPage({
     navigate('/login');
   };
 
+  drawerHandlersRef.current = {
+    openForgotPassword: () => {
+      selectTab('security');
+      setTimeout(() => forgotNewPwInputRef.current?.focus(), 80);
+    },
+    syncData: () => loadCustomerData(true),
+    logout: handleLogout,
+  };
+
   const handleCreateBooking = async (e) => {
     e.preventDefault();
     if (savingBooking) return;
     setSavingBooking(true);
     setActionError('');
     try {
-      const chosenName = bookingForm.practitionerName || availablePractitioners[0]?.name || '';
-      const matchedPrac =
-        availablePractitioners.find((p) => p.name === chosenName) || availablePractitioners[0];
+      const chosenName = bookingForm.practitionerName || bookablePractitioners[0]?.name || '';
+      const matchedPrac = availablePractitioners.find((p) => p.name === chosenName) || null;
+      if (!chosenName || !matchedPrac) {
+        throw new Error('Saat ini belum ada fisioterapis yang tersedia untuk dipesan.');
+      }
+      if (matchedPrac.availabilityStatus === 'leave') {
+        throw new Error(
+          `${matchedPrac.name} sedang mengambil cuti/libur dan tidak dapat dipilih atau dipesan saat ini.`
+        );
+      }
       const resolvedTherapistId = bookingForm.therapistId || resolvePractitionerUuid(matchedPrac);
 
       const created = await createCustomerPortalBooking(currentTherapist.id, {
@@ -632,12 +740,13 @@ export function CustomerDashboardPage({
         profileForm
       );
       setCustomerProfile(saved);
-      syncFormsFromProfile(saved, currentTherapist);
+      syncFormsFromProfile(saved, currentTherapist, true);
       if (onAuthUpdate) {
         onAuthUpdate({
           ...currentTherapist,
           fullName: saved.full_name,
           whatsapp: saved.whatsapp,
+          birthDate: saved.birth_date || '',
           age: saved.age,
           gender: saved.gender,
           occupation: saved.occupation,
@@ -746,42 +855,6 @@ export function CustomerDashboardPage({
                 >
                   <Plus className="w-4 h-4" aria-hidden="true" />
                   <span>Pesan Jadwal Baru</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    selectTab('security');
-                    setTimeout(() => forgotNewPwInputRef.current?.focus(), 80);
-                  }}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-emerald-200 bg-emerald-50/70 hover:bg-emerald-100/80 text-teal-900 text-xs font-bold cursor-pointer"
-                >
-                  <KeyRound className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
-                  <span>Lupa Password</span>
-                </button>
-
-                <NotificationSoundToggle onNotify={onNotify} />
-
-                <button
-                  type="button"
-                  onClick={() => loadCustomerData(true)}
-                  disabled={refreshing || loading}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
-                >
-                  <RefreshCw
-                    className={`w-4 h-4 text-[#34b086] ${refreshing ? 'animate-spin' : ''}`}
-                    aria-hidden="true"
-                  />
-                  <span>Sinkronkan</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-700 text-xs font-bold cursor-pointer"
-                >
-                  <LogOut className="w-4 h-4" aria-hidden="true" />
-                  <span>Keluar</span>
                 </button>
               </div>
             </div>
@@ -1050,10 +1123,12 @@ export function CustomerDashboardPage({
                     </label>
                     <select
                       id="cust-book-prac"
+                      required
                       value={bookingForm.practitionerName}
                       onChange={(e) => {
                         const nextName = e.target.value;
-                        const matched = availablePractitioners.find((p) => p.name === nextName);
+                        const matched = bookablePractitioners.find((p) => p.name === nextName);
+                        if (!matched) return;
                         setBookingForm((p) => ({
                           ...p,
                           practitionerName: nextName,
@@ -1062,12 +1137,27 @@ export function CustomerDashboardPage({
                       }}
                       className="w-full px-3.5 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
                     >
-                      {availablePractitioners.map((prac) => (
-                        <option key={prac.id || prac.name} value={prac.name}>
-                          {prac.name}
-                        </option>
-                      ))}
+                      {bookablePractitioners.length === 0 && (
+                        <option value="">Semua fisioterapis sedang cuti / libur</option>
+                      )}
+                      {availablePractitioners.map((prac) => {
+                        const isLeave = prac.availabilityStatus === 'leave';
+                        return (
+                          <option
+                            key={prac.id || prac.name}
+                            value={isLeave ? `__leave_${prac.id || prac.name}` : prac.name}
+                            disabled={isLeave}
+                          >
+                            {isLeave ? `${prac.name} (Sedang Cuti / Libur)` : prac.name}
+                          </option>
+                        );
+                      })}
                     </select>
+                    {bookablePractitioners.length === 0 && (
+                      <p className="text-[11px] font-semibold text-amber-700 pt-0.5">
+                        Seluruh mitra fisioterapis sedang cuti/libur saat ini.
+                      </p>
+                    )}
                   </div>
 
                   <div className="space-y-1 sm:col-span-2 lg:col-span-3">
@@ -1079,11 +1169,10 @@ export function CustomerDashboardPage({
                         type="button"
                         onClick={() => setBookingForm((p) => ({ ...p, bookingType: 'single' }))}
                         aria-pressed={bookingForm.bookingType === 'single'}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                          bookingForm.bookingType === 'single'
-                            ? 'bg-emerald-50/90 border-[#34b086] ring-2 ring-emerald-200/70'
-                            : 'bg-white border-slate-300 hover:border-slate-400'
-                        }`}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${bookingForm.bookingType === 'single'
+                          ? 'bg-emerald-50/90 border-[#34b086] ring-2 ring-emerald-200/70'
+                          : 'bg-white border-slate-300 hover:border-slate-400'
+                          }`}
                       >
                         <div className="text-xs sm:text-sm font-extrabold text-slate-800">
                           Sekali Datang (1 Sesi)
@@ -1097,11 +1186,10 @@ export function CustomerDashboardPage({
                         type="button"
                         onClick={() => setBookingForm((p) => ({ ...p, bookingType: 'package_6' }))}
                         aria-pressed={bookingForm.bookingType === 'package_6'}
-                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                          bookingForm.bookingType === 'package_6'
-                            ? 'bg-violet-50/90 border-violet-500 ring-2 ring-violet-200/70'
-                            : 'bg-white border-slate-300 hover:border-slate-400'
-                        }`}
+                        className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${bookingForm.bookingType === 'package_6'
+                          ? 'bg-violet-50/90 border-violet-500 ring-2 ring-violet-200/70'
+                          : 'bg-white border-slate-300 hover:border-slate-400'
+                          }`}
                       >
                         <div className="text-xs sm:text-sm font-extrabold text-violet-950">
                           Paket 6 Sesi (Program Terjadwal)
@@ -1224,8 +1312,8 @@ export function CustomerDashboardPage({
                   </button>
                   <button
                     type="submit"
-                    disabled={savingBooking}
-                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#34b086] hover:bg-[#2a9670] text-white text-xs font-bold cursor-pointer"
+                    disabled={savingBooking || bookablePractitioners.length === 0 || !bookingForm.practitionerName}
+                    className="px-5 py-2.5 min-h-[42px] rounded-xl bg-[#34b086] hover:bg-[#2a9670] disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold cursor-pointer"
                   >
                     {savingBooking ? 'Mengirim Pesanan...' : 'Kirim Pesanan Jadwal'}
                   </button>
@@ -1311,7 +1399,7 @@ export function CustomerDashboardPage({
                             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-teal-900 text-xs font-bold"
                           >
                             <MessageCircle className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-                            <span>Chat Konfirmasi WA</span>
+                            <span>Chat Konfirmasi WhatsApp</span>
                           </a>
 
                           {isPending && !isConfirmingCancel && (
@@ -1478,11 +1566,10 @@ export function CustomerDashboardPage({
                       return (
                         <div
                           key={rec.id}
-                          className={`p-5 rounded-2xl border space-y-3.5 transition-colors ${
-                            isChecked
-                              ? 'bg-emerald-50/40 border-emerald-300'
-                              : 'bg-slate-50/80 border-slate-200/80'
-                          }`}
+                          className={`p-5 rounded-2xl border space-y-3.5 transition-colors ${isChecked
+                            ? 'bg-emerald-50/40 border-emerald-300'
+                            : 'bg-slate-50/80 border-slate-200/80'
+                            }`}
                         >
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                             <div className="space-y-1">
@@ -1508,9 +1595,6 @@ export function CustomerDashboardPage({
                                 )}
                                 <span className="text-xs font-mono font-bold text-slate-600">
                                   {formatDateID(rec.session_date)}
-                                </span>
-                                <span className="px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-bold text-slate-700">
-                                  VAS: {rec.pain_scale ?? '-'}/10
                                 </span>
                               </div>
                               <h4 className="text-sm sm:text-base font-extrabold text-slate-800">
@@ -1558,67 +1642,7 @@ export function CustomerDashboardPage({
                             </div>
                           </div>
 
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
-                                Tanda Vital (TD / HR / SpO2)
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.vital_notes || '-'}
-                              </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
-                                Hasil Pemeriksaan Penunjang
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.supporting_exam || '-'}
-                              </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
-                                S — Subjective
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.soap_subjective || '-'}
-                              </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
-                                O — Objective
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.soap_objective || '-'}
-                              </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
-                                A — Assessment
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.soap_assessment || '-'}
-                              </p>
-                            </div>
-                            <div className="p-3.5 rounded-xl bg-white border border-slate-200/80 space-y-1">
-                              <strong className="text-teal-700 block text-[10px] uppercase tracking-wider">
-                                P — Plan &amp; Intervensi
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.soap_plan || '-'}
-                              </p>
-                            </div>
-                          </div>
-
-                          {rec.home_program && (
-                            <div className="p-3.5 rounded-xl bg-emerald-50/80 border border-emerald-200 space-y-1 text-xs">
-                              <strong className="text-teal-900 block text-[10px] uppercase tracking-wider">
-                                Edukasi &amp; Latihan Mandiri di Rumah
-                              </strong>
-                              <p className="text-slate-700 leading-relaxed whitespace-pre-line">
-                                {rec.home_program}
-                              </p>
-                            </div>
-                          )}
+                          <SoapClinicalDisplay record={rec} />
                         </div>
                       );
                     })}
@@ -1690,6 +1714,19 @@ export function CustomerDashboardPage({
                     value={profileForm.whatsapp}
                     onChange={(e) => setProfileForm((p) => ({ ...p, whatsapp: e.target.value }))}
                     className="w-full px-3.5 py-2.5 min-h-[44px] text-sm font-mono rounded-xl bg-slate-50 border border-slate-300"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label htmlFor="prof-birthdate" className="block text-xs font-bold text-slate-700">
+                    Tanggal Lahir
+                  </label>
+                  <input
+                    id="prof-birthdate"
+                    type="date"
+                    value={profileForm.birthDate}
+                    onChange={(e) => setProfileForm((p) => ({ ...p, birthDate: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-slate-50 border border-slate-300"
                   />
                 </div>
 

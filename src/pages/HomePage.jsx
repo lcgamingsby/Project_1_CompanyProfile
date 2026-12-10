@@ -421,10 +421,22 @@ export function HomePage({ therapists = [], onOpenBooking }) {
                       className="card-icon-badge w-14 h-14 rounded-2xl object-cover object-top border border-slate-100 bg-slate-50 shrink-0"
                     />
                     <div className="space-y-1">
-                      <span className="inline-flex items-center gap-0.5 text-[9px] bg-emerald-50/80 px-2 py-0.5 rounded-full font-bold border border-emerald-200/60">
-                        <ShieldCheck className="w-3 h-3 text-[#34b086]" aria-hidden="true" />
-                        <span className="text-pastel-gradient">STR Terverifikasi</span>
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="inline-flex items-center gap-0.5 text-[9px] bg-emerald-50/80 px-2 py-0.5 rounded-full font-bold border border-emerald-200/60">
+                          <ShieldCheck className="w-3 h-3 text-[#34b086]" aria-hidden="true" />
+                          <span className="text-pastel-gradient">STR Terverifikasi</span>
+                        </span>
+                        {therapist.availabilityStatus === 'leave' && (
+                          <span className="inline-flex items-center gap-1 text-[9px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-full font-bold border border-slate-300">
+                            Sedang Cuti / Libur
+                          </span>
+                        )}
+                        {therapist.availabilityStatus === 'busy' && (
+                          <span className="inline-flex items-center gap-1 text-[9px] bg-amber-50 text-amber-800 px-2 py-0.5 rounded-full font-bold border border-amber-200">
+                            Jadwal Penuh
+                          </span>
+                        )}
+                      </div>
                       <h4 className="font-bold text-slate-800 text-sm md:text-base leading-snug">
                         {therapist.name}
                       </h4>

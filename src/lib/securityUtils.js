@@ -1,3 +1,9 @@
+import {
+  MORSE_FALL_RISK_ITEMS,
+  calculateFallRiskSummary,
+  normalizeSoapDetailFromRecord,
+} from './soapFormSchema';
+
 const SQL_INJECTION_PATTERNS = [
   /(\b(union\s+all\s+select|union\s+select|insert\s+into|delete\s+from|drop\s+table|drop\s+database|truncate\s+table|alter\s+table|update\s+\w+\s+set|exec\s*\(|execute\s*\(|xp_cmdshell)\b)/i,
   /(--|\/\*|\*\/|;\s*(select|insert|update|delete|drop|alter|create|truncate)\b)/i,
@@ -152,7 +158,7 @@ export function openSafeSoapPrintWindow({
   therapistName,
   strNumber,
   showSessionNumber = false,
-  subtitle = 'Dokumen Rekam Medis Fisioterapi Homecare (SOAP)',
+  subtitle = 'Dokumen Rekam Medis Fisioterapi Homecare',
   footerCaption = 'Dokumen medis resmi pasien — Kinetra Physiotherapy Surabaya',
 }) {
   if (typeof window === 'undefined' || !record) return;
@@ -166,7 +172,7 @@ export function openSafeSoapPrintWindow({
   }
 
   const doc = printWin.document;
-  doc.title = `Rekam Medis SOAP - ${String(record.patient_name || '-')}`;
+  doc.title = `Rekam Medis - ${String(record.patient_name || '-')}`;
   if (doc.documentElement) {
     doc.documentElement.lang = 'id';
   }
@@ -249,16 +255,131 @@ export function openSafeSoapPrintWindow({
   meta.className = 'meta';
   appendLabeledValue(meta, 'Nama Pasien', record.patient_name || '-');
   appendLabeledValue(meta, 'Kategori Layanan', record.service_name || '-');
-  appendLabeledValue(meta, 'Skala Nyeri (VAS/NRS)', `${record.pain_scale ?? '-'} / 10`);
   appendLabeledValue(meta, 'Tanda Vital / Catatan', record.vital_notes || '-');
   appendLabeledValue(meta, 'Pemeriksaan Penunjang', record.supporting_exam || '-');
   doc.body.appendChild(meta);
 
+  const d = normalizeSoapDetailFromRecord(record);
+  const fallRisk = calculateFallRiskSummary(d.risikoJatuh);
+  const markerSummary = (d.bodyChart?.markers || [])
+    .map((mk, mIdx) => `#${mIdx + 1} [${String(mk.view || '').toUpperCase()}]: ${mk.label}`)
+    .join('; ');
+
   const sections = [
-    ['S — Subjective (Keluhan & Anamnesis)', record.soap_subjective],
-    ['O — Objective (Pemeriksaan Fisik & Fungsional)', record.soap_objective],
-    ['A — Assessment (Diagnosa Fisioterapi)', record.soap_assessment],
-    ['P — Plan & Intervensi Terapi', record.soap_plan],
+    [
+      'IDENTITAS PASIEN',
+      [
+        `Nama: ${d.identitas.nama || record.patient_name || '-'} | No. RM: ${d.identitas.noRm || '-'}`,
+        `Tanggal Lahir: ${d.identitas.tanggalLahir || '-'} | Umur: ${d.identitas.umur || '-'} (${d.identitas.jenisKelamin || 'L'})`,
+        `Alamat: ${d.identitas.alamat || '-'} | Pekerjaan: ${d.identitas.pekerjaan || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'ANAMNESIS (Subjective)',
+      [
+        `1. Keluhan utama: ${d.anamnesis.keluhanUtama || '-'}`,
+        `2. Riwayat Penyakit Sekarang: ${d.anamnesis.riwayatPenyakitSekarang || '-'}`,
+        `3. Riwayat Penyakit Dahulu: ${d.anamnesis.riwayatPenyakitDahulu || '-'}`,
+        `4. Riwayat Penyakit Keluarga: ${d.anamnesis.riwayatPenyakitKeluarga || '-'}`,
+        `5. Riwayat Penggunaan Obat: ${d.anamnesis.riwayatPenggunaanObat || '-'}`,
+        `6. Riwayat Alergi: ${d.anamnesis.riwayatAlergi || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'VITAL SIGN',
+      [
+        `Nadi: ${d.vitalSign.nadi || '-'} | Suhu: ${d.vitalSign.suhu || '-'} | Tensi: ${d.vitalSign.tensi || '-'}`,
+        `Frekuensi Nafas: ${d.vitalSign.frekuensiNafas || '-'} | Berat Badan: ${d.vitalSign.beratBadan || '-'} | Tinggi Badan: ${d.vitalSign.tinggiBadan || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'BODY CHART & PEMERIKSAAN FISIK (Objective)',
+      [
+        markerSummary ? `Penanda Body Chart: ${markerSummary}` : 'Penanda Body Chart: -',
+        d.bodyChart?.catatan ? `Catatan Body Chart: ${d.bodyChart.catatan}` : '',
+        `Inspeksi Statis: ${d.pemeriksaanFisik.inspeksiStatis || '-'}`,
+        `Inspeksi Dinamis: ${d.pemeriksaanFisik.inspeksiDinamis || '-'}`,
+        `Palpasi: ${d.pemeriksaanFisik.palpasi || '-'}`,
+        `Perkusi: ${d.pemeriksaanFisik.perkusi || '-'}`,
+        `Auskultasi: ${d.pemeriksaanFisik.auskultasi || '-'}`,
+        `Pemeriksaan Kekuatan Otot (MMT): ${d.pemeriksaanFisik.kekuatanOtotMmt || '-'}`,
+        `Pemeriksaan Lingkup Gerak Sendi: ${d.pemeriksaanFisik.lingkupGerakSendi || '-'}`,
+        `Antropometri: ${d.pemeriksaanFisik.antropometri || '-'}`,
+      ]
+        .filter(Boolean)
+        .join('\n'),
+    ],
+    [
+      'PEMERIKSAAN NYERI (VAS/VDS/NPRS)',
+      [
+        `Nyeri Diam: ${d.pemeriksaanNyeri.nyeriDiam || '-'} | Nyeri Tekan: ${d.pemeriksaanNyeri.nyeriTekan || '-'} | Nyeri Gerak: ${d.pemeriksaanNyeri.nyeriGerak || '-'}`,
+        `Faktor Pemberat / Peringan: ${d.pemeriksaanNyeri.faktorPemberatPeringan || '-'}`,
+        `Deskripsi Nyeri: ${d.pemeriksaanNyeri.deskripsiNyeri || '-'}`,
+        `Waktu / Onset Nyeri: ${d.pemeriksaanNyeri.waktuOnsetNyeri || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'HASIL PEMERIKSAAN PENUNJANG (Rontgen / MRI / EMG / CT-Scan / Lab)',
+      d.penunjang || record.supporting_exam || '-',
+    ],
+    [
+      'PEMERIKSAAN KOGNITIF, PSIKOLOGI & KHUSUS LAIN',
+      [
+        `Pemeriksaan Kognitif: ${d.kognitifPsikologi.pemeriksaanKognitif || '-'}`,
+        `Pemeriksaan Psikologi: ${d.kognitifPsikologi.pemeriksaanPsikologi || '-'}`,
+        `Pemeriksaan Khusus Lain: ${d.pemeriksaanKhususLain || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'PENILAIAN RISIKO JATUH',
+      [
+        ...MORSE_FALL_RISK_ITEMS.map((item) => {
+          const score = Number(d.risikoJatuh?.[item.key] ?? 0);
+          const opt = item.options.find((o) => o.score === score) || item.options[0];
+          return `${item.no}. ${item.question}: ${opt.label} (Skor ${score})`;
+        }),
+        `Total Skor: ${fallRisk.total} — Kategori ${fallRisk.kategori} (${fallRisk.rentang})`,
+      ].join('\n'),
+    ],
+    [
+      'KODE DAN KETERANGAN PEMERIKSAAN ICF',
+      [
+        `Body structures: ${d.icf.bodyStructures || '-'}`,
+        `Body functions: ${d.icf.bodyFunctions || '-'}`,
+        `Activities and participation: ${d.icf.activitiesParticipation || '-'}`,
+        `Environmental factors: ${d.icf.environmentalFactors || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'DIAGNOSA FISIOTERAPI (Assessment)',
+      [
+        `Impairment: ${d.diagnosaFisioterapi.impairment || '-'}`,
+        `Functional Limitation: ${d.diagnosaFisioterapi.functionalLimitation || '-'}`,
+        `Participation Restriction: ${d.diagnosaFisioterapi.participationRestriction || '-'}`,
+      ].join('\n'),
+    ],
+    [
+      'RENCANA INTERVENSI FISIOTERAPI (Plan)',
+      d.rencanaIntervensi.map((item, idx) => `${idx + 1}. ${item || '-'}`).join('\n'),
+    ],
+    [
+      'PELAKSANAAN INTERVENSI FISIOTERAPI',
+      d.pelaksanaanIntervensi
+        .map(
+          (row, idx) =>
+            `${row.no || idx + 1}. Tgl: ${row.tanggal || '-'} | Intervensi: ${row.intervensi || '-'} | Paraf: ${row.paraf || '-'}`
+        )
+        .join('\n'),
+    ],
+    [
+      'EVALUASI INTERVENSI FISIOTERAPI',
+      d.evaluasiIntervensi
+        .map(
+          (row, idx) =>
+            `${idx + 1}. Tgl: ${row.tanggal || '-'} | Hasil Evaluasi: ${row.hasilEvaluasi || '-'} | Paraf: ${row.paraf || '-'}`
+        )
+        .join('\n'),
+    ],
   ];
   if (record.home_program) {
     sections.push(['Edukasi & Program Latihan Mandiri', record.home_program]);

@@ -226,7 +226,7 @@ export function ServicesPage({ onOpenBooking }) {
             as="p"
             className="text-sm text-slate-500 leading-relaxed"
             stagger={0.025}
-            text="Seluruh intervensi dilakukan oleh fisioterapis berlisensi STR resmi dengan pemantauan rekam medis SOAP digital."
+            text="Seluruh intervensi dilakukan oleh fisioterapis berlisensi STR resmi dengan pemantauan rekam medis digital."
           />
         </div>
 
@@ -784,21 +784,39 @@ export function TherapistDetailPage({ therapists = [], onOpenBooking }) {
                   <div className="flex items-center gap-2 text-xs text-slate-500">
                     <Clock className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
                     <span>
-                      Jadwal Praktik Aktif:{' '}
-                      <strong className="text-slate-700">
-                        {therapist.scheduleSummary || 'Senin – Sabtu • 09:00 – 19:00 WIB'}
-                      </strong>
-                      {therapist.availabilityNotes ? ` (${therapist.availabilityNotes})` : ''}
+                      {availStatus === 'leave' ? (
+                        <strong className="text-slate-700">
+                          Terapis sedang cuti / libur sementara dan tidak dapat dipesan saat ini.
+                          {therapist.availabilityNotes ? ` (${therapist.availabilityNotes})` : ''}
+                        </strong>
+                      ) : (
+                        <>
+                          Jadwal Praktik Aktif:{' '}
+                          <strong className="text-slate-700">
+                            {therapist.scheduleSummary || 'Senin – Sabtu • 09:00 – 19:00 WIB'}
+                          </strong>
+                          {therapist.availabilityNotes ? ` (${therapist.availabilityNotes})` : ''}
+                        </>
+                      )}
                     </span>
                   </div>
 
                   <button
                     type="button"
+                    disabled={availStatus === 'leave'}
                     onClick={() => onOpenBooking(therapist.name)}
-                    className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-95 text-white font-bold text-xs sm:text-sm shadow-md flex items-center justify-center gap-2 cursor-pointer transition-all shrink-0"
+                    className={`px-6 py-3 rounded-2xl font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition-all shrink-0 ${
+                      availStatus === 'leave'
+                        ? 'bg-slate-200 text-slate-500 border border-slate-300 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-95 text-white shadow-md cursor-pointer'
+                    }`}
                   >
-                    <span>Jadwalkan Sesi dengan Beliau</span>
-                    <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                    <span>
+                      {availStatus === 'leave'
+                        ? 'Sedang Cuti / Tidak Dapat Dipesan'
+                        : 'Jadwalkan Sesi dengan Beliau'}
+                    </span>
+                    {availStatus !== 'leave' && <ArrowRight className="w-4 h-4" aria-hidden="true" />}
                   </button>
                 </div>
               </div>

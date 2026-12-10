@@ -1,4 +1,9 @@
 import { jsPDF } from 'jspdf';
+import {
+  MORSE_FALL_RISK_ITEMS,
+  calculateFallRiskSummary,
+  normalizeSoapDetailFromRecord,
+} from './soapFormSchema';
 
 let cachedLogoData = null;
 let cachedLogoPromise = null;
@@ -150,7 +155,7 @@ export async function downloadCustomerProgressPdf({
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9.5);
   doc.text(
-    'Dokumen Rekam Medis Fisioterapi Homecare (SOAP)',
+    'Dokumen Rekam Medis Fisioterapi Homecare',
     titleStartX,
     y + 15.8
   );
@@ -225,12 +230,12 @@ export async function downloadCustomerProgressPdf({
   ) => {
     const bodyText = cleanPdfText(rawBody || '-');
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
+    doc.setFontSize(9);
     const wrapped = doc.splitTextToSize(bodyText, contentWidth - 8);
-    const lineHeight = 4.6;
-    const blockHeight = 9 + wrapped.length * lineHeight;
+    const lineHeight = 4.3;
+    const blockHeight = 8.5 + wrapped.length * lineHeight;
 
-    ensureSpace(blockHeight + 3);
+    ensureSpace(blockHeight + 2.5);
 
     if (bgRgb) {
       doc.setFillColor(bgRgb[0], bgRgb[1], bgRgb[2]);
@@ -242,16 +247,16 @@ export async function downloadCustomerProgressPdf({
     }
 
     doc.setFont('helvetica', 'bold');
-    doc.setFontSize(9);
+    doc.setFontSize(8.5);
     doc.setTextColor(titleRgb[0], titleRgb[1], titleRgb[2]);
-    doc.text(label, marginX + 4, y + 5.5);
+    doc.text(label, marginX + 4, y + 5.2);
 
     doc.setFont('helvetica', 'normal');
-    doc.setFontSize(9.5);
+    doc.setFontSize(9);
     doc.setTextColor(30, 41, 59);
-    doc.text(wrapped, marginX + 4, y + 10.5);
+    doc.text(wrapped, marginX + 4, y + 9.8);
 
-    y += blockHeight + 3;
+    y += blockHeight + 2.5;
   };
 
   list.forEach((rec, idx) => {
@@ -266,17 +271,8 @@ export async function downloadCustomerProgressPdf({
     doc.setTextColor(15, 118, 110);
     const sessionHeaderTitle = rec._isPackage
       ? `Paket Sesi Ke-${rec.session_number || 1}  •  ${formatDateIdSafe(rec.session_date)}`
-      : `Rekam Medis SOAP  •  ${formatDateIdSafe(rec.session_date)}`;
+      : `Rekam Medis  •  ${formatDateIdSafe(rec.session_date)}`;
     doc.text(sessionHeaderTitle, marginX + 4, y + 6.2);
-
-    doc.setFontSize(9);
-    doc.setTextColor(51, 65, 85);
-    doc.text(
-      `Skala Nyeri (VAS/NRS): ${rec.pain_scale ?? '-'} / 10`,
-      pageWidth - marginX - 4,
-      y + 6.2,
-      { align: 'right' }
-    );
     y += 12;
 
     if (list.length > 1) {
@@ -288,15 +284,134 @@ export async function downloadCustomerProgressPdf({
       );
     }
 
-    drawTextBlock('Tanda Vital / Catatan Awal', rec.vital_notes || '-');
+    const d = normalizeSoapDetailFromRecord(rec);
+    const fallRisk = calculateFallRiskSummary(d.risikoJatuh);
+
     drawTextBlock(
-      'Hasil Pemeriksaan Penunjang (MRI / Rontgen / EMG / CT-Scan / Lab)',
-      rec.supporting_exam || '-'
+      'IDENTITAS PASIEN',
+      [
+        `Nama: ${d.identitas.nama || rec.patient_name || '-'}   |   No. RM: ${d.identitas.noRm || '-'}`,
+        `Tanggal Lahir: ${d.identitas.tanggalLahir || '-'}   |   Umur: ${d.identitas.umur || '-'} (${d.identitas.jenisKelamin || 'L'})`,
+        `Alamat: ${d.identitas.alamat || '-'}   |   Pekerjaan: ${d.identitas.pekerjaan || '-'}`,
+      ].join('\n')
     );
-    drawTextBlock('S — Subjective (Keluhan & Anamnesis)', rec.soap_subjective || '-');
-    drawTextBlock('O — Objective (Pemeriksaan Fisik & Fungsional)', rec.soap_objective || '-');
-    drawTextBlock('A — Assessment (Diagnosa Fisioterapi)', rec.soap_assessment || '-');
-    drawTextBlock('P — Plan & Intervensi Terapi', rec.soap_plan || '-');
+
+    drawTextBlock(
+      'ANAMNESIS (Subjective)',
+      [
+        `1. Keluhan utama: ${d.anamnesis.keluhanUtama || '-'}`,
+        `2. Riwayat Penyakit Sekarang: ${d.anamnesis.riwayatPenyakitSekarang || '-'}`,
+        `3. Riwayat Penyakit Dahulu: ${d.anamnesis.riwayatPenyakitDahulu || '-'}`,
+        `4. Riwayat Penyakit Keluarga: ${d.anamnesis.riwayatPenyakitKeluarga || '-'}`,
+        `5. Riwayat Penggunaan Obat: ${d.anamnesis.riwayatPenggunaanObat || '-'}`,
+        `6. Riwayat Alergi: ${d.anamnesis.riwayatAlergi || '-'}`,
+      ].join('\n')
+    );
+
+    drawTextBlock(
+      'VITAL SIGN',
+      [
+        `Nadi: ${d.vitalSign.nadi || '-'}   |   Suhu: ${d.vitalSign.suhu || '-'}   |   Tensi: ${d.vitalSign.tensi || '-'}`,
+        `Frekuensi Nafas: ${d.vitalSign.frekuensiNafas || '-'}   |   Berat Badan: ${d.vitalSign.beratBadan || '-'}   |   Tinggi Badan: ${d.vitalSign.tinggiBadan || '-'}`,
+      ].join('\n')
+    );
+
+    const markerSummary = (d.bodyChart?.markers || [])
+      .map((mk, mIdx) => `#${mIdx + 1} [${String(mk.view || '').toUpperCase()}]: ${mk.label}`)
+      .join('; ');
+    drawTextBlock(
+      'BODY CHART & PEMERIKSAAN FISIK (Objective)',
+      [
+        markerSummary ? `Penanda Body Chart: ${markerSummary}` : 'Penanda Body Chart: -',
+        d.bodyChart?.catatan ? `Catatan Body Chart: ${d.bodyChart.catatan}` : '',
+        `Inspeksi Statis: ${d.pemeriksaanFisik.inspeksiStatis || '-'}`,
+        `Inspeksi Dinamis: ${d.pemeriksaanFisik.inspeksiDinamis || '-'}`,
+        `Palpasi: ${d.pemeriksaanFisik.palpasi || '-'}`,
+        `Perkusi: ${d.pemeriksaanFisik.perkusi || '-'}`,
+        `Auskultasi: ${d.pemeriksaanFisik.auskultasi || '-'}`,
+        `Pemeriksaan Kekuatan Otot (MMT): ${d.pemeriksaanFisik.kekuatanOtotMmt || '-'}`,
+        `Pemeriksaan Lingkup Gerak Sendi: ${d.pemeriksaanFisik.lingkupGerakSendi || '-'}`,
+        `Antropometri: ${d.pemeriksaanFisik.antropometri || '-'}`,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    );
+
+    drawTextBlock(
+      'PEMERIKSAAN NYERI (VAS/VDS/NPRS)',
+      [
+        `Nyeri Diam: ${d.pemeriksaanNyeri.nyeriDiam || '-'}   |   Nyeri Tekan: ${d.pemeriksaanNyeri.nyeriTekan || '-'}   |   Nyeri Gerak: ${d.pemeriksaanNyeri.nyeriGerak || '-'}`,
+        `Faktor Pemberat / Peringan: ${d.pemeriksaanNyeri.faktorPemberatPeringan || '-'}`,
+        `Deskripsi Nyeri: ${d.pemeriksaanNyeri.deskripsiNyeri || '-'}`,
+        `Waktu / Onset Nyeri: ${d.pemeriksaanNyeri.waktuOnsetNyeri || '-'}`,
+      ].join('\n')
+    );
+
+    drawTextBlock(
+      'HASIL PEMERIKSAAN PENUNJANG (Rontgen / MRI / EMG / CT-Scan / Lab)',
+      d.penunjang || rec.supporting_exam || '-'
+    );
+
+    drawTextBlock(
+      'PEMERIKSAAN KOGNITIF, PSIKOLOGI & KHUSUS LAIN',
+      [
+        `Pemeriksaan Kognitif: ${d.kognitifPsikologi.pemeriksaanKognitif || '-'}`,
+        `Pemeriksaan Psikologi: ${d.kognitifPsikologi.pemeriksaanPsikologi || '-'}`,
+        `Pemeriksaan Khusus Lain: ${d.pemeriksaanKhususLain || '-'}`,
+      ].join('\n')
+    );
+
+    const morseLines = MORSE_FALL_RISK_ITEMS.map((item) => {
+      const score = Number(d.risikoJatuh?.[item.key] ?? 0);
+      const opt = item.options.find((o) => o.score === score) || item.options[0];
+      return `${item.no}. ${item.question}: ${opt.label} (Skor ${score})`;
+    });
+    morseLines.push(`Total Skor Risiko Jatuh: ${fallRisk.total} — Kategori ${fallRisk.kategori} (${fallRisk.rentang})`);
+    drawTextBlock('PENILAIAN RISIKO JATUH', morseLines.join('\n'));
+
+    drawTextBlock(
+      'KODE DAN KETERANGAN PEMERIKSAAN ICF',
+      [
+        `Body structures: ${d.icf.bodyStructures || '-'}`,
+        `Body functions: ${d.icf.bodyFunctions || '-'}`,
+        `Activities and participation: ${d.icf.activitiesParticipation || '-'}`,
+        `Environmental factors: ${d.icf.environmentalFactors || '-'}`,
+      ].join('\n')
+    );
+
+    drawTextBlock(
+      'DIAGNOSA FISIOTERAPI (Assessment)',
+      [
+        `Impairment: ${d.diagnosaFisioterapi.impairment || '-'}`,
+        `Functional Limitation: ${d.diagnosaFisioterapi.functionalLimitation || '-'}`,
+        `Participation Restriction: ${d.diagnosaFisioterapi.participationRestriction || '-'}`,
+      ].join('\n')
+    );
+
+    drawTextBlock(
+      'RENCANA INTERVENSI FISIOTERAPI (Plan)',
+      d.rencanaIntervensi.map((item, rIdx) => `${rIdx + 1}. ${item || '-'}`).join('\n')
+    );
+
+    drawTextBlock(
+      'PELAKSANAAN INTERVENSI FISIOTERAPI',
+      d.pelaksanaanIntervensi
+        .map(
+          (row, rIdx) =>
+            `${row.no || rIdx + 1}. Tgl: ${row.tanggal || '-'} | Intervensi: ${row.intervensi || '-'} | Paraf: ${row.paraf || '-'}`
+        )
+        .join('\n')
+    );
+
+    drawTextBlock(
+      'EVALUASI INTERVENSI FISIOTERAPI',
+      d.evaluasiIntervensi
+        .map(
+          (row, rIdx) =>
+            `${rIdx + 1}. Tgl: ${row.tanggal || '-'} | Hasil Evaluasi: ${row.hasilEvaluasi || '-'} | Paraf: ${row.paraf || '-'}`
+        )
+        .join('\n')
+    );
 
     if (rec.home_program) {
       drawTextBlock(
@@ -335,9 +450,9 @@ export async function downloadCustomerProgressPdf({
   const fileName =
     list.length === 1
       ? firstRec._isPackage
-        ? `Kinetra-SOAP-Sesi-${firstRec.session_number || 1}-${patientSlug}.pdf`
-        : `Kinetra-SOAP-${slugifyFilePart(firstRec.session_date)}-${patientSlug}.pdf`
-      : `Kinetra-SOAP-Batch-${list.length}-Catatan-${patientSlug}.pdf`;
+        ? `Kinetra-Rekam-Medis-Sesi-${firstRec.session_number || 1}-${patientSlug}.pdf`
+        : `Kinetra-Rekam-Medis-${slugifyFilePart(firstRec.session_date)}-${patientSlug}.pdf`
+      : `Kinetra-Rekam-Medis-Batch-${list.length}-Catatan-${patientSlug}.pdf`;
 
   doc.save(fileName);
   return fileName;

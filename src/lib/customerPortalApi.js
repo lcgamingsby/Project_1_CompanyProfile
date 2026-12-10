@@ -80,8 +80,6 @@ export async function fetchCustomerPortalBundle(customerId) {
 
 export async function saveCustomerProfile(customerId, email, form) {
   assertClientMutationRateLimit('customer_profile_save', { minIntervalMs: 800, maxPerMinute: 10 });
-  const client = ensureClient();
-
   const fullName = assertSafeDatabaseText('Nama Lengkap', form.fullName, 120);
   const age = assertSafeDatabaseText('Umur', form.age || '-', 30) || '-';
   const occupation = assertSafeDatabaseText('Pekerjaan', form.occupation || '-', 100) || '-';
@@ -96,6 +94,9 @@ export async function saveCustomerProfile(customerId, email, form) {
   }
   const cleanWa = normalizeWhatsappNumber(form.whatsapp);
   const cleanGender = form.gender === 'Perempuan' ? 'Perempuan' : 'Laki-laki';
+  const cleanBirthDate = form.birthDate ? String(form.birthDate).trim() : null;
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('customer_profiles')
@@ -105,6 +106,7 @@ export async function saveCustomerProfile(customerId, email, form) {
         email: String(email || '').trim().toLowerCase(),
         full_name: fullName,
         whatsapp: cleanWa,
+        birth_date: cleanBirthDate,
         age,
         gender: cleanGender,
         occupation,
@@ -133,7 +135,6 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 export async function createCustomerPortalBooking(customerId, form) {
   assertClientMutationRateLimit('customer_booking_create', { minIntervalMs: 1500, maxPerMinute: 5 });
-  const client = ensureClient();
 
   const patientName = assertSafeDatabaseText('Nama Lengkap Pasien', form.patientName, 120);
   const patientAge = assertSafeDatabaseText('Umur Pasien', form.patientAge || '-', 30) || '-';
@@ -176,10 +177,38 @@ export async function createCustomerPortalBooking(customerId, form) {
     : null;
   const bookingType = form.bookingType === 'package_6' ? 'package_6' : 'single';
 
+  const client = ensureClient();
+
+  let resolvedTherapistId = chosenTherapistId;
+  if (!resolvedTherapistId && practitionerName) {
+    const { data: matchedCv } = await client
+      .from('therapist_cvs')
+      .select('therapist_id')
+      .eq('display_name', practitionerName)
+      .maybeSingle();
+    if (matchedCv?.therapist_id) {
+      resolvedTherapistId = matchedCv.therapist_id;
+    }
+  }
+
+  if (resolvedTherapistId) {
+    const { data: availRow } = await client
+      .from('therapist_availability')
+      .select('availability_status')
+      .eq('therapist_id', resolvedTherapistId)
+      .maybeSingle();
+    if (availRow?.availability_status === 'leave') {
+      throw new Error(
+        `${practitionerName} sedang mengambil cuti/libur dan tidak dapat dipilih atau dipesan saat ini.`
+      );
+    }
+  }
+
   const payload = {
     customer_id: customerId,
-    ...(chosenTherapistId ? { therapist_id: chosenTherapistId } : {}),
+    ...(resolvedTherapistId ? { therapist_id: resolvedTherapistId } : {}),
     patient_name: patientName,
+    ...(form.patientBirthDate ? { patient_birth_date: String(form.patientBirthDate).trim() } : {}),
     patient_age: patientAge,
     patient_gender: form.patientGender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
     patient_whatsapp: cleanWa,
@@ -198,7 +227,14 @@ export async function createCustomerPortalBooking(customerId, form) {
     source: 'website',
   };
 
-  const { data, error } = await client.from('bookings').insert(payload).select('*').single();
+  let { data, error } = await client.from('bookings').insert(payload).select('*').single();
+
+  if (error && isMissingSchemaError(error) && payload.patient_birth_date) {
+    const { patient_birth_date: _ignoredBirthDate, ...fallbackPayload } = payload;
+    const retryRes = await client.from('bookings').insert(fallbackPayload).select('*').single();
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     if (isMissingSchemaError(error)) {
@@ -219,8 +255,9 @@ export async function createCustomerPortalBooking(customerId, form) {
 
 export async function cancelCustomerPendingBooking(customerId, bookingId) {
   assertClientMutationRateLimit('customer_booking_cancel', { minIntervalMs: 800, maxPerMinute: 8 });
-  const client = ensureClient();
   markLocalMutation(`booking:${bookingId}:status:cancelled`);
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('bookings')
@@ -242,6 +279,10 @@ export async function cancelCustomerPendingBooking(customerId, bookingId) {
 
 export async function resetCustomerForgottenPasswordLoggedIn({ email, newRawPassword }) {
   assertClientMutationRateLimit('customer_password_reset', { minIntervalMs: 2000, maxPerMinute: 4 });
+  const raw = String(newRawPassword || '');
+  if (raw.length < 6) {
+    throw new Error('Kata sandi baru minimal terdiri dari 6 karakter.');
+  }
   const client = ensureClient();
 
   const { data: sessionRes } = await client.auth.getSession();
@@ -252,11 +293,6 @@ export async function resetCustomerForgottenPasswordLoggedIn({ email, newRawPass
   const { data: aalData } = await client.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aalData?.nextLevel === 'aal2' && aalData?.currentLevel !== 'aal2') {
     throw new Error('Selesaikan verifikasi kode 2FA Authenticator terlebih dahulu.');
-  }
-
-  const raw = String(newRawPassword || '');
-  if (raw.length < 6) {
-    throw new Error('Kata sandi baru minimal terdiri dari 6 karakter.');
   }
 
   const cleanEmail = String(email || '').trim().toLowerCase();

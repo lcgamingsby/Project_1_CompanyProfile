@@ -12,6 +12,7 @@ import {
   broadcastRowChange,
   markLocalMutation,
 } from './globalRealtimeHub';
+import { buildSoapLegacyColumns, createEmptySoapDetail } from './soapFormSchema';
 
 function ensureClient() {
   if (!isSupabaseConfigured || !supabase) {
@@ -139,9 +140,36 @@ export async function fetchTherapistPortalBundle(therapistId) {
     cvRes.error,
   ].some((err) => isMissingTableOrColumnError(err));
 
+  const bookingsList = bookingsRes.data || [];
+  const customerIds = Array.from(
+    new Set(bookingsList.map((b) => b.customer_id).filter(Boolean))
+  );
+  const customerBirthDateMap = new Map();
+  if (customerIds.length > 0) {
+    try {
+      const { data: custRows } = await client
+        .from('customer_profiles')
+        .select('id, birth_date')
+        .in('id', customerIds);
+      (custRows || []).forEach((row) => {
+        if (row?.id && row?.birth_date) {
+          customerBirthDateMap.set(row.id, row.birth_date);
+        }
+      });
+    } catch {
+
+    }
+  }
+
+  const enrichedBookings = bookingsList.map((b) =>
+    b.customer_id && customerBirthDateMap.has(b.customer_id)
+      ? { ...b, _customerBirthDate: customerBirthDateMap.get(b.customer_id) }
+      : b
+  );
+
   return {
     schemaNeedsMigration,
-    bookings: bookingsRes.data || [],
+    bookings: enrichedBookings,
     patients: patientsRes.data || [],
     medicalRecords: recordsRes.data || [],
     availability: availRes.data || { ...DEFAULT_AVAILABILITY, therapist_id: therapistId },
@@ -152,7 +180,6 @@ export async function fetchTherapistPortalBundle(therapistId) {
 
 export async function createManualBooking(therapistId, practitionerName, form) {
   assertClientMutationRateLimit('therapist_booking_write', { minIntervalMs: 600, maxPerMinute: 15 });
-  const client = ensureClient();
   const patientName = assertSafeDatabaseText('Nama Pasien', form.patientName, 120);
   const patientAge = assertSafeDatabaseText('Umur Pasien', form.patientAge || '-', 30);
   const patientAddress = assertSafeDatabaseText('Alamat Rumah', form.patientAddress || 'Surabaya', 350);
@@ -180,25 +207,32 @@ export async function createManualBooking(therapistId, practitionerName, form) {
     throw new Error('Tanggal kunjungan wajib dipilih.');
   }
 
+  const insertPayload = {
+    therapist_id: therapistId,
+    patient_name: patientName,
+    patient_age: patientAge || '-',
+    patient_gender: form.patientGender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
+    patient_whatsapp: cleanWa,
+    patient_address: patientAddress || 'Surabaya',
+    patient_occupation: patientOccupation || '-',
+    service_name: serviceName,
+    booking_date: form.bookingDate,
+    booking_time: form.bookingTime || '09:00',
+    practitioner_name: sanitizeTextInput(practitionerName, 140),
+    chief_complaint: chiefComplaint || '-',
+    medical_history: medicalHistory || 'Tidak ada',
+    booking_type: 'single',
+    session_number: 1,
+    total_sessions: 1,
+    status: form.status || 'confirmed',
+    source: 'manual',
+  };
+
+  const client = ensureClient();
+
   const { data, error } = await client
     .from('bookings')
-    .insert({
-      therapist_id: therapistId,
-      patient_name: patientName,
-      patient_age: patientAge || '-',
-      patient_gender: form.patientGender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
-      patient_whatsapp: cleanWa,
-      patient_address: patientAddress || 'Surabaya',
-      patient_occupation: patientOccupation || '-',
-      service_name: serviceName,
-      booking_date: form.bookingDate,
-      booking_time: form.bookingTime || '09:00',
-      practitioner_name: sanitizeTextInput(practitionerName, 140),
-      chief_complaint: chiefComplaint || '-',
-      medical_history: medicalHistory || 'Tidak ada',
-      status: form.status || 'confirmed',
-      source: 'manual',
-    })
+    .insert(insertPayload)
     .select('*')
     .single();
 
@@ -331,7 +365,6 @@ export async function updatePatientProgramStatus(therapistId, patientId, nextSta
 }
 
 export async function savePatientRecord(therapistId, form, existingId = null) {
-  const client = ensureClient();
   const fullName = assertSafeDatabaseText('Nama Pasien', form.fullName, 120);
   const age = assertSafeDatabaseText('Umur', form.age || '-', 30);
   const occupation = assertSafeDatabaseText('Pekerjaan', form.occupation || '-', 100);
@@ -360,9 +393,12 @@ export async function savePatientRecord(therapistId, form, existingId = null) {
     cleanWa = normalizeWhatsappNumber(form.whatsapp);
   }
 
+  const cleanBirthDate = form.birthDate ? String(form.birthDate).trim() : null;
+
   const payload = {
     therapist_id: therapistId,
     full_name: fullName,
+    birth_date: cleanBirthDate,
     age: age || '-',
     gender: form.gender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
     whatsapp: cleanWa,
@@ -374,6 +410,8 @@ export async function savePatientRecord(therapistId, form, existingId = null) {
     status: ALLOWED_PATIENT_STATUSES.includes(form.status) ? form.status : 'active',
     ...(existingId ? {} : { source: 'manual' }),
   };
+
+  const client = ensureClient();
 
   const query = existingId
     ? client.from('patients').update(payload).eq('id', existingId)
@@ -412,29 +450,79 @@ export async function deletePatientRecord(_therapistId, patientId) {
 }
 
 export async function saveMedicalRecordSoap(therapistId, form, existingId = null) {
-  const client = ensureClient();
-  const patientName = assertSafeDatabaseText('Nama Pasien', form.patientName, 120);
+  const hasDetail = Boolean(form.soapDetail && typeof form.soapDetail === 'object');
+  const soapDetail = hasDetail
+    ? createEmptySoapDetail({
+      ...form.soapDetail,
+      identitas: {
+        ...(form.soapDetail.identitas || {}),
+        nama: form.soapDetail.identitas?.nama || form.patientName || '',
+      },
+      penunjang: form.soapDetail.penunjang ?? form.supportingExam ?? '',
+    })
+    : null;
+
+  const derived = soapDetail ? buildSoapLegacyColumns(soapDetail, form.painScale) : null;
+
+  const patientName = assertSafeDatabaseText(
+    'Nama Pasien',
+    form.patientName || soapDetail?.identitas?.nama || '',
+    120
+  );
   const serviceName = assertSafeDatabaseText('Layanan', form.serviceName, 140);
-  const vitalNotes = assertSafeDatabaseText('Tanda Vital / Catatan Awal', form.vitalNotes || '', 250);
+  const vitalNotes = assertSafeDatabaseText(
+    'Tanda Vital / Catatan Awal',
+    derived ? derived.vitalNotes : form.vitalNotes || '',
+    350
+  );
   const supportingExam = assertSafeDatabaseText(
     'Hasil Pemeriksaan Penunjang',
-    form.supportingExam || '',
-    250
+    derived ? derived.supportingExam : form.supportingExam || '',
+    400
   );
-  const subjective = assertSafeDatabaseText('Subjective (S)', form.soapSubjective, 1800);
-  const objective = assertSafeDatabaseText('Objective (O)', form.soapObjective, 1800);
-  const assessment = assertSafeDatabaseText('Assessment (A)', form.soapAssessment, 1800);
-  const plan = assertSafeDatabaseText('Plan / Intervensi (P)', form.soapPlan, 1800);
+  const subjective = assertSafeDatabaseText(
+    'Subjective (S)',
+    derived ? derived.soapSubjective : form.soapSubjective,
+    2500
+  );
+  const objective = assertSafeDatabaseText(
+    'Objective (O)',
+    derived ? derived.soapObjective : form.soapObjective,
+    2500
+  );
+  const assessment = assertSafeDatabaseText(
+    'Assessment (A)',
+    derived ? derived.soapAssessment : form.soapAssessment,
+    2500
+  );
+  const plan = assertSafeDatabaseText(
+    'Plan / Intervensi (P)',
+    derived ? derived.soapPlan : form.soapPlan,
+    2500
+  );
   const homeProgram = assertSafeDatabaseText('Edukasi / Latihan Mandiri', form.homeProgram || '', 1200);
 
   if (patientName.length < 2) {
     throw new Error('Nama pasien wajib diisi.');
   }
-  if (!subjective || !objective || !assessment || !plan) {
+  if (hasDetail) {
+    if (!String(soapDetail?.anamnesis?.keluhanUtama || '').trim()) {
+      throw new Error('Kolom Anamnesis: 1. Keluhan utama wajib diisi.');
+    }
+    if (!String(soapDetail?.diagnosaFisioterapi?.impairment || '').trim()) {
+      throw new Error('Kolom Diagnosa Fisioterapi: Impairment wajib diisi.');
+    }
+    if (!String(soapDetail?.rencanaIntervensi?.[0] || '').trim()) {
+      throw new Error('Rencana Intervensi Fisioterapi poin 1 wajib diisi.');
+    }
+  } else if (!subjective || !objective || !assessment || !plan) {
     throw new Error('Seluruh kolom inti S, O, A, dan P wajib dilengkapi.');
   }
 
-  const parsedPain = Math.min(10, Math.max(0, Number(form.painScale ?? 5) || 0));
+  const parsedPain = Math.min(
+    10,
+    Math.max(0, Number(derived ? derived.painScale : (form.painScale ?? 5)) || 0)
+  );
   const rawSessionNum = Number(form.sessionNumber ?? 0);
   const parsedSessionNo = Number.isFinite(rawSessionNum)
     ? Math.min(500, Math.max(0, Math.trunc(rawSessionNum)))
@@ -456,7 +544,10 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
     soap_assessment: assessment,
     soap_plan: plan,
     home_program: homeProgram,
+    ...(soapDetail ? { soap_detail: soapDetail } : {}),
   };
+
+  const client = ensureClient();
 
   const query = existingId
     ? client.from('medical_records').update(payload).eq('id', existingId)
@@ -466,14 +557,14 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
 
   if (error) {
     if (isMissingTableOrColumnError(error)) {
-      if (/supporting_exam/i.test(String(error.message || ''))) {
+      if (/supporting_exam|soap_detail/i.test(String(error.message || ''))) {
         throw new Error(
-          'Kolom supporting_exam pada tabel medical_records belum aktif di Supabase. Jalankan SQL migrasi kolom supporting_exam terlebih dahulu.'
+          'Kolom supporting_exam / soap_detail pada tabel medical_records belum aktif di Supabase. Jalankan SQL migrasi terlebih dahulu.'
         );
       }
       throw new Error('Tabel medical_records belum aktif di Supabase. Jalankan file supabase/schema.sql di SQL Editor terlebih dahulu.');
     }
-    throw new Error(error.message || 'Gagal menyimpan rekam medis SOAP.');
+    throw new Error(error.message || 'Gagal menyimpan rekam medis.');
   }
   if (data?.id) {
     markLocalMutation(`soap:insert:${data.id}`);
@@ -493,10 +584,10 @@ export async function deleteMedicalRecordSoap(therapistId, recordId) {
     .maybeSingle();
 
   if (error) {
-    throw new Error(error.message || 'Gagal menghapus rekam medis SOAP.');
+    throw new Error(error.message || 'Gagal menghapus rekam medis.');
   }
   if (!data) {
-    throw new Error('Dokumen SOAP tidak ditemukan atau tidak dapat dihapus.');
+    throw new Error('Dokumen rekam medis tidak ditemukan atau tidak dapat dihapus.');
   }
   markLocalMutation(`soap:delete:${recordId}`);
   broadcastRowChange('medical_records', 'DELETE', null, data);
@@ -505,7 +596,6 @@ export async function deleteMedicalRecordSoap(therapistId, recordId) {
 
 export async function saveTherapistAvailability(therapistId, form, currentTherapistName = '') {
   assertClientMutationRateLimit('therapist_avail_save', { minIntervalMs: 800, maxPerMinute: 10 });
-  const client = ensureClient();
   const coverageArea = assertSafeDatabaseText('Area Cakupan Homecare', form.coverageArea || 'Surabaya', 250);
   const notes = assertSafeDatabaseText('Catatan Ketersediaan', form.notes || '', 400);
   const maxVisits = Math.min(20, Math.max(1, Number(form.maxDailyVisits || 5)));
@@ -519,6 +609,19 @@ export async function saveTherapistAvailability(therapistId, form, currentTherap
   const activeDays = Array.isArray(form.activeDays)
     ? form.activeDays.filter((d) => validDays.includes(d))
     : DEFAULT_AVAILABILITY.active_days;
+
+  const availPayload = {
+    therapist_id: therapistId,
+    availability_status: status,
+    active_days: activeDays,
+    start_time: form.startTime || '08:00',
+    end_time: form.endTime || '20:00',
+    max_daily_visits: maxVisits,
+    coverage_area: coverageArea || 'Surabaya (Homecare)',
+    notes,
+  };
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('therapist_availability')
@@ -550,7 +653,6 @@ export async function saveTherapistAvailability(therapistId, form, currentTherap
 }
 
 export async function updateTherapistAccountAndStr(therapistId, form) {
-  const client = ensureClient();
   const fullName = assertSafeDatabaseText('Nama Lengkap & Gelar', form.fullName, 120);
   const strNumber = assertSafeDatabaseText('Nomor STR Resmi', form.strNumber || '', 60);
   const strValidUntil = assertSafeDatabaseText('Masa Berlaku STR', form.strValidUntil || 'Seumur Hidup', 60);
@@ -571,6 +673,8 @@ export async function updateTherapistAccountAndStr(therapistId, form) {
     str_valid_until: strValidUntil || 'Seumur Hidup',
     specialty: specialty || 'Fisioterapi Umum & Homecare',
   };
+
+  const client = ensureClient();
 
   let { data, error } = await client
     .from('therapist_profiles')
@@ -778,7 +882,6 @@ export function buildInitialCvFormState(profile, existingCv) {
 
 export async function saveTherapistCv(therapistId, form) {
   assertClientMutationRateLimit('therapist_cv_save', { minIntervalMs: 900, maxPerMinute: 10 });
-  const client = ensureClient();
 
   const displayName = assertSafeDatabaseText('Nama Lengkap & Gelar', form.displayName, 140);
   const strNumber = assertSafeDatabaseText('Nomor Lisensi STR', form.strNumber || '', 60);
@@ -842,15 +945,6 @@ export async function saveTherapistCv(therapistId, form) {
   const parsedExp = Math.min(60, Math.max(0, Number(form.experienceYears ?? 1) || 0));
   const parsedPrice = Math.min(5000000, Math.max(50000, Number(form.price ?? 250000) || 250000));
 
-  await client
-    .from('therapist_profiles')
-    .update({
-      full_name: displayName,
-      str_number: strNumber || null,
-      specialty: specialtyLabel,
-    })
-    .eq('id', therapistId);
-
   const payload = {
     therapist_id: therapistId,
     slug,
@@ -870,6 +964,17 @@ export async function saveTherapistCv(therapistId, form) {
     clinical_focus: cleanClinicalFocus,
     is_published: Boolean(form.isPublished),
   };
+
+  const client = ensureClient();
+
+  await client
+    .from('therapist_profiles')
+    .update({
+      full_name: displayName,
+      str_number: strNumber || null,
+      specialty: specialtyLabel,
+    })
+    .eq('id', therapistId);
 
   const { data, error } = await client
     .from('therapist_cvs')

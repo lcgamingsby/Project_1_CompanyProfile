@@ -481,8 +481,8 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
         } else if (role === 'admin') {
           fireToastOnce(`soap:insert:${row.id}`, {
             type: 'info',
-            title: 'Rekam Medis SOAP Baru',
-            message: `Dokumen SOAP untuk ${row.patient_name} telah disimpan.`,
+            title: 'Rekam Medis Baru',
+            message: `Dokumen rekam medis untuk ${row.patient_name} telah disimpan.`,
           });
         }
       } else if (eventType === 'UPDATE' && row?.id) {
@@ -512,14 +512,14 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
         } else if (role === 'therapist' && (mergedOld.therapist_id === userId || mem)) {
           fireToastOnce(delKey, {
             type: 'warning',
-            title: 'Dokumen SOAP Dihapus',
-            message: `Dokumen SOAP ${mergedOld.patient_name || 'pasien'} telah dihapus oleh Administrator.`,
+            title: 'Dokumen Rekam Medis Dihapus',
+            message: `Dokumen rekam medis ${mergedOld.patient_name || 'pasien'} telah dihapus oleh Administrator.`,
           });
         } else if (role === 'admin') {
           fireToastOnce(delKey, {
             type: 'warning',
-            title: 'Dokumen SOAP Dihapus',
-            message: `Dokumen SOAP ${mergedOld.patient_name || 'pasien'} telah dihapus.`,
+            title: 'Dokumen Rekam Medis Dihapus',
+            message: `Dokumen rekam medis ${mergedOld.patient_name || 'pasien'} telah dihapus.`,
           });
         }
       }

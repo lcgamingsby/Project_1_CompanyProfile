@@ -35,9 +35,9 @@ export const SERVICES = [
     duration: '45 – 60 Menit / Sesi',
     priceRange: 'Rp 250.000 – Rp 300.000',
     highlights: [
-      'Asesmen postur, rentang gerak sendi (ROM), dan skala nyeri',
+      'Asesmen postur dan rentang gerak sendi (ROM)',
       'Terapi manual, mobilisasi sendi, dan modalitas elektroterapi portabel',
-      'Program latihan mandiri di rumah terpantau lewat rekam medis SOAP',
+      'Program latihan mandiri di rumah terpantau lewat rekam medis',
     ],
     whoNeedsIt: [
       'Gangguan nyeri otot, sendi, maupun jaringan tubuh lainnya.',
@@ -95,7 +95,7 @@ export const SERVICES = [
     highlights: [
       'Latihan neuro-restorasi & fasilitasi gerak fungsional bertahap',
       'Edukasi keluarga dan caregiver untuk transfer & pencegahan kaku sendi',
-      'Evaluasi progres mingguan terstruktur di buku SOAP digital',
+      'Evaluasi progres mingguan terstruktur di buku rekam medis digital',
     ],
     whoNeedsIt: [
       'Kelemahan atau kelumpuhan anggota gerak pada satu sisi tubuh (hemiparesis/hemiplegia).',
@@ -398,7 +398,7 @@ export const PROMOTIONS = [
   {
     id: 'promo-2',
     title: 'Sesi Perdana Pasien Baru',
-    description: 'Hemat Rp 35.000 untuk kunjungan fisioterapi pertama ke rumah lengkap asesmen SOAP digital.',
+    description: 'Hemat Rp 35.000 untuk kunjungan fisioterapi pertama ke rumah lengkap asesmen rekam medis digital.',
     promoCode: 'SEHATDIRUMAH',
     badge: 'Pasien Baru',
     imageUrl:
@@ -455,7 +455,7 @@ export const ARTICLES = [
       'https://images.unsplash.com/photo-1576091160399-112ba8d25d1d?auto=format&fit=crop&w=800&q=80',
     content: [
       'Memulihkan fungsi gerak setelah cedera, operasi, atau serangan stroke membutuhkan konsistensi tinggi. Sayangnya, perjalanan bolak-balik menuju rumah sakit sering menguras tenaga pasien dan keluarga.',
-      'Melalui layanan fisioterapi homecare terverifikasi STR, sesi rehabilitasi dilakukan langsung di ruang keluarga atau kamar pasien. Terapis mengevaluasi kondisi riil aktivitas harian di rumah sekaligus memantau perkembangan lewat catatan medis SOAP digital.',
+      'Melalui layanan fisioterapi homecare terverifikasi STR, sesi rehabilitasi dilakukan langsung di ruang keluarga atau kamar pasien. Terapis mengevaluasi kondisi riil aktivitas harian di rumah sekaligus memantau perkembangan lewat catatan rekam medis digital.',
       'Pastikan Anda selalu memeriksa nomor Surat Tanda Registrasi (STR) aktif agar setiap intervensi latihan dan elektroterapi berjalan sesuai standar keselamatan klinis.',
     ],
   },

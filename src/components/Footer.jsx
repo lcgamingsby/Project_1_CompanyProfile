@@ -90,7 +90,7 @@ export function Footer() {
                   rel="noopener noreferrer"
                   className="hover:text-white underline-offset-2 hover:underline"
                 >
-                  Chat Admin WA {BRAND.whatsappDisplay}
+                  Chat Admin WhatsApp {BRAND.whatsappDisplay}
                 </a>
                 {BRAND.notificationNumber && (
                   <span className="block text-[10px] text-slate-500 mt-0.5">

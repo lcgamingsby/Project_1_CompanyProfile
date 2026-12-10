@@ -3,7 +3,9 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Menu, X, ShieldCheck, Stethoscope, User } from 'lucide-react';
 import { BRAND } from '../data/siteData';
 import { getPortalPathForRole } from '../lib/therapistAuth';
+import { useDashboardDrawer } from '../lib/dashboardDrawerContext';
 import { ThemeToggle } from './ThemeToggle';
+import { NotificationSoundToggle } from './ToastViewport';
 
 function KinetraWordmark() {
   return (
@@ -39,6 +41,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
+  const { drawerConfig } = useDashboardDrawer();
 
   const drawerRef = useRef(null);
   const scrollerRef = useRef(null);
@@ -80,7 +83,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
     if (typeof CSS !== 'undefined' && !CSS.supports('animation-timeline: scroll()')) {
       const updateBackdrop = () => {
         if (!sheet.offsetWidth) return;
-        const ratio = Math.max(0, Math.min(1, 1 - scroller.scrollLeft / sheet.offsetWidth));
+        const ratio = Math.max(0, Math.min(1, scroller.scrollLeft / sheet.offsetWidth));
         drawer.style.setProperty('--drawer-backdrop', String(ratio));
       };
       scroller.addEventListener('scroll', updateBackdrop, { passive: true });
@@ -105,23 +108,27 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
   const openMobileDrawer = async () => {
     const drawer = drawerRef.current;
     const scroller = scrollerRef.current;
+    const sheet = sheetRef.current;
     if (!drawer || !scroller) return;
     if (!drawer.open) {
       drawer.showModal();
     }
     setDrawerOpen(true);
     if (typeof CSS !== 'undefined' && !CSS.supports('scroll-initial-target', 'nearest')) {
-      scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'instant' });
+      scroller.scrollTo({ left: 0, behavior: 'instant' });
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     }
-    scroller.scrollTo({ left: 0, behavior: 'auto' });
+    scroller.scrollTo({
+      left: sheet?.offsetWidth || scroller.scrollWidth,
+      behavior: 'auto',
+    });
   };
 
   const closeMobileDrawer = () => {
     const drawer = drawerRef.current;
     const scroller = scrollerRef.current;
     if (!drawer || !drawer.open || !scroller) return;
-    scroller.scrollTo({ left: scroller.offsetWidth, behavior: 'auto' });
+    scroller.scrollTo({ left: 0, behavior: 'auto' });
   };
 
   const scrollToSection = (sectionId) => {
@@ -139,6 +146,10 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
   const isHomePage = location.pathname === '/';
   const isServicesActive = location.pathname.startsWith('/layanan');
   const isBlogActive = location.pathname.startsWith('/blog');
+  const isDashboardRoute =
+    location.pathname.startsWith('/portal-pelanggan') ||
+    location.pathname.startsWith('/portal-terapis') ||
+    location.pathname.startsWith('/portal-admin');
 
   return (
     <>
@@ -150,7 +161,11 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
             : 'bg-transparent py-5'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr]">
+        <div
+          className={`max-w-7xl mx-auto px-6 flex items-center justify-between ${
+            isDashboardRoute ? '' : 'lg:grid lg:grid-cols-[1fr_auto_1fr]'
+          }`}
+        >
           <Link
             to="/"
             aria-current={location.pathname === '/' ? 'page' : undefined}
@@ -174,82 +189,88 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
             </div>
           </Link>
 
-          <div className="hidden lg:flex items-center justify-center gap-6 xl:gap-8 text-sm font-semibold text-slate-600 lg:justify-self-center">
-            {!isHomePage && (
-              <Link
-                to="/"
-                className="hover-pastel-gradient transition-colors py-1"
-              >
-                Beranda
-              </Link>
-            )}
-            {!isServicesActive && (
-              <Link
-                to="/layanan"
-                className="hover-pastel-gradient transition-colors py-1"
-              >
-                Layanan
-              </Link>
-            )}
+          {!isDashboardRoute && (
+            <div className="hidden lg:flex items-center justify-center gap-6 xl:gap-8 text-sm font-semibold text-slate-600 lg:justify-self-center">
+              {!isHomePage && (
+                <Link
+                  to="/"
+                  className="hover-pastel-gradient transition-colors py-1"
+                >
+                  Beranda
+                </Link>
+              )}
+              {!isServicesActive && (
+                <Link
+                  to="/layanan"
+                  className="hover-pastel-gradient transition-colors py-1"
+                >
+                  Layanan
+                </Link>
+              )}
 
-            <button
-              type="button"
-              onClick={() => scrollToSection('therapists')}
-              className="hover-pastel-gradient transition-colors cursor-pointer"
-            >
-              Terapis
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollToSection('faq')}
-              className="hover-pastel-gradient transition-colors cursor-pointer"
-            >
-              FAQ
-            </button>
-          </div>
-
-          <div className="hidden lg:flex items-center gap-2.5 xl:gap-3 lg:justify-self-end">
-            <ThemeToggle />
-            {currentTherapist ? (
-              <Link
-                to={getPortalPathForRole(currentTherapist.accountRole)}
-                className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
+              <button
+                type="button"
+                onClick={() => scrollToSection('therapists')}
+                className="hover-pastel-gradient transition-colors cursor-pointer"
               >
-                {currentTherapist.accountRole === 'customer' ? (
+                Terapis
+              </button>
+              <button
+                type="button"
+                onClick={() => scrollToSection('faq')}
+                className="hover-pastel-gradient transition-colors cursor-pointer"
+              >
+                FAQ
+              </button>
+            </div>
+          )}
+
+          <div className="flex items-center gap-2.5 xl:gap-3 lg:justify-self-end">
+            <div className="hidden lg:flex items-center gap-2.5 xl:gap-3">
+              <ThemeToggle />
+              {currentTherapist ? (
+                <Link
+                  to={getPortalPathForRole(currentTherapist.accountRole)}
+                  className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
+                >
+                  {currentTherapist.accountRole === 'customer' ? (
+                    <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                  )}
+                  <span className="text-pastel-gradient dark-text-white">
+                    {currentTherapist.accountRole === 'admin'
+                      ? 'Dashboard Admin'
+                      : currentTherapist.accountRole === 'customer'
+                        ? 'Dashboard Pelanggan'
+                        : 'Dashboard Terapis'}
+                  </span>
+                </Link>
+              ) : (
+                <Link
+                  to="/login"
+                  className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
+                >
                   <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                ) : (
-                  <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                )}
-                <span className="text-pastel-gradient dark-text-white">
-                  {currentTherapist.accountRole === 'admin'
-                    ? 'Dashboard Admin'
-                    : currentTherapist.accountRole === 'customer'
-                      ? 'Dashboard Pelanggan'
-                      : 'Dashboard Terapis'}
-                </span>
-              </Link>
-            ) : (
-              <Link
-                to="/login"
-                className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
-              >
-                <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                <span className="text-pastel-gradient dark-text-white">Masuk Akun</span>
-              </Link>
-            )}
-          </div>
+                  <span className="text-pastel-gradient dark-text-white">Masuk Akun</span>
+                </Link>
+              )}
+            </div>
 
-          <button
-            type="button"
-            id="drawer-open"
-            aria-label="Menu navigasi"
-            aria-expanded={drawerOpen}
-            aria-controls="mobile-nav-drawer"
-            onClick={openMobileDrawer}
-            className="lg:hidden p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors"
-          >
-            <Menu className="w-6 h-6" aria-hidden="true" />
-          </button>
+            <button
+              type="button"
+              id="drawer-open"
+              aria-label="Menu navigasi"
+              aria-expanded={drawerOpen}
+              aria-controls="mobile-nav-drawer"
+              onClick={openMobileDrawer}
+              className={`${
+                isDashboardRoute ? '' : 'lg:hidden '
+              }p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer`}
+            >
+              <Menu className="w-6 h-6" aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </nav>
 
@@ -295,100 +316,164 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
               </button>
             </div>
 
-            <ul className="py-6 space-y-2 text-sm font-semibold text-slate-700">
-              {!isHomePage && (
-                <li>
-                  <Link
-                    to="/"
-                    onClick={closeMobileDrawer}
-                    className="block px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
-                  >
-                    Beranda
-                  </Link>
-                </li>
-              )}
-              {!isServicesActive && (
-                <li>
-                  <Link
-                    to="/layanan"
-                    onClick={closeMobileDrawer}
-                    className="block px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
-                  >
-                    Layanan Fisioterapi
-                  </Link>
-                </li>
-              )}
+            {isDashboardRoute ? (
+              <div className="py-5 space-y-3">
+                {drawerConfig?.roleLabel && (
+                  <div className="px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+                      {drawerConfig.roleLabel}
+                    </span>
+                    {drawerConfig.userName && (
+                      <p className="text-xs font-extrabold text-slate-800 truncate mt-0.5">
+                        {drawerConfig.userName}
+                      </p>
+                    )}
+                    {drawerConfig.userEmail && (
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {drawerConfig.userEmail}
+                      </p>
+                    )}
+                  </div>
+                )}
 
-              <li>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('therapists')}
-                  className="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
-                >
-                  Mitra Terapis
-                </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  onClick={() => scrollToSection('faq')}
-                  className="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
-                >
-                  Tanya Jawab (FAQ)
-                </button>
-              </li>
-              <li>
-                <Link
-                  to="/contact"
-                  onClick={closeMobileDrawer}
-                  aria-current={location.pathname === '/contact' ? 'page' : undefined}
-                  className={`block px-4 py-3 rounded-xl transition-colors ${
-                    location.pathname === '/contact'
-                      ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
-                      : 'hover:bg-slate-50'
-                  }`}
-                >
-                  Pusat Bantuan & Kontak
-                </Link>
-              </li>
-            </ul>
-
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <ThemeToggle showLabel />
-              <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px] font-semibold">
-                <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
-                <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
-              </div>
-              {currentTherapist ? (
-                <Link
-                  to={getPortalPathForRole(currentTherapist.accountRole)}
-                  onClick={closeMobileDrawer}
-                  className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
-                >
-                  {currentTherapist.accountRole === 'customer' ? (
-                    <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                  ) : (
-                    <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                <div className="space-y-2.5">
+                  <ThemeToggle showLabel />
+                  {drawerConfig?.showNotificationSound && (
+                    <div className="w-full [&>button]:w-full [&>button]:justify-start">
+                      <NotificationSoundToggle onNotify={drawerConfig.onNotify} />
+                    </div>
                   )}
-                  <span className="text-pastel-gradient dark-text-white">
-                    {currentTherapist.accountRole === 'admin'
-                      ? 'Dashboard Admin'
-                      : currentTherapist.accountRole === 'customer'
-                        ? 'Dashboard Pelanggan'
-                        : 'Dashboard Terapis'}
-                  </span>
-                </Link>
-              ) : (
-                <Link
-                  to="/login"
-                  onClick={closeMobileDrawer}
-                  className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
-                >
-                  <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
-                  <span className="text-pastel-gradient dark-text-white">Masuk Akun</span>
-                </Link>
-              )}
-            </div>
+                  {(drawerConfig?.actions || []).map((act) => {
+                    const IconComp = act.icon;
+                    const variantClass =
+                      act.variant === 'danger'
+                        ? 'border-rose-200 bg-rose-50/70 hover:bg-rose-100/80 text-rose-700'
+                        : act.variant === 'emerald'
+                          ? 'border-emerald-200 bg-emerald-50/80 hover:bg-emerald-100 text-teal-800'
+                          : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700';
+                    return (
+                      <button
+                        key={act.id}
+                        type="button"
+                        disabled={act.disabled}
+                        onClick={() => {
+                          closeMobileDrawer();
+                          act.onClick?.();
+                        }}
+                        className={`w-full inline-flex items-center justify-start gap-2.5 px-4 py-3 min-h-[44px] rounded-xl border text-xs font-bold transition-colors cursor-pointer disabled:opacity-60 ${variantClass}`}
+                      >
+                        {IconComp && (
+                          <IconComp
+                            className={`w-4 h-4 shrink-0 ${
+                              act.variant === 'danger' ? 'text-rose-600' : 'text-[#34b086]'
+                            } ${act.spinning ? 'animate-spin' : ''}`}
+                            aria-hidden="true"
+                          />
+                        )}
+                        <span>{act.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <>
+                <ul className="py-6 space-y-2 text-sm font-semibold text-slate-700">
+                  {!isHomePage && (
+                    <li>
+                      <Link
+                        to="/"
+                        onClick={closeMobileDrawer}
+                        className="block px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+                      >
+                        Beranda
+                      </Link>
+                    </li>
+                  )}
+                  {!isServicesActive && (
+                    <li>
+                      <Link
+                        to="/layanan"
+                        onClick={closeMobileDrawer}
+                        className="block px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+                      >
+                        Layanan Fisioterapi
+                      </Link>
+                    </li>
+                  )}
+
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('therapists')}
+                      className="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+                    >
+                      Mitra Terapis
+                    </button>
+                  </li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection('faq')}
+                      className="w-full text-left px-4 py-3 rounded-xl hover:bg-slate-50 transition-colors"
+                    >
+                      Tanya Jawab (FAQ)
+                    </button>
+                  </li>
+                  <li>
+                    <Link
+                      to="/contact"
+                      onClick={closeMobileDrawer}
+                      aria-current={location.pathname === '/contact' ? 'page' : undefined}
+                      className={`block px-4 py-3 rounded-xl transition-colors ${
+                        location.pathname === '/contact'
+                          ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
+                          : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      Pusat Bantuan & Kontak
+                    </Link>
+                  </li>
+                </ul>
+
+                <div className="pt-4 border-t border-slate-100 space-y-3">
+                  <ThemeToggle showLabel />
+                  <div className="flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px] font-semibold">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-[#34b086]" aria-hidden="true" />
+                    <span className="text-pastel-gradient">100% Terapis Terverifikasi STR</span>
+                  </div>
+                  {currentTherapist ? (
+                    <Link
+                      to={getPortalPathForRole(currentTherapist.accountRole)}
+                      onClick={closeMobileDrawer}
+                      className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
+                    >
+                      {currentTherapist.accountRole === 'customer' ? (
+                        <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                      ) : (
+                        <Stethoscope className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                      )}
+                      <span className="text-pastel-gradient dark-text-white">
+                        {currentTherapist.accountRole === 'admin'
+                          ? 'Dashboard Admin'
+                          : currentTherapist.accountRole === 'customer'
+                            ? 'Dashboard Pelanggan'
+                            : 'Dashboard Terapis'}
+                      </span>
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/login"
+                      onClick={closeMobileDrawer}
+                      className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
+                    >
+                      <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
+                      <span className="text-pastel-gradient dark-text-white">Masuk Akun</span>
+                    </Link>
+                  )}
+                </div>
+              </>
+            )}
           </nav>
         </div>
       </dialog>

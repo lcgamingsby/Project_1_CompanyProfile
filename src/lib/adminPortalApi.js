@@ -103,7 +103,6 @@ export async function adminToggleTherapistVerification(therapistId, nextVerified
 }
 
 export async function adminUpdateTherapistAccount(therapistId, form) {
-  const client = ensureClient();
   const fullName = assertSafeDatabaseText('Nama Lengkap Terapis', form.fullName, 120);
   const strNumber = assertSafeDatabaseText('Nomor STR', form.strNumber || '', 60);
   const strValidUntil = assertSafeDatabaseText('Masa Berlaku STR', form.strValidUntil || 'Seumur Hidup', 60);
@@ -116,6 +115,8 @@ export async function adminUpdateTherapistAccount(therapistId, form) {
     throw new Error('Nomor WhatsApp terapis tidak valid.');
   }
   const cleanWa = normalizeWhatsappNumber(form.whatsapp);
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('therapist_profiles')
@@ -138,7 +139,6 @@ export async function adminUpdateTherapistAccount(therapistId, form) {
 }
 
 export async function adminUpdateBookingAssignmentOrStatus(bookingId, updates) {
-  const client = ensureClient();
   const payload = {};
   if (updates.status) {
     payload.status = updates.status;
@@ -150,6 +150,8 @@ export async function adminUpdateBookingAssignmentOrStatus(bookingId, updates) {
   if (updates.practitionerName) {
     payload.practitioner_name = sanitizeTextInput(updates.practitionerName, 140);
   }
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('bookings')
@@ -170,7 +172,6 @@ export async function adminRescheduleBooking(
   { bookingDate, bookingTime, therapistNotes = '' }
 ) {
   assertClientMutationRateLimit('admin_reschedule', { minIntervalMs: 700, maxPerMinute: 15 });
-  const client = ensureClient();
 
   if (!bookingDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(bookingDate))) {
     throw new Error('Pilih tanggal kunjungan baru yang valid.');
@@ -182,6 +183,8 @@ export async function adminRescheduleBooking(
   markLocalMutation(
     `booking:${bookingId}:resched:${bookingDate}:${bookingTime}:${cleanNotes || ''}`
   );
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('bookings')
@@ -210,7 +213,6 @@ export async function adminAddPackageNextSession(
     minIntervalMs: 700,
     maxPerMinute: 20,
   });
-  const client = ensureClient();
 
   if (!parentBooking || parentBooking.booking_type !== 'package_6') {
     throw new Error('Jadwal ini bukan merupakan pesanan Paket 6 Sesi.');
@@ -254,6 +256,8 @@ export async function adminAddPackageNextSession(
     source: 'manual',
   };
 
+  const client = ensureClient();
+
   const { data, error } = await client.from('bookings').insert(payload).select('*').single();
 
   if (error) {
@@ -267,7 +271,6 @@ export async function adminAddPackageNextSession(
 }
 
 export async function adminUpdatePatientAssignmentOrStatus(patientId, updates) {
-  const client = ensureClient();
   const payload = {};
   if (updates.status) {
     payload.status = updates.status;
@@ -279,6 +282,8 @@ export async function adminUpdatePatientAssignmentOrStatus(patientId, updates) {
   if (Object.hasOwn(updates, 'practitionerName')) {
     payload.practitioner_name = sanitizeTextInput(updates.practitionerName || '', 140);
   }
+
+  const client = ensureClient();
 
   const { data, error } = await client
     .from('patients')
@@ -303,10 +308,10 @@ export async function adminDeleteSoapById(recordId) {
     .select('*')
     .maybeSingle();
   if (error) {
-    throw new Error(error.message || 'Gagal menghapus dokumen rekam medis SOAP.');
+    throw new Error(error.message || 'Gagal menghapus dokumen rekam medis.');
   }
   if (!data) {
-    throw new Error('Dokumen SOAP tidak ditemukan.');
+    throw new Error('Dokumen rekam medis tidak ditemukan.');
   }
   markLocalMutation(`soap:delete:${recordId}`);
   broadcastRowChange('medical_records', 'DELETE', null, data);
@@ -315,7 +320,6 @@ export async function adminDeleteSoapById(recordId) {
 
 export async function adminChangeTherapistPassword(therapistId, therapistEmail, newRawPassword) {
   assertClientMutationRateLimit('admin_pw_reset', { minIntervalMs: 1500, maxPerMinute: 8 });
-  const client = ensureClient();
   const raw = String(newRawPassword || '');
   if (raw.length < 6) {
     throw new Error('Kata sandi baru terapis minimal terdiri dari 6 karakter.');
@@ -324,6 +328,8 @@ export async function adminChangeTherapistPassword(therapistId, therapistEmail, 
   if (!cleanEmail) {
     throw new Error('Alamat email terapis tidak valid.');
   }
+
+  const client = ensureClient();
 
   const derivedPassword = await deriveComboPasswordHash(cleanEmail, raw);
   const { error } = await client.rpc('admin_reset_therapist_password', {
@@ -361,7 +367,7 @@ export async function adminResetTherapistMfa(therapistId) {
 
 export function subscribeAdminRealtime(onDataChange, onRealtimeNotify) {
   if (!isSupabaseConfigured || !supabase) {
-    return () => {};
+    return () => { };
   }
 
   const tables = [

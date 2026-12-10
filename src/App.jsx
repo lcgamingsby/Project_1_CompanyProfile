@@ -6,6 +6,7 @@ import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
 import { ToastViewport, inferToastPayload } from './components/ToastViewport';
 import { initNotificationSoundUnlock, playNotificationChime } from './lib/notificationSound';
+import { DashboardDrawerProvider } from './lib/dashboardDrawerContext';
 import {
   startGlobalUserRealtimeHub,
   subscribeRealtimeRowEvent,
@@ -297,6 +298,20 @@ function AppContent() {
 
   const handleOpenBooking = useCallback(
     (selection = null) => {
+      if (selection && typeof selection === 'string') {
+        const matchedTherapist = publicTherapists.find(
+          (t) => String(t.name || '').trim().toLowerCase() === selection.trim().toLowerCase()
+        );
+        if (matchedTherapist?.availabilityStatus === 'leave') {
+          showToast({
+            type: 'warning',
+            title: 'Fisioterapis Sedang Cuti / Libur',
+            message: `${matchedTherapist.name} sedang mengambil cuti/libur dan tidak dapat dipesan saat ini.`,
+          });
+          return;
+        }
+      }
+
       if (!currentTherapist) {
         showToast({
           type: 'info',
@@ -320,11 +335,12 @@ function AppContent() {
         },
       });
     },
-    [currentTherapist, navigate, showToast]
+    [currentTherapist, navigate, publicTherapists, showToast]
   );
 
   return (
-    <div className="flex flex-col min-h-screen bg-pastel-page">
+    <DashboardDrawerProvider>
+      <div className="flex flex-col min-h-screen bg-pastel-page">
       <Navbar onOpenBooking={handleOpenBooking} currentTherapist={currentTherapist} />
 
       <main className="flex-1">
@@ -491,7 +507,8 @@ function AppContent() {
         onDismiss={dismissToast}
         liveAnnouncement={liveAnnouncement}
       />
-    </div>
+      </div>
+    </DashboardDrawerProvider>
   );
 }
 
