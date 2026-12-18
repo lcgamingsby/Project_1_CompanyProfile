@@ -17,6 +17,7 @@ import {
   Plus,
   Printer,
   RefreshCw,
+  Search,
   ShieldCheck,
   Smartphone,
   Stethoscope,
@@ -28,9 +29,14 @@ import { MotionCard, ScrollStaggerGroup } from '../components/WordReveal';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { SoapClinicalDisplay } from '../components/SoapClinicalDisplay';
+import { PasswordStrengthChecklist } from '../components/PasswordStrengthChecklist';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
 import { useDashboardDrawer } from '../lib/dashboardDrawerContext';
-import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
+import {
+  isMedicalRecordInPackage,
+  openSafeSoapPrintWindow,
+  validateNewPasswordSecurity,
+} from '../lib/securityUtils';
 import {
   getAuthenticatorMfaStatus,
   getPortalPathForRole,
@@ -44,6 +50,13 @@ import {
   saveCustomerProfile,
 } from '../lib/customerPortalApi';
 import { downloadCustomerProgressPdf } from '../lib/progressPdfGenerator';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import {
+  EMPTY_DATE_FILTER,
+  TimeRangeFilterSelect,
+  matchesTimeRange,
+} from '../lib/dateRangeFilter';
+import { ExpandToggleButton, useExpandableIds } from '../lib/useExpandableIds';
 
 const CUSTOMER_TABS = [
   { id: 'bookings', label: 'Jadwal & Booking Saya', icon: CalendarCheck },
@@ -203,6 +216,12 @@ export function CustomerDashboardPage({
   const [bookings, setBookings] = useState([]);
   const [patientRecords, setPatientRecords] = useState([]);
   const [medicalRecords, setMedicalRecords] = useState([]);
+  const [bookingSearch, setBookingSearch] = useState('');
+  const [bookingTimeRange, setBookingTimeRange] = useState(EMPTY_DATE_FILTER);
+  const [recordSearch, setRecordSearch] = useState('');
+  const [recordTimeRange, setRecordTimeRange] = useState(EMPTY_DATE_FILTER);
+  const bookingExpand = useExpandableIds();
+  const recordExpand = useExpandableIds();
 
   const availablePractitioners = useMemo(
     () => (Array.isArray(publicTherapists) ? publicTherapists : []),
@@ -225,6 +244,7 @@ export function CustomerDashboardPage({
     patientGender: 'Laki-laki',
     patientOccupation: '',
     patientAddress: '',
+    patientLandmark: '',
     serviceName: SERVICES[0].name,
     bookingType: 'single',
     therapistId: resolvePractitionerUuid(bookablePractitioners[0]),
@@ -246,6 +266,7 @@ export function CustomerDashboardPage({
     gender: 'Laki-laki',
     occupation: '',
     address: '',
+    landmark: '',
     medicalNotes: '',
   });
 
@@ -327,6 +348,7 @@ export function CustomerDashboardPage({
       const genderVal = prof?.gender || fallbackAuth?.gender || 'Laki-laki';
       const occVal = prof?.occupation && prof.occupation !== '-' ? prof.occupation : '';
       const addrVal = prof?.address || fallbackAuth?.address || '';
+      const landmarkVal = prof?.landmark || fallbackAuth?.landmark || '';
       const notesVal = prof?.medical_notes || fallbackAuth?.medicalNotes || '';
 
       setProfileForm({
@@ -337,6 +359,7 @@ export function CustomerDashboardPage({
         gender: genderVal,
         occupation: occVal,
         address: addrVal,
+        landmark: landmarkVal,
         medicalNotes: notesVal,
       });
 
@@ -349,6 +372,7 @@ export function CustomerDashboardPage({
         patientGender: genderVal,
         patientOccupation: forceOverwrite ? occVal : prev.patientOccupation || occVal,
         patientAddress: forceOverwrite ? addrVal : prev.patientAddress || addrVal,
+        patientLandmark: forceOverwrite ? landmarkVal : prev.patientLandmark || landmarkVal,
         medicalHistory: forceOverwrite ? notesVal : prev.medicalHistory || notesVal,
         practitionerName: prev.practitionerName || bookablePractitioners[0]?.name || '',
         therapistId:
@@ -399,26 +423,8 @@ export function CustomerDashboardPage({
       navigate(getPortalPathForRole(currentTherapist.accountRole), { replace: true });
       return undefined;
     }
-
-    if (currentTherapist.jwtExpiresAt) {
-      const ms = currentTherapist.jwtExpiresAt - Date.now();
-      if (ms <= 0) {
-        logoutTherapist().then(() => {
-          if (onLogoutSuccess) onLogoutSuccess();
-          navigate('/login', { replace: true });
-        });
-        return undefined;
-      }
-      const timer = setTimeout(async () => {
-        await logoutTherapist();
-        if (onLogoutSuccess) onLogoutSuccess();
-        if (onNotify) onNotify('Sesi akun pelanggan Anda telah berakhir otomatis demi keamanan.');
-        navigate('/login', { replace: true });
-      }, ms);
-      return () => clearTimeout(timer);
-    }
     return undefined;
-  }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
+  }, [currentTherapist, navigate]);
 
   const bookingsRef = useRef(bookings);
   const patientRecordsRef = useRef(patientRecords);
@@ -545,6 +551,38 @@ export function CustomerDashboardPage({
     onNotify,
     setDrawerConfig,
   ]);
+
+  const debouncedBookingSearch = useDebouncedValue(bookingSearch, 250);
+  const debouncedRecordSearch = useDebouncedValue(recordSearch, 250);
+
+  const filteredBookings = useMemo(() => {
+    const q = debouncedBookingSearch.trim().toLowerCase();
+    return bookings.filter((b) => {
+      if (!matchesTimeRange(b.booking_date || b.created_at, bookingTimeRange)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        String(b.service_name || '').toLowerCase().includes(q) ||
+        String(b.practitioner_name || '').toLowerCase().includes(q) ||
+        String(b.patient_name || '').toLowerCase().includes(q) ||
+        String(b.chief_complaint || '').toLowerCase().includes(q)
+      );
+    });
+  }, [bookings, bookingTimeRange, debouncedBookingSearch]);
+
+  const filteredMedicalRecords = useMemo(() => {
+    const q = debouncedRecordSearch.trim().toLowerCase();
+    return medicalRecords.filter((r) => {
+      if (!matchesTimeRange(r.session_date || r.created_at, recordTimeRange)) return false;
+      if (!q) return true;
+      return (
+        String(r.service_name || '').toLowerCase().includes(q) ||
+        String(r.patient_name || '').toLowerCase().includes(q) ||
+        String(r.soap_assessment || '').toLowerCase().includes(q)
+      );
+    });
+  }, [medicalRecords, recordTimeRange, debouncedRecordSearch]);
 
   if (!currentTherapist || currentTherapist.accountRole !== 'customer') {
     return null;
@@ -751,6 +789,7 @@ export function CustomerDashboardPage({
           gender: saved.gender,
           occupation: saved.occupation,
           address: saved.address,
+          landmark: saved.landmark || '',
           medicalNotes: saved.medical_notes,
         });
       }
@@ -769,8 +808,13 @@ export function CustomerDashboardPage({
     setActionError('');
     setPasswordResetSuccess('');
 
-    if (newPassword.length < 6) {
-      setActionError('Kata sandi baru wajib minimal 6 karakter.');
+    try {
+      validateNewPasswordSecurity(newPassword, {
+        email: currentTherapist.email,
+        fullName: customerProfile?.full_name || currentTherapist.fullName,
+      });
+    } catch (secErr) {
+      setActionError(secErr.message);
       return;
     }
     if (newPassword !== confirmNewPassword) {
@@ -783,6 +827,7 @@ export function CustomerDashboardPage({
       await resetCustomerForgottenPasswordLoggedIn({
         email: currentTherapist.email,
         newRawPassword: newPassword,
+        fullName: customerProfile?.full_name || currentTherapist.fullName,
       });
 
       setNewPassword('');
@@ -1260,6 +1305,26 @@ export function CustomerDashboardPage({
                     />
                   </div>
 
+                  <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+                    <label
+                      htmlFor="cust-book-landmark"
+                      className="block text-xs font-bold text-slate-700"
+                    >
+                      Patokan Lokasi (Opsional)
+                    </label>
+                    <input
+                      id="cust-book-landmark"
+                      type="text"
+                      maxLength={250}
+                      placeholder="Contoh: Sebelah Masjid Al-Falah / pagar hitam..."
+                      value={bookingForm.patientLandmark}
+                      onChange={(e) =>
+                        setBookingForm((p) => ({ ...p, patientLandmark: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
+                    />
+                  </div>
+
                   <div className="space-y-1 sm:col-span-2">
                     <label
                       htmlFor="cust-book-complaint"
@@ -1321,27 +1386,66 @@ export function CustomerDashboardPage({
               </form>
             )}
 
+            {bookings.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2 flex-1">
+                  <TimeRangeFilterSelect
+                    value={bookingTimeRange}
+                    onChange={setBookingTimeRange}
+                    ariaLabel="Filter rentang waktu jadwal"
+                  />
+                  <div className="relative flex-1 min-w-[200px] max-w-md">
+                    <Search
+                      className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                    <input
+                      type="search"
+                      value={bookingSearch}
+                      onChange={(e) => setBookingSearch(e.target.value)}
+                      placeholder="Cari layanan, terapis, atau keluhan..."
+                      aria-label="Cari jadwal kunjungan"
+                      className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
+                    />
+                  </div>
+                </div>
+                {filteredBookings.length > 0 && (
+                  <ExpandToggleButton
+                    expanded={bookingExpand.areAllExpanded(filteredBookings.map((b) => b.id))}
+                    onClick={() => bookingExpand.toggleAll(filteredBookings.map((b) => b.id))}
+                    openLabel="Buka Semua Detail"
+                    closeLabel="Tutup Semua Detail"
+                  />
+                )}
+              </div>
+            )}
+
             {loading ? (
               <p className="text-sm text-slate-500 py-8 text-center">
                 Memuat daftar jadwal kunjungan Anda...
               </p>
-            ) : bookings.length === 0 ? (
+            ) : filteredBookings.length === 0 ? (
               <div className="p-8 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-center space-y-3">
                 <CalendarCheck className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
                 <p className="text-sm font-bold text-slate-700">
-                  Belum ada jadwal kunjungan fisioterapi pada akun ini
+                  {bookings.length === 0
+                    ? 'Belum ada jadwal kunjungan fisioterapi pada akun ini'
+                    : 'Tidak ada jadwal yang sesuai filter pencarian'}
                 </p>
-                <p className="text-xs text-slate-500 max-w-md mx-auto">
-                  Klik tombol <strong>Buat Pesanan Kunjungan</strong> di atas untuk menjadwalkan
-                  sesi homecare dengan fisioterapis pilihan Anda.
-                </p>
+                {bookings.length === 0 && (
+                  <p className="text-xs text-slate-500 max-w-md mx-auto">
+                    Klik tombol <strong>Buat Pesanan Kunjungan</strong> di atas untuk menjadwalkan
+                    sesi homecare dengan fisioterapis pilihan Anda.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="space-y-4">
-                {bookings.map((b) => {
+                {filteredBookings.map((b) => {
                   const meta = BOOKING_STATUS_META[b.status] || BOOKING_STATUS_META.pending;
                   const isPending = b.status === 'pending';
                   const isConfirmingCancel = confirmCancelId === b.id;
+                  const isBookingExpanded = bookingExpand.isExpanded(b.id) || isConfirmingCancel;
 
                   return (
                     <div
@@ -1392,6 +1496,11 @@ export function CustomerDashboardPage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <ExpandToggleButton
+                            expanded={isBookingExpanded}
+                            onClick={() => bookingExpand.toggleOne(b.id)}
+                          />
+
                           <a
                             href={buildBookingConfirmWaUrl(b)}
                             target="_blank"
@@ -1405,7 +1514,10 @@ export function CustomerDashboardPage({
                           {isPending && !isConfirmingCancel && (
                             <button
                               type="button"
-                              onClick={() => setConfirmCancelId(b.id)}
+                              onClick={() => {
+                                bookingExpand.expandOne(b.id);
+                                setConfirmCancelId(b.id);
+                              }}
                               className="px-3.5 py-2 rounded-xl bg-white hover:bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
                             >
                               Batalkan
@@ -1414,40 +1526,44 @@ export function CustomerDashboardPage({
                         </div>
                       </div>
 
-                      <div className="p-3 rounded-xl bg-white border border-slate-200/70 text-xs text-slate-600">
-                        <strong className="text-slate-800">Keluhan Utama:</strong> {b.chief_complaint}
-                      </div>
-
-                      {b.therapist_notes && (
-                        <div className="p-3 rounded-xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900">
-                          <strong>Catatan Penjadwalan Ulang dari Fisioterapis:</strong>{' '}
-                          {b.therapist_notes}
-                        </div>
-                      )}
-
-                      {isConfirmingCancel && (
-                        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                          <span className="text-xs font-bold text-rose-800">
-                            Batalkan jadwal kunjungan tanggal {formatDateID(b.booking_date)} ini?
-                          </span>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              disabled={cancellingId === b.id}
-                              onClick={() => handleCancelBooking(b.id)}
-                              className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
-                            >
-                              {cancellingId === b.id ? 'Membatalkan...' : 'Ya, Batalkan'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setConfirmCancelId(null)}
-                              className="px-3.5 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
-                            >
-                              Tidak
-                            </button>
+                      {isBookingExpanded && (
+                        <>
+                          <div className="p-3 rounded-xl bg-white border border-slate-200/70 text-xs text-slate-600">
+                            <strong className="text-slate-800">Keluhan Utama:</strong> {b.chief_complaint}
                           </div>
-                        </div>
+
+                          {b.therapist_notes && (
+                            <div className="p-3 rounded-xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900">
+                              <strong>Catatan Penjadwalan Ulang dari Fisioterapis:</strong>{' '}
+                              {b.therapist_notes}
+                            </div>
+                          )}
+
+                          {isConfirmingCancel && (
+                            <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                              <span className="text-xs font-bold text-rose-800">
+                                Batalkan jadwal kunjungan tanggal {formatDateID(b.booking_date)} ini?
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  disabled={cancellingId === b.id}
+                                  onClick={() => handleCancelBooking(b.id)}
+                                  className="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                                >
+                                  {cancellingId === b.id ? 'Membatalkan...' : 'Ya, Batalkan'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setConfirmCancelId(null)}
+                                  className="px-3.5 py-1.5 rounded-lg bg-white border border-rose-200 text-rose-700 text-xs font-bold cursor-pointer"
+                                >
+                                  Tidak
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </>
                       )}
                     </div>
                   );
@@ -1552,17 +1668,53 @@ export function CustomerDashboardPage({
                   )}
                 </div>
 
-                {medicalRecords.length === 0 ? (
+                {medicalRecords.length > 0 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2 flex-1">
+                      <TimeRangeFilterSelect
+                        value={recordTimeRange}
+                        onChange={setRecordTimeRange}
+                        ariaLabel="Filter rentang waktu rekam medis"
+                      />
+                      <div className="relative flex-1 min-w-[200px] max-w-md">
+                        <Search
+                          className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                          aria-hidden="true"
+                        />
+                        <input
+                          type="search"
+                          value={recordSearch}
+                          onChange={(e) => setRecordSearch(e.target.value)}
+                          placeholder="Cari layanan atau diagnosa rekam medis..."
+                          aria-label="Cari rekam medis"
+                          className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
+                        />
+                      </div>
+                    </div>
+                    {filteredMedicalRecords.length > 0 && (
+                      <ExpandToggleButton
+                        expanded={recordExpand.areAllExpanded(filteredMedicalRecords.map((r) => r.id))}
+                        onClick={() => recordExpand.toggleAll(filteredMedicalRecords.map((r) => r.id))}
+                        openLabel="Buka Semua Detail"
+                        closeLabel="Tutup Semua Detail"
+                      />
+                    )}
+                  </div>
+                )}
+
+                {filteredMedicalRecords.length === 0 ? (
                   <p className="text-xs text-slate-500 p-5 rounded-2xl bg-slate-50 border border-slate-200/70">
-                    Catatan evaluasi sesi dan latihan mandiri rumah dari fisioterapis akan muncul di
-                    sini setelah sesi kunjungan selesai dilakukan.
+                    {medicalRecords.length === 0
+                      ? 'Catatan evaluasi sesi dan latihan mandiri rumah dari fisioterapis akan muncul di sini setelah sesi kunjungan selesai dilakukan.'
+                      : 'Tidak ada dokumen rekam medis yang sesuai filter pencarian.'}
                   </p>
                 ) : (
                   <div className="space-y-4">
-                    {medicalRecords.map((rec) => {
+                    {filteredMedicalRecords.map((rec) => {
                       const isChecked = selectedProgressIds.includes(rec.id);
                       const isPackageRec = isMedicalRecordInPackage(rec, bookings);
                       const therapistInfo = resolveSoapTherapistInfo(rec);
+                      const isRecExpanded = recordExpand.isExpanded(rec.id);
                       return (
                         <div
                           key={rec.id}
@@ -1613,6 +1765,10 @@ export function CustomerDashboardPage({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2 shrink-0">
+                              <ExpandToggleButton
+                                expanded={isRecExpanded}
+                                onClick={() => recordExpand.toggleOne(rec.id)}
+                              />
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1642,7 +1798,7 @@ export function CustomerDashboardPage({
                             </div>
                           </div>
 
-                          <SoapClinicalDisplay record={rec} />
+                          {isRecExpanded && <SoapClinicalDisplay record={rec} />}
                         </div>
                       );
                     })}
@@ -1796,6 +1952,21 @@ export function CustomerDashboardPage({
                 </div>
 
                 <div className="space-y-1 sm:col-span-2">
+                  <label htmlFor="prof-landmark" className="block text-xs font-bold text-slate-700">
+                    Patokan Lokasi (Opsional)
+                  </label>
+                  <input
+                    id="prof-landmark"
+                    type="text"
+                    maxLength={250}
+                    placeholder="Contoh: Depan Indomaret / dekat gerbang komplek..."
+                    value={profileForm.landmark}
+                    onChange={(e) => setProfileForm((p) => ({ ...p, landmark: e.target.value }))}
+                    className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-slate-50 border border-slate-300"
+                  />
+                </div>
+
+                <div className="space-y-1 sm:col-span-2">
                   <label htmlFor="prof-notes" className="block text-xs font-bold text-slate-700">
                     Catatan Riwayat Medis / Alergi (Opsional)
                   </label>
@@ -1863,7 +2034,7 @@ export function CustomerDashboardPage({
                       htmlFor="forgot-new-password"
                       className="block text-xs font-bold text-slate-700"
                     >
-                      Kata Sandi Baru (Min. 6 Karakter) *
+                      Kata Sandi Baru (Min. 8 Karakter) *
                     </label>
                     <div className="relative">
                       <input
@@ -1872,9 +2043,9 @@ export function CustomerDashboardPage({
                         name="new-password"
                         type={showNewPassword ? 'text' : 'password'}
                         autoComplete="new-password"
-                        minLength={6}
+                        minLength={8}
                         required
-                        placeholder="Kata sandi baru..."
+                        placeholder="Min. 8 karakter, huruf besar/kecil, angka, simbol"
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
                         className="w-full pl-3.5 pr-10 py-2.5 min-h-[44px] text-sm rounded-xl bg-slate-50 border border-slate-300"
@@ -1907,7 +2078,7 @@ export function CustomerDashboardPage({
                       id="forgot-confirm-password"
                       type={showNewPassword ? 'text' : 'password'}
                       autoComplete="new-password"
-                      minLength={6}
+                      minLength={8}
                       required
                       placeholder="Konfirmasi sandi baru..."
                       value={confirmNewPassword}
@@ -1916,6 +2087,12 @@ export function CustomerDashboardPage({
                     />
                   </div>
                 </div>
+
+                <PasswordStrengthChecklist
+                  password={newPassword}
+                  email={currentTherapist.email}
+                  fullName={customerProfile?.full_name || currentTherapist.fullName}
+                />
 
                 <div className="flex justify-end">
                   <button

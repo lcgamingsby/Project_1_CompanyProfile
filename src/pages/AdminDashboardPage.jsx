@@ -36,11 +36,23 @@ import { NotificationSoundToggle } from '../components/ToastViewport';
 import { TherapistCvEditor } from '../components/TherapistCvEditor';
 import { SoapClinicalForm } from '../components/SoapClinicalForm';
 import { SoapClinicalDisplay } from '../components/SoapClinicalDisplay';
+import { PasswordStrengthChecklist } from '../components/PasswordStrengthChecklist';
 import { createEmptySoapDetail, normalizeSoapDetailFromRecord } from '../lib/soapFormSchema';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
 import { useDashboardDrawer } from '../lib/dashboardDrawerContext';
-import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
+import {
+  isMedicalRecordInPackage,
+  openSafeSoapPrintWindow,
+  validateNewPasswordSecurity,
+} from '../lib/securityUtils';
 import { downloadCustomerProgressPdf } from '../lib/progressPdfGenerator';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import {
+  EMPTY_DATE_FILTER,
+  TimeRangeFilterSelect,
+  matchesTimeRange,
+} from '../lib/dateRangeFilter';
+import { ExpandToggleButton, useExpandableIds } from '../lib/useExpandableIds';
 import {
   changeCurrentAccountPassword,
   getPortalPathForRole,
@@ -254,6 +266,7 @@ export function AdminDashboardPage({
   const [savingManagedAvail, setSavingManagedAvail] = useState(false);
 
   const [bookingStatusFilter, setBookingStatusFilter] = useState('all');
+  const [bookingTimeRange, setBookingTimeRange] = useState(EMPTY_DATE_FILTER);
   const [bookingSearch, setBookingSearch] = useState('');
   const [showBookingForm, setShowBookingForm] = useState(false);
   const [savingBooking, setSavingBooking] = useState(false);
@@ -290,6 +303,7 @@ export function AdminDashboardPage({
   });
 
   const [patientStatusFilter, setPatientStatusFilter] = useState('all');
+  const [patientTimeRange, setPatientTimeRange] = useState(EMPTY_DATE_FILTER);
   const [patientSearch, setPatientSearch] = useState('');
   const [showPatientForm, setShowPatientForm] = useState(false);
   const [editingPatientId, setEditingPatientId] = useState(null);
@@ -304,6 +318,7 @@ export function AdminDashboardPage({
     whatsapp: '',
     occupation: '',
     address: '',
+    landmark: '',
     serviceName: SERVICES[0].name,
     chiefComplaint: '',
     medicalRedFlags: '',
@@ -311,6 +326,9 @@ export function AdminDashboardPage({
   });
 
   const [soapSearch, setSoapSearch] = useState('');
+  const [soapTimeRange, setSoapTimeRange] = useState(EMPTY_DATE_FILTER);
+  const bookingExpand = useExpandableIds();
+  const soapExpand = useExpandableIds();
   const [selectedSoapIds, setSelectedSoapIds] = useState([]);
   const [showSoapForm, setShowSoapForm] = useState(false);
   const [editingSoapId, setEditingSoapId] = useState(null);
@@ -569,8 +587,12 @@ export function AdminDashboardPage({
     return map;
   }, [bookings]);
 
+  const debouncedBookingSearch = useDebouncedValue(bookingSearch, 250);
+  const debouncedPatientSearch = useDebouncedValue(patientSearch, 250);
+  const debouncedSoapSearch = useDebouncedValue(soapSearch, 250);
+
   const scopedBookings = useMemo(() => {
-    const q = bookingSearch.trim().toLowerCase();
+    const q = debouncedBookingSearch.trim().toLowerCase();
     return bookings.filter((b) => {
       if (scopeTherapistId !== 'all') {
         if (scopeTherapistId === 'unassigned') {
@@ -580,6 +602,9 @@ export function AdminDashboardPage({
         }
       }
       if (bookingStatusFilter !== 'all' && b.status !== bookingStatusFilter) return false;
+      if (!matchesTimeRange(b.booking_date || b.created_at, bookingTimeRange)) {
+        return false;
+      }
       if (!q) return true;
       return (
         String(b.patient_name || '').toLowerCase().includes(q) ||
@@ -588,10 +613,10 @@ export function AdminDashboardPage({
         String(b.patient_address || '').toLowerCase().includes(q)
       );
     });
-  }, [bookings, scopeTherapistId, bookingStatusFilter, bookingSearch]);
+  }, [bookings, scopeTherapistId, bookingStatusFilter, bookingTimeRange, debouncedBookingSearch]);
 
   const scopedPatients = useMemo(() => {
-    const q = patientSearch.trim().toLowerCase();
+    const q = debouncedPatientSearch.trim().toLowerCase();
     return patients.filter((p) => {
       if (scopeTherapistId !== 'all') {
         if (scopeTherapistId === 'unassigned') {
@@ -601,6 +626,7 @@ export function AdminDashboardPage({
         }
       }
       if (patientStatusFilter !== 'all' && p.status !== patientStatusFilter) return false;
+      if (!matchesTimeRange(p.updated_at || p.created_at, patientTimeRange)) return false;
       if (!q) return true;
       return (
         String(p.full_name || '').toLowerCase().includes(q) ||
@@ -608,14 +634,15 @@ export function AdminDashboardPage({
         String(p.address || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, scopeTherapistId, patientStatusFilter, patientSearch]);
+  }, [patients, scopeTherapistId, patientStatusFilter, patientTimeRange, debouncedPatientSearch]);
 
   const scopedSoapRecords = useMemo(() => {
-    const q = soapSearch.trim().toLowerCase();
+    const q = debouncedSoapSearch.trim().toLowerCase();
     return medicalRecords.filter((r) => {
       if (scopeTherapistId !== 'all' && scopeTherapistId !== 'unassigned') {
         if (r.therapist_id !== scopeTherapistId) return false;
       }
+      if (!matchesTimeRange(r.session_date || r.created_at, soapTimeRange)) return false;
       if (!q) return true;
       return (
         String(r.patient_name || '').toLowerCase().includes(q) ||
@@ -623,7 +650,7 @@ export function AdminDashboardPage({
         String(r.soap_assessment || '').toLowerCase().includes(q)
       );
     });
-  }, [medicalRecords, scopeTherapistId, soapSearch]);
+  }, [medicalRecords, scopeTherapistId, soapTimeRange, debouncedSoapSearch]);
 
   const { setDrawerConfig } = useDashboardDrawer();
   const drawerHandlersRef = useRef({});
@@ -711,7 +738,11 @@ export function AdminDashboardPage({
     setSavingAdminPassword(true);
     setActionError('');
     try {
-      await changeCurrentAccountPassword(currentTherapist.email, newAdminPassword);
+      await changeCurrentAccountPassword(
+        currentTherapist.email,
+        newAdminPassword,
+        currentTherapist.fullName
+      );
       setNewAdminPassword('');
       setShowPasswordPanel(false);
       if (onNotify) onNotify('Kata sandi akun Administrator berhasil diperbarui!');
@@ -787,8 +818,13 @@ export function AdminDashboardPage({
   const handleAdminResetTherapistPassword = async (e, therapist) => {
     e.preventDefault();
     if (savingTherapistPassword) return;
-    if (therapistNewPassword.length < 6) {
-      setActionError('Kata sandi baru terapis minimal 6 karakter.');
+    try {
+      validateNewPasswordSecurity(therapistNewPassword, {
+        email: therapist.email,
+        fullName: therapist.full_name,
+      });
+    } catch (secErr) {
+      setActionError(secErr.message);
       return;
     }
     if (therapistNewPassword !== therapistConfirmPassword) {
@@ -799,7 +835,12 @@ export function AdminDashboardPage({
     setSavingTherapistPassword(true);
     setActionError('');
     try {
-      await adminChangeTherapistPassword(therapist.id, therapist.email, therapistNewPassword);
+      await adminChangeTherapistPassword(
+        therapist.id,
+        therapist.email,
+        therapistNewPassword,
+        therapist.full_name
+      );
       setPasswordResetTherapistId(null);
       setTherapistNewPassword('');
       setTherapistConfirmPassword('');
@@ -1184,39 +1225,46 @@ export function AdminDashboardPage({
             {showPasswordPanel && (
               <form
                 onSubmit={handleAdminPasswordChange}
-                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-end gap-3"
+                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
               >
-                <div className="flex-1 space-y-1">
-                  <label htmlFor="admin-new-pw" className="block text-xs font-bold text-slate-700">
-                    Kata Sandi Baru untuk {currentTherapist.fullName} (Minimal 6 Karakter)
-                  </label>
-                  <input
-                    id="admin-new-pw"
-                    type="password"
-                    minLength={6}
-                    required
-                    value={newAdminPassword}
-                    onChange={(e) => setNewAdminPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi baru..."
-                    className="w-full px-3.5 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
-                  />
+                <div className="flex flex-col sm:flex-row sm:items-end gap-3">
+                  <div className="flex-1 space-y-1">
+                    <label htmlFor="admin-new-pw" className="block text-xs font-bold text-slate-700">
+                      Kata Sandi Baru untuk {currentTherapist.fullName} (Min. 8 Karakter: Huruf Besar, Kecil, Angka &amp; Simbol)
+                    </label>
+                    <input
+                      id="admin-new-pw"
+                      type="password"
+                      minLength={8}
+                      required
+                      value={newAdminPassword}
+                      onChange={(e) => setNewAdminPassword(e.target.value)}
+                      placeholder="Masukkan kata sandi baru..."
+                      className="w-full px-3.5 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
+                    />
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="submit"
+                      disabled={savingAdminPassword}
+                      className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#34b086] text-white text-xs font-bold cursor-pointer"
+                    >
+                      {savingAdminPassword ? 'Menyimpan...' : 'Simpan Sandi'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowPasswordPanel(false)}
+                      className="px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white border border-slate-300 text-slate-600 text-xs font-bold cursor-pointer"
+                    >
+                      Batal
+                    </button>
+                  </div>
                 </div>
-                <div className="flex gap-2">
-                  <button
-                    type="submit"
-                    disabled={savingAdminPassword}
-                    className="px-4 py-2.5 min-h-[42px] rounded-xl bg-[#34b086] text-white text-xs font-bold cursor-pointer"
-                  >
-                    {savingAdminPassword ? 'Menyimpan...' : 'Simpan Sandi'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowPasswordPanel(false)}
-                    className="px-3.5 py-2.5 min-h-[42px] rounded-xl bg-white border border-slate-300 text-slate-600 text-xs font-bold cursor-pointer"
-                  >
-                    Batal
-                  </button>
-                </div>
+                <PasswordStrengthChecklist
+                  password={newAdminPassword}
+                  email={currentTherapist.email}
+                  fullName={currentTherapist.fullName}
+                />
               </form>
             )}
 
@@ -1657,18 +1705,18 @@ export function AdminDashboardPage({
                                 htmlFor={`reset-pw-${t.id}`}
                                 className="block text-xs font-bold text-slate-700"
                               >
-                                Kata Sandi Baru (Min. 6 Karakter) *
+                                Kata Sandi Baru (Min. 8 Karakter) *
                               </label>
                               <div className="relative">
                                 <input
                                   id={`reset-pw-${t.id}`}
                                   type={showTherapistNewPassword ? 'text' : 'password'}
-                                  minLength={6}
+                                  minLength={8}
                                   required
                                   autoComplete="new-password"
                                   value={therapistNewPassword}
                                   onChange={(e) => setTherapistNewPassword(e.target.value)}
-                                  placeholder="Masukkan password baru..."
+                                  placeholder="Min. 8 karakter, huruf besar/kecil, angka, simbol"
                                   className="w-full pl-3.5 pr-10 py-2.5 min-h-[42px] text-sm rounded-xl bg-slate-50 border border-slate-300"
                                 />
                                 <button
@@ -1700,7 +1748,7 @@ export function AdminDashboardPage({
                               <input
                                 id={`confirm-pw-${t.id}`}
                                 type={showTherapistNewPassword ? 'text' : 'password'}
-                                minLength={6}
+                                minLength={8}
                                 required
                                 autoComplete="new-password"
                                 value={therapistConfirmPassword}
@@ -1710,6 +1758,12 @@ export function AdminDashboardPage({
                               />
                             </div>
                           </div>
+
+                          <PasswordStrengthChecklist
+                            password={therapistNewPassword}
+                            email={t.email}
+                            fullName={t.full_name}
+                          />
 
                           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                             <button
@@ -2180,15 +2234,30 @@ export function AdminDashboardPage({
                 ))}
               </div>
 
-              <div className="relative w-full lg:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={bookingSearch}
-                  onChange={(e) => setBookingSearch(e.target.value)}
-                  placeholder="Cari nama pasien, layanan, terapis..."
-                  className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <TimeRangeFilterSelect
+                  value={bookingTimeRange}
+                  onChange={setBookingTimeRange}
+                  ariaLabel="Filter rentang waktu jadwal"
                 />
+                <div className="relative flex-1 lg:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={bookingSearch}
+                    onChange={(e) => setBookingSearch(e.target.value)}
+                    placeholder="Cari nama pasien, layanan, terapis..."
+                    className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
+                {scopedBookings.length > 0 && (
+                  <ExpandToggleButton
+                    expanded={bookingExpand.areAllExpanded(scopedBookings.map((b) => b.id))}
+                    onClick={() => bookingExpand.toggleAll(scopedBookings.map((b) => b.id))}
+                    openLabel="Buka Semua Detail"
+                    closeLabel="Tutup Semua Detail"
+                  />
+                )}
               </div>
             </div>
 
@@ -2211,6 +2280,10 @@ export function AdminDashboardPage({
                   const nextPackageSession = missingSessions[0] || null;
                   const isLatestInPackage =
                     isPackage6 && groupInfo && Number(b.session_number || 1) === groupInfo.maxSession;
+                  const isBookingExpanded =
+                    bookingExpand.isExpanded(b.id) ||
+                    reschedulingBookingId === b.id ||
+                    addingPackageForBookingId === b.id;
 
                   return (
                     <div
@@ -2250,14 +2323,22 @@ export function AdminDashboardPage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2">
+                          <ExpandToggleButton
+                            expanded={isBookingExpanded}
+                            onClick={() => bookingExpand.toggleOne(b.id)}
+                          />
+
                           {isLatestInPackage && nextPackageSession && (
                             <button
                               type="button"
-                              onClick={() =>
-                                addingPackageForBookingId === b.id
-                                  ? setAddingPackageForBookingId(null)
-                                  : openAdminPackageSessionPanel(b, nextPackageSession)
-                              }
+                              onClick={() => {
+                                if (addingPackageForBookingId === b.id) {
+                                  setAddingPackageForBookingId(null);
+                                } else {
+                                  bookingExpand.expandOne(b.id);
+                                  openAdminPackageSessionPanel(b, nextPackageSession);
+                                }
+                              }}
                               className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border text-xs font-bold cursor-pointer ${addingPackageForBookingId === b.id
                                 ? 'bg-emerald-700 border-emerald-700 text-white'
                                 : 'bg-emerald-50 hover:bg-emerald-100 border-emerald-200 text-emerald-800'
@@ -2275,6 +2356,7 @@ export function AdminDashboardPage({
                               if (reschedulingBookingId === b.id) {
                                 setReschedulingBookingId(null);
                               } else {
+                                bookingExpand.expandOne(b.id);
                                 openAdminReschedulePanel(b);
                               }
                             }}
@@ -2330,7 +2412,9 @@ export function AdminDashboardPage({
                         </div>
                       </div>
 
-                      {b.therapist_notes && reschedulingBookingId !== b.id && (
+                      {isBookingExpanded && (
+                        <>
+                          {b.therapist_notes && reschedulingBookingId !== b.id && (
                         <div className="p-3 rounded-xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900">
                           <strong>Catatan Penjadwalan Ulang:</strong> {b.therapist_notes}
                         </div>
@@ -2643,6 +2727,8 @@ export function AdminDashboardPage({
                           </button>
                         )}
                       </div>
+                        </>
+                      )}
                     </div>
                   );
                 })}
@@ -2773,6 +2859,19 @@ export function AdminDashboardPage({
                     />
                   </div>
                   <div className="space-y-1">
+                    <label className="block text-xs font-bold text-slate-700">
+                      Patokan Lokasi (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={250}
+                      placeholder="Sebelah masjid / depan toko..."
+                      value={patientForm.landmark}
+                      onChange={(e) => setPatientForm((p) => ({ ...p, landmark: e.target.value }))}
+                      className="w-full px-3 py-2.5 text-sm rounded-xl bg-white border border-slate-300"
+                    />
+                  </div>
+                  <div className="space-y-1">
                     <label className="block text-xs font-bold text-slate-700">Status Program</label>
                     <select
                       value={patientForm.status}
@@ -2781,7 +2880,6 @@ export function AdminDashboardPage({
                     >
                       <option value="waiting_first_visit">Menunggu Sesi Perdana</option>
                       <option value="active">Aktif Menjalani Program</option>
-                      <option value="home_program">Evaluasi &amp; Latihan Mandiri</option>
                       <option value="completed">Selesai / Pulih Optimal</option>
                       <option value="inactive">Nonaktif / Ditunda</option>
                     </select>
@@ -2841,7 +2939,6 @@ export function AdminDashboardPage({
                   { key: 'all', label: 'Semua' },
                   { key: 'waiting_first_visit', label: 'Menunggu Sesi Perdana' },
                   { key: 'active', label: 'Aktif Program' },
-                  { key: 'home_program', label: 'Latihan Mandiri' },
                   { key: 'completed', label: 'Selesai / Pulih' },
                   { key: 'inactive', label: 'Nonaktif' },
                 ].map((f) => (
@@ -2859,15 +2956,22 @@ export function AdminDashboardPage({
                 ))}
               </div>
 
-              <div className="relative w-full lg:w-72">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={patientSearch}
-                  onChange={(e) => setPatientSearch(e.target.value)}
-                  placeholder="Cari nama pasien, keluhan, alamat..."
-                  className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <TimeRangeFilterSelect
+                  value={patientTimeRange}
+                  onChange={setPatientTimeRange}
+                  ariaLabel="Filter rentang waktu pasien"
                 />
+                <div className="relative flex-1 lg:w-72">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={patientSearch}
+                    onChange={(e) => setPatientSearch(e.target.value)}
+                    placeholder="Cari nama pasien, keluhan, alamat..."
+                    className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
               </div>
             </div>
 
@@ -2913,7 +3017,6 @@ export function AdminDashboardPage({
                           >
                             <option value="waiting_first_visit">Menunggu Sesi Perdana</option>
                             <option value="active">Aktif Menjalani Program</option>
-                            <option value="home_program">Evaluasi &amp; Latihan Mandiri</option>
                             <option value="completed">Selesai / Pulih Optimal</option>
                             <option value="inactive">Nonaktif / Ditunda</option>
                           </select>
@@ -2972,6 +3075,7 @@ export function AdminDashboardPage({
                                 whatsapp: pt.whatsapp || '',
                                 occupation: pt.occupation || '',
                                 address: pt.address || '',
+                                landmark: pt.landmark || '',
                                 serviceName: pt.service_name || SERVICES[0].name,
                                 chiefComplaint: pt.chief_complaint || '',
                                 medicalRedFlags: pt.medical_red_flags || '',
@@ -3095,16 +3199,32 @@ export function AdminDashboardPage({
             )}
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div className="relative flex-1 max-w-md">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="search"
-                  value={soapSearch}
-                  onChange={(e) => setSoapSearch(e.target.value)}
-                  placeholder="Cari pasien, layanan, atau diagnosa rekam medis..."
-                  className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <TimeRangeFilterSelect
+                  value={soapTimeRange}
+                  onChange={setSoapTimeRange}
+                  ariaLabel="Filter rentang waktu rekam medis"
                 />
+                <div className="relative flex-1 min-w-[200px] max-w-md">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="search"
+                    value={soapSearch}
+                    onChange={(e) => setSoapSearch(e.target.value)}
+                    placeholder="Cari pasien, layanan, atau diagnosa rekam medis..."
+                    className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200"
+                  />
+                </div>
               </div>
+
+              {scopedSoapRecords.length > 0 && (
+                <ExpandToggleButton
+                  expanded={soapExpand.areAllExpanded(scopedSoapRecords.map((r) => r.id))}
+                  onClick={() => soapExpand.toggleAll(scopedSoapRecords.map((r) => r.id))}
+                  openLabel="Buka Semua Detail"
+                  closeLabel="Tutup Semua Detail"
+                />
+              )}
 
               {scopedSoapRecords.length > 0 && (() => {
                 const selectedVisibleRecords = scopedSoapRecords.filter((r) =>
@@ -3157,6 +3277,7 @@ export function AdminDashboardPage({
                   const author = therapistMap.get(rec.therapist_id);
                   const isPackageRec = isMedicalRecordInPackage(rec, bookings);
                   const isChecked = selectedSoapIds.includes(rec.id);
+                  const isSoapExpanded = soapExpand.isExpanded(rec.id);
                   return (
                     <div
                       key={rec.id}
@@ -3204,6 +3325,10 @@ export function AdminDashboardPage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-1.5">
+                          <ExpandToggleButton
+                            expanded={isSoapExpanded}
+                            onClick={() => soapExpand.toggleOne(rec.id)}
+                          />
                           <button
                             type="button"
                             onClick={() =>
@@ -3311,7 +3436,7 @@ export function AdminDashboardPage({
                         </div>
                       </div>
 
-                      <SoapClinicalDisplay record={rec} />
+                      {isSoapExpanded && <SoapClinicalDisplay record={rec} />}
                     </div>
                   );
                 })}

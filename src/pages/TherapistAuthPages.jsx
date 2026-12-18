@@ -24,7 +24,12 @@ import {
   resendAccountVerificationEmail,
   verifyLoginTotpCode,
 } from '../lib/therapistAuth';
-import { detectSqlInjectionAttempt } from '../lib/securityUtils';
+import {
+  detectSqlInjectionAttempt,
+  evaluatePasswordStrength,
+  validateNewPasswordSecurity,
+} from '../lib/securityUtils';
+import { PasswordStrengthChecklist } from '../components/PasswordStrengthChecklist';
 import { WordReveal, ScrollStaggerGroup, MotionCard } from '../components/WordReveal';
 
 export function RegisterTherapistPage({ currentTherapist, onNotify }) {
@@ -89,11 +94,15 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
   };
 
   const handlePasswordBlur = () => {
-    if (password.length > 0 && password.length < 6) {
-      setErrors((prev) => ({
-        ...prev,
-        password: 'Kata sandi wajib memiliki panjang minimal 6 karakter.',
-      }));
+    if (password.length > 0) {
+      try {
+        validateNewPasswordSecurity(password, { email, fullName });
+      } catch (err) {
+        setErrors((prev) => ({
+          ...prev,
+          password: err.message,
+        }));
+      }
     }
     if (confirmPassword.length > 0 && confirmPassword !== password) {
       setErrors((prev) => ({
@@ -137,8 +146,10 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
     } else if (!isValidWhatsappNumber(whatsapp)) {
       nextErrors.whatsapp = 'Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).';
     }
-    if (password.length < 6) {
-      nextErrors.password = 'Kata sandi wajib memiliki panjang minimal 6 karakter.';
+    try {
+      validateNewPasswordSecurity(password, { email, fullName });
+    } catch (secErr) {
+      nextErrors.password = secErr.message;
     }
     if (confirmPassword !== password) {
       nextErrors.confirmPassword = 'Konfirmasi kata sandi tidak cocok.';
@@ -371,7 +382,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
                 </span>
               </label>
               <span id="hint-signup-password" className="block text-[11px] text-slate-500">
-                Minimal panjang <strong>6 karakter</strong>.
+                Minimal <strong>8 karakter</strong> (huruf besar, huruf kecil, angka, dan simbol).
               </span>
               <div className="relative">
                 <input
@@ -380,15 +391,16 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
                   name="new-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={8}
                   enterKeyHint="next"
                   required
-                  placeholder="Minimal 6 karakter"
+                  placeholder="Min. 8 karakter, huruf besar/kecil, angka, simbol"
                   value={password}
                   onChange={(e) => {
                     const v = e.target.value;
                     setPassword(v);
-                    clearFieldError('password', v.length >= 6);
+                    const { allPassed } = evaluatePasswordStrength(v, { email, fullName });
+                    clearFieldError('password', allPassed);
                     if (confirmPassword && v === confirmPassword) {
                       clearFieldError('confirmPassword', true);
                     }
@@ -425,6 +437,12 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
                   {errors.password}
                 </p>
               )}
+              <PasswordStrengthChecklist
+                password={password}
+                email={email}
+                fullName={fullName}
+                showOldPasswordNote={false}
+              />
             </div>
 
             <div className="space-y-1.5">
@@ -444,7 +462,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
                   name="confirm-password"
                   type={showConfirmPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={8}
                   enterKeyHint="done"
                   required
                   placeholder="Ulangi kata sandi Anda"
@@ -452,7 +470,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
                   onChange={(e) => {
                     const v = e.target.value;
                     setConfirmPassword(v);
-                    clearFieldError('confirmPassword', v.length >= 6 && v === password);
+                    clearFieldError('confirmPassword', v.length >= 8 && v === password);
                   }}
                   onBlur={handleConfirmBlur}
                   aria-invalid={errors.confirmPassword ? 'true' : undefined}
@@ -1087,8 +1105,10 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
       nextErrors.whatsapp = 'Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).';
     }
 
-    if (password.length < 6) {
-      nextErrors.password = 'Kata sandi wajib memiliki panjang minimal 6 karakter.';
+    try {
+      validateNewPasswordSecurity(password, { email, fullName });
+    } catch (secErr) {
+      nextErrors.password = secErr.message;
     }
 
     if (Object.keys(nextErrors).length > 0) {
@@ -1347,8 +1367,8 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
                 </span>
               </label>
               <span id="hint-cust-password" className="block text-[11px] text-slate-500">
-                Minimal panjang <strong>6 karakter</strong>. Gunakan tombol mata untuk memeriksa
-                ketikan Anda.
+                Minimal <strong>8 karakter</strong> (huruf besar, huruf kecil, angka, dan simbol).
+                Gunakan tombol mata untuk memeriksa ketikan Anda.
               </span>
               <div className="relative">
                 <input
@@ -1357,22 +1377,27 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
                   name="new-password"
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="new-password"
-                  minLength={6}
+                  minLength={8}
                   enterKeyHint="done"
                   required
-                  placeholder="Minimal 6 karakter"
+                  placeholder="Min. 8 karakter, huruf besar/kecil, angka, simbol"
                   value={password}
                   onChange={(e) => {
                     const v = e.target.value;
                     setPassword(v);
-                    clearFieldError('password', v.length >= 6);
+                    const { allPassed } = evaluatePasswordStrength(v, { email, fullName });
+                    clearFieldError('password', allPassed);
                   }}
                   onBlur={() => {
-                    if (password.length > 0 && password.length < 6) {
-                      setErrors((p) => ({
-                        ...p,
-                        password: 'Kata sandi wajib memiliki panjang minimal 6 karakter.',
-                      }));
+                    if (password.length > 0) {
+                      try {
+                        validateNewPasswordSecurity(password, { email, fullName });
+                      } catch (err) {
+                        setErrors((p) => ({
+                          ...p,
+                          password: err.message,
+                        }));
+                      }
                     }
                   }}
                   aria-invalid={errors.password ? 'true' : undefined}
@@ -1406,6 +1431,12 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
                   {errors.password}
                 </p>
               )}
+              <PasswordStrengthChecklist
+                password={password}
+                email={email}
+                fullName={fullName}
+                showOldPasswordNote={false}
+              />
             </div>
 
             <div className="pt-2">

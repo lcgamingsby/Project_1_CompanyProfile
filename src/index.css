@@ -647,7 +647,7 @@ body {
     linear-gradient(180deg, #090f1a 0%, #0c1424 35%, #0b1623 65%, #090f1a 100%);
 }
 
-:is(:root[data-theme="dark"], :root:has(> head > meta[name="color-scheme"][content="dark"])) .Drawer-sheet {
+:is(:root[data-theme="dark"], :root:has(> head > meta[name="color-scheme"][content="dark"])) :is(.Drawer-sheet, #notification-history-drawer) {
   background: #0f172a;
   color: #f1f5f9;
 }

@@ -1,5 +1,5 @@
-import React from 'react';
-import { Plus, Trash2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronDown, ChevronUp, Plus, Trash2 } from 'lucide-react';
 import { SERVICES } from '../data/siteData';
 import {
   MORSE_FALL_RISK_ITEMS,
@@ -7,6 +7,43 @@ import {
   createEmptySoapDetail,
 } from '../lib/soapFormSchema';
 import { BodyChartDiagram } from './BodyChartDiagram';
+
+const FORM_SECTION_KEYS = [
+  'identitas',
+  'anamnesis',
+  'vitalSign',
+  'bodyChartFisik',
+  'pemeriksaanNyeri',
+  'penunjang',
+  'kognitifPsikologi',
+  'pemeriksaanKhususLain',
+  'risikoJatuh',
+  'icf',
+  'diagnosaFisioterapi',
+  'rencanaIntervensi',
+  'pelaksanaanIntervensi',
+  'evaluasiIntervensi',
+  'edukasiLatihanMandiri',
+];
+
+function SectionCollapseButton({ expanded, onClick, label }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-expanded={expanded}
+      aria-label={`${expanded ? 'Tutup' : 'Buka'} bagian ${label}`}
+      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-emerald-50 border border-slate-200 text-[11px] font-bold text-slate-600 hover:text-teal-800 transition-colors cursor-pointer shrink-0"
+    >
+      {expanded ? (
+        <ChevronUp className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+      ) : (
+        <ChevronDown className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+      )}
+      <span>{expanded ? 'Tutup' : 'Buka'}</span>
+    </button>
+  );
+}
 
 export function SoapClinicalForm({
   soapForm,
@@ -22,6 +59,22 @@ export function SoapClinicalForm({
 }) {
   const d = createEmptySoapDetail(soapForm.soapDetail || {});
   const fallRisk = calculateFallRiskSummary(d.risikoJatuh);
+  const [openSections, setOpenSections] = useState(() =>
+    Object.fromEntries(FORM_SECTION_KEYS.map((key) => [key, true]))
+  );
+
+  const isSectionOpen = (key) => openSections[key] !== false;
+  const toggleSection = (key) => {
+    setOpenSections((prev) => ({
+      ...prev,
+      [key]: prev[key] === false,
+    }));
+  };
+  const allSectionsOpen = FORM_SECTION_KEYS.every((key) => isSectionOpen(key));
+  const toggleAllSections = () => {
+    const nextState = !allSectionsOpen;
+    setOpenSections(Object.fromEntries(FORM_SECTION_KEYS.map((key) => [key, nextState])));
+  };
 
   const updateDetail = (section, patch) => {
     setSoapForm((prev) => {
@@ -63,9 +116,23 @@ export function SoapClinicalForm({
             ? 'Edit Dokumen Rekam Medis Fisioterapi'
             : 'Formulir Pemeriksaan & Dokumentasi Rekam Medis Fisioterapi'}
         </h3>
-        <span className="text-[11px] font-semibold text-slate-500">
-          Sesuai Standar Asesmen Klinis Fisioterapi
-        </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span className="text-[11px] font-semibold text-slate-500">
+            Sesuai Standar Asesmen Klinis Fisioterapi
+          </span>
+          <button
+            type="button"
+            onClick={toggleAllSections}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 text-xs font-bold text-slate-700 cursor-pointer"
+          >
+            {allSectionsOpen ? (
+              <ChevronUp className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+            ) : (
+              <ChevronDown className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
+            )}
+            <span>{allSectionsOpen ? 'Tutup Semua Bagian' : 'Buka Semua Bagian'}</span>
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -146,6 +213,7 @@ export function SoapClinicalForm({
                           identitas: {
                             ...cur.identitas,
                             nama: chosen.full_name || cur.identitas.nama,
+                            tanggalLahir: chosen.birth_date || cur.identitas.tanggalLahir,
                             umur: chosen.age || cur.identitas.umur,
                             jenisKelamin: chosen.gender === 'Perempuan' ? 'P' : 'L',
                             alamat: chosen.address || cur.identitas.alamat,
@@ -200,6 +268,7 @@ export function SoapClinicalForm({
           <input
             id="csoap-num"
             type="number"
+            required
             min={0}
             max={500}
             value={soapForm.sessionNumber}
@@ -214,6 +283,7 @@ export function SoapClinicalForm({
           </label>
           <select
             id="csoap-srv"
+            required
             value={soapForm.serviceName}
             onChange={(e) => setSoapForm((p) => ({ ...p, serviceName: e.target.value }))}
             className="w-full px-3 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
@@ -230,14 +300,23 @@ export function SoapClinicalForm({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              IDENTITAS
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                IDENTITAS
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('identitas')}
+                onClick={() => toggleSection('identitas')}
+                label="Identitas"
+              />
+            </div>
+            {isSectionOpen('identitas') && (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">Nama</label>
+                <label className="font-bold text-slate-700 block">Nama *</label>
                 <input
                   type="text"
+                  required
                   maxLength={120}
                   value={d.identitas.nama || soapForm.patientName}
                   onChange={(e) => {
@@ -255,9 +334,10 @@ export function SoapClinicalForm({
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">No. RM</label>
+                <label className="font-bold text-slate-700 block">No. RM *</label>
                 <input
                   type="text"
+                  required
                   maxLength={60}
                   value={d.identitas.noRm}
                   onChange={(e) => updateDetail('identitas', { noRm: e.target.value })}
@@ -266,19 +346,21 @@ export function SoapClinicalForm({
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">Tanggal Lahir</label>
+                <label className="font-bold text-slate-700 block">Tanggal Lahir *</label>
                 <input
                   type="date"
+                  required
                   value={d.identitas.tanggalLahir}
                   onChange={(e) => updateDetail('identitas', { tanggalLahir: e.target.value })}
                   className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs"
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">Umur &amp; Jenis Kelamin (L/P)</label>
+                <label className="font-bold text-slate-700 block">Umur &amp; Jenis Kelamin (L/P) *</label>
                 <div className="flex gap-1.5">
                   <input
                     type="text"
+                    required
                     maxLength={30}
                     value={d.identitas.umur}
                     onChange={(e) => updateDetail('identitas', { umur: e.target.value })}
@@ -297,9 +379,10 @@ export function SoapClinicalForm({
                 </div>
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">Alamat</label>
+                <label className="font-bold text-slate-700 block">Alamat *</label>
                 <input
                   type="text"
+                  required
                   maxLength={250}
                   value={d.identitas.alamat}
                   onChange={(e) => updateDetail('identitas', { alamat: e.target.value })}
@@ -307,9 +390,10 @@ export function SoapClinicalForm({
                 />
               </div>
               <div className="space-y-1">
-                <label className="font-bold text-slate-700 block">Pekerjaan</label>
+                <label className="font-bold text-slate-700 block">Pekerjaan *</label>
                 <input
                   type="text"
+                  required
                   maxLength={100}
                   value={d.identitas.pekerjaan}
                   onChange={(e) => updateDetail('identitas', { pekerjaan: e.target.value })}
@@ -317,25 +401,35 @@ export function SoapClinicalForm({
                 />
               </div>
             </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              ANAMNESIS
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                ANAMNESIS
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('anamnesis')}
+                onClick={() => toggleSection('anamnesis')}
+                label="Anamnesis"
+              />
+            </div>
+            {isSectionOpen('anamnesis') && (
+            <div className="space-y-2.5">
             {[
-              ['keluhanUtama', '1. Keluhan utama *', true],
-              ['riwayatPenyakitSekarang', '2. Riwayat Penyakit Sekarang', false],
-              ['riwayatPenyakitDahulu', '3. Riwayat Penyakit Dahulu', false],
-              ['riwayatPenyakitKeluarga', '4. Riwayat Penyakit Keluarga', false],
-              ['riwayatPenggunaanObat', '5. Riwayat Penggunaan Obat', false],
-              ['riwayatAlergi', '6. Riwayat Alergi', false],
-            ].map(([key, label, isReq]) => (
+              ['keluhanUtama', '1. Keluhan utama *'],
+              ['riwayatPenyakitSekarang', '2. Riwayat Penyakit Sekarang *'],
+              ['riwayatPenyakitDahulu', '3. Riwayat Penyakit Dahulu *'],
+              ['riwayatPenyakitKeluarga', '4. Riwayat Penyakit Keluarga *'],
+              ['riwayatPenggunaanObat', '5. Riwayat Penggunaan Obat *'],
+              ['riwayatAlergi', '6. Riwayat Alergi *'],
+            ].map(([key, label]) => (
               <div key={key} className="space-y-1">
                 <label className="font-bold text-slate-700 block">{label}</label>
                 <textarea
                   rows={2}
-                  required={isReq}
+                  required
                   maxLength={1000}
                   value={d.anamnesis[key]}
                   onChange={(e) => updateDetail('anamnesis', { [key]: e.target.value })}
@@ -343,12 +437,22 @@ export function SoapClinicalForm({
                 />
               </div>
             ))}
+            </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              VITAL SIGN
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                VITAL SIGN
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('vitalSign')}
+                onClick={() => toggleSection('vitalSign')}
+                label="Vital Sign"
+              />
+            </div>
+            {isSectionOpen('vitalSign') && (
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {[
                 ['nadi', 'Nadi', 'x/menit'],
@@ -359,9 +463,10 @@ export function SoapClinicalForm({
                 ['tinggiBadan', 'Tinggi Badan', 'cm'],
               ].map(([key, label, ph]) => (
                 <div key={key} className="space-y-1">
-                  <label className="font-bold text-slate-700 block">{label}</label>
+                  <label className="font-bold text-slate-700 block">{label} *</label>
                   <input
                     type="text"
+                    required
                     maxLength={60}
                     placeholder={ph}
                     value={d.vitalSign[key]}
@@ -371,13 +476,24 @@ export function SoapClinicalForm({
                 </div>
               ))}
             </div>
+            )}
           </div>
         </div>
 
         <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3 text-xs">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-            BODY CHART &amp; PEMERIKSAAN FISIK
-          </h4>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+              BODY CHART &amp; PEMERIKSAAN FISIK
+            </h4>
+            <SectionCollapseButton
+              expanded={isSectionOpen('bodyChartFisik')}
+              onClick={() => toggleSection('bodyChartFisik')}
+              label="Body Chart & Pemeriksaan Fisik"
+            />
+          </div>
+
+          {isSectionOpen('bodyChartFisik') && (
+          <div className="space-y-3">
 
           <BodyChartDiagram
             value={d.bodyChart}
@@ -387,19 +503,20 @@ export function SoapClinicalForm({
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             {[
-              ['inspeksiStatis', 'Inspeksi Statis', false],
-              ['inspeksiDinamis', 'Inspeksi Dinamis', false],
-              ['palpasi', 'Palpasi', false],
-              ['perkusi', 'Perkusi', false],
-              ['auskultasi', 'Auskultasi', false],
-              ['kekuatanOtotMmt', 'Pemeriksaan Kekuatan Otot (MMT)', false],
-              ['lingkupGerakSendi', 'Pemeriksaan Lingkup Gerak Sendi', false],
-              ['antropometri', 'Antropometri', false],
+              ['inspeksiStatis', 'Inspeksi Statis *'],
+              ['inspeksiDinamis', 'Inspeksi Dinamis *'],
+              ['palpasi', 'Palpasi *'],
+              ['perkusi', 'Perkusi *'],
+              ['auskultasi', 'Auskultasi *'],
+              ['kekuatanOtotMmt', 'Pemeriksaan Kekuatan Otot (MMT) *'],
+              ['lingkupGerakSendi', 'Pemeriksaan Lingkup Gerak Sendi *'],
+              ['antropometri', 'Antropometri *'],
             ].map(([key, label]) => (
               <div key={key} className="space-y-1">
                 <label className="font-bold text-slate-700 block">{label}</label>
                 <textarea
                   rows={2}
+                  required
                   maxLength={800}
                   value={d.pemeriksaanFisik[key]}
                   onChange={(e) => updateDetail('pemeriksaanFisik', { [key]: e.target.value })}
@@ -408,19 +525,31 @@ export function SoapClinicalForm({
               </div>
             ))}
           </div>
+          </div>
+          )}
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-          <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-            PEMERIKSAAN NYERI (VAS/VDS/NPRS)
-          </h4>
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+              PEMERIKSAAN NYERI (VAS/VDS/NPRS)
+            </h4>
+            <SectionCollapseButton
+              expanded={isSectionOpen('pemeriksaanNyeri')}
+              onClick={() => toggleSection('pemeriksaanNyeri')}
+              label="Pemeriksaan Nyeri"
+            />
+          </div>
+          {isSectionOpen('pemeriksaanNyeri') && (
+          <div className="space-y-2.5">
           <div className="grid grid-cols-3 gap-2.5">
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Nyeri Diam</label>
+              <label className="font-bold text-slate-700 block">Nyeri Diam *</label>
               <input
                 type="text"
+                required
                 maxLength={60}
                 placeholder="0–10"
                 value={d.pemeriksaanNyeri.nyeriDiam}
@@ -429,9 +558,10 @@ export function SoapClinicalForm({
               />
             </div>
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Nyeri Tekan</label>
+              <label className="font-bold text-slate-700 block">Nyeri Tekan *</label>
               <input
                 type="text"
+                required
                 maxLength={60}
                 placeholder="0–10"
                 value={d.pemeriksaanNyeri.nyeriTekan}
@@ -440,9 +570,10 @@ export function SoapClinicalForm({
               />
             </div>
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Nyeri Gerak</label>
+              <label className="font-bold text-slate-700 block">Nyeri Gerak *</label>
               <input
                 type="text"
+                required
                 maxLength={60}
                 placeholder="0–10"
                 value={d.pemeriksaanNyeri.nyeriGerak}
@@ -452,9 +583,10 @@ export function SoapClinicalForm({
             </div>
           </div>
           <div className="space-y-1">
-            <label className="font-bold text-slate-700 block">Faktor Pemberat / Peringan</label>
+            <label className="font-bold text-slate-700 block">Faktor Pemberat / Peringan *</label>
             <input
               type="text"
+              required
               maxLength={250}
               value={d.pemeriksaanNyeri.faktorPemberatPeringan}
               onChange={(e) =>
@@ -465,9 +597,10 @@ export function SoapClinicalForm({
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Deskripsi Nyeri</label>
+              <label className="font-bold text-slate-700 block">Deskripsi Nyeri *</label>
               <input
                 type="text"
+                required
                 maxLength={250}
                 value={d.pemeriksaanNyeri.deskripsiNyeri}
                 onChange={(e) =>
@@ -477,9 +610,10 @@ export function SoapClinicalForm({
               />
             </div>
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Waktu / Onset Nyeri</label>
+              <label className="font-bold text-slate-700 block">Waktu / Onset Nyeri *</label>
               <input
                 type="text"
+                required
                 maxLength={250}
                 value={d.pemeriksaanNyeri.waktuOnsetNyeri}
                 onChange={(e) =>
@@ -489,15 +623,26 @@ export function SoapClinicalForm({
               />
             </div>
           </div>
+          </div>
+          )}
         </div>
 
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              HASIL PEMERIKSAAN PENUNJANG (Rontgen / MRI / EMG / CT-Scan / Lab)
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                HASIL PEMERIKSAAN PENUNJANG (Rontgen / MRI / EMG / CT-Scan / Lab) *
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('penunjang')}
+                onClick={() => toggleSection('penunjang')}
+                label="Hasil Pemeriksaan Penunjang"
+              />
+            </div>
+            {isSectionOpen('penunjang') && (
             <input
               type="text"
+              required
               maxLength={400}
               value={d.penunjang}
               onChange={(e) => {
@@ -514,16 +659,27 @@ export function SoapClinicalForm({
               placeholder="Contoh: MRI Lumbal L4-L5, Rontgen Genu, Lab..."
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
             />
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              PEMERIKSAAN KOGNITIF DAN PSIKOLOGI
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                PEMERIKSAAN KOGNITIF DAN PSIKOLOGI
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('kognitifPsikologi')}
+                onClick={() => toggleSection('kognitifPsikologi')}
+                label="Pemeriksaan Kognitif dan Psikologi"
+              />
+            </div>
+            {isSectionOpen('kognitifPsikologi') && (
+            <div className="space-y-2.5">
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Pemeriksaan Kognitif</label>
+              <label className="font-bold text-slate-700 block">Pemeriksaan Kognitif *</label>
               <input
                 type="text"
+                required
                 maxLength={400}
                 value={d.kognitifPsikologi.pemeriksaanKognitif}
                 onChange={(e) =>
@@ -533,9 +689,10 @@ export function SoapClinicalForm({
               />
             </div>
             <div className="space-y-1">
-              <label className="font-bold text-slate-700 block">Pemeriksaan Psikologi</label>
+              <label className="font-bold text-slate-700 block">Pemeriksaan Psikologi *</label>
               <input
                 type="text"
+                required
                 maxLength={400}
                 value={d.kognitifPsikologi.pemeriksaanPsikologi}
                 onChange={(e) =>
@@ -544,20 +701,32 @@ export function SoapClinicalForm({
                 className="w-full px-2.5 py-2 rounded-lg border border-slate-300 text-xs"
               />
             </div>
+            </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              PEMERIKSAAN KHUSUS LAIN
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                PEMERIKSAAN KHUSUS LAIN *
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('pemeriksaanKhususLain')}
+                onClick={() => toggleSection('pemeriksaanKhususLain')}
+                label="Pemeriksaan Khusus Lain"
+              />
+            </div>
+            {isSectionOpen('pemeriksaanKhususLain') && (
             <textarea
               rows={2}
+              required
               maxLength={800}
               value={d.pemeriksaanKhususLain}
               onChange={(e) => updateRootDetail('pemeriksaanKhususLain', e.target.value)}
               placeholder="Contoh: SLR Test, Phalen Test, McMurray Test, dll..."
               className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
             />
+            )}
           </div>
         </div>
       </div>
@@ -568,10 +737,20 @@ export function SoapClinicalForm({
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
               PENILAIAN RISIKO JATUH
             </h4>
-            <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
-              Total: {fallRisk.total} ({fallRisk.kategori})
-            </span>
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-teal-800">
+                Total: {fallRisk.total} ({fallRisk.kategori})
+              </span>
+              <SectionCollapseButton
+                expanded={isSectionOpen('risikoJatuh')}
+                onClick={() => toggleSection('risikoJatuh')}
+                label="Penilaian Risiko Jatuh"
+              />
+            </div>
           </div>
+
+          {isSectionOpen('risikoJatuh') && (
+          <div className="space-y-3">
 
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] border-collapse border border-slate-200">
@@ -658,13 +837,24 @@ export function SoapClinicalForm({
               })}
             </tbody>
           </table>
+          </div>
+          )}
         </div>
 
         <div className="space-y-4">
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              KODE DAN KETERANGAN PEMERIKSAAN ICF
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                KODE DAN KETERANGAN PEMERIKSAAN ICF
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('icf')}
+                onClick={() => toggleSection('icf')}
+                label="Kode dan Keterangan Pemeriksaan ICF"
+              />
+            </div>
+            {isSectionOpen('icf') && (
+            <div className="space-y-2.5">
             {[
               ['bodyStructures', 'Body structures'],
               ['bodyFunctions', 'Body functions'],
@@ -672,9 +862,10 @@ export function SoapClinicalForm({
               ['environmentalFactors', 'Environmental factors'],
             ].map(([key, label]) => (
               <div key={key} className="space-y-1">
-                <label className="font-bold text-slate-700 block">{label}</label>
+                <label className="font-bold text-slate-700 block">{label} *</label>
                 <input
                   type="text"
+                  required
                   maxLength={400}
                   value={d.icf[key]}
                   onChange={(e) => updateDetail('icf', { [key]: e.target.value })}
@@ -682,22 +873,33 @@ export function SoapClinicalForm({
                 />
               </div>
             ))}
+            </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-            <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800 border-b border-slate-100 pb-1.5">
-              DIAGNOSA FISIOTERAPI
-            </h4>
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+                DIAGNOSA FISIOTERAPI
+              </h4>
+              <SectionCollapseButton
+                expanded={isSectionOpen('diagnosaFisioterapi')}
+                onClick={() => toggleSection('diagnosaFisioterapi')}
+                label="Diagnosa Fisioterapi"
+              />
+            </div>
+            {isSectionOpen('diagnosaFisioterapi') && (
+            <div className="space-y-2.5">
             {[
-              ['impairment', 'Impairment *', true],
-              ['functionalLimitation', 'Functional Limitation', false],
-              ['participationRestriction', 'Participation Restriction', false],
-            ].map(([key, label, isReq]) => (
+              ['impairment', 'Impairment *'],
+              ['functionalLimitation', 'Functional Limitation *'],
+              ['participationRestriction', 'Participation Restriction *'],
+            ].map(([key, label]) => (
               <div key={key} className="space-y-1">
                 <label className="font-bold text-slate-700 block">{label}</label>
                 <textarea
                   rows={2}
-                  required={isReq}
+                  required
                   maxLength={800}
                   value={d.diagnosaFisioterapi[key]}
                   onChange={(e) =>
@@ -707,28 +909,41 @@ export function SoapClinicalForm({
                 />
               </div>
             ))}
+            </div>
+            )}
           </div>
 
           <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
               <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
                 RENCANA INTERVENSI FISIOTERAPI
               </h4>
-              <button
-                type="button"
-                onClick={() => updateRootDetail('rencanaIntervensi', [...d.rencanaIntervensi, ''])}
-                className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>Tambah Poin</span>
-              </button>
+              <div className="flex items-center gap-2">
+                {isSectionOpen('rencanaIntervensi') && (
+                  <button
+                    type="button"
+                    onClick={() => updateRootDetail('rencanaIntervensi', [...d.rencanaIntervensi, ''])}
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Tambah Poin</span>
+                  </button>
+                )}
+                <SectionCollapseButton
+                  expanded={isSectionOpen('rencanaIntervensi')}
+                  onClick={() => toggleSection('rencanaIntervensi')}
+                  label="Rencana Intervensi Fisioterapi"
+                />
+              </div>
             </div>
+            {isSectionOpen('rencanaIntervensi') && (
+            <div className="space-y-2.5">
             {d.rencanaIntervensi.map((item, idx) => (
               <div key={idx} className="flex items-center gap-2">
                 <span className="font-mono font-bold text-slate-600 w-5">{idx + 1}.</span>
                 <input
                   type="text"
-                  required={idx === 0}
+                  required
                   maxLength={400}
                   value={item}
                   onChange={(e) => {
@@ -736,7 +951,7 @@ export function SoapClinicalForm({
                     next[idx] = e.target.value;
                     updateRootDetail('rencanaIntervensi', next);
                   }}
-                  placeholder={`Rencana intervensi ${idx + 1}${idx === 0 ? ' *' : ''}`}
+                  placeholder={`Rencana intervensi ${idx + 1} *`}
                   className="flex-1 px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
                 />
                 {d.rencanaIntervensi.length > 4 && (
@@ -755,53 +970,48 @@ export function SoapClinicalForm({
                 )}
               </div>
             ))}
+            </div>
+            )}
           </div>
         </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
-              PELAKSANAAN INTERVENSI FISIOTERAPI
+              PELAKSANAAN INTERVENSI FISIOTERAPI (MAKS. 1)
             </h4>
-            <button
-              type="button"
-              onClick={() =>
-                updateRootDetail('pelaksanaanIntervensi', [
-                  ...d.pelaksanaanIntervensi,
-                  { no: d.pelaksanaanIntervensi.length + 1, tanggal: '', intervensi: '', paraf: '' },
-                ])
-              }
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Baris</span>
-            </button>
+            <SectionCollapseButton
+              expanded={isSectionOpen('pelaksanaanIntervensi')}
+              onClick={() => toggleSection('pelaksanaanIntervensi')}
+              label="Pelaksanaan Intervensi Fisioterapi"
+            />
           </div>
+          {isSectionOpen('pelaksanaanIntervensi') && (
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] border-collapse border border-slate-200">
               <thead>
                 <tr className="bg-slate-50 text-slate-700">
                   <th className="border border-slate-200 px-1.5 py-1 w-8">NO</th>
-                  <th className="border border-slate-200 px-1.5 py-1 w-28">TGL</th>
-                  <th className="border border-slate-200 px-1.5 py-1 text-left">INTERVENSI</th>
-                  <th className="border border-slate-200 px-1.5 py-1 w-20">PARAF</th>
+                  <th className="border border-slate-200 px-1.5 py-1 w-28">TGL *</th>
+                  <th className="border border-slate-200 px-1.5 py-1 text-left">INTERVENSI *</th>
+                  <th className="border border-slate-200 px-1.5 py-1 w-20">PARAF *</th>
                 </tr>
               </thead>
               <tbody>
-                {d.pelaksanaanIntervensi.map((row, idx) => (
+                {d.pelaksanaanIntervensi.slice(0, 1).map((row, idx) => (
                   <tr key={idx}>
                     <td className="border border-slate-200 px-1.5 py-1 text-center font-mono">
-                      {idx + 1}
+                      1
                     </td>
                     <td className="border border-slate-200 p-1">
                       <input
                         type="date"
+                        required
                         value={row.tanggal}
                         onChange={(e) => {
-                          const next = [...d.pelaksanaanIntervensi];
-                          next[idx] = { ...next[idx], no: idx + 1, tanggal: e.target.value };
+                          const next = [{ ...row, no: 1, tanggal: e.target.value }];
                           updateRootDetail('pelaksanaanIntervensi', next);
                         }}
                         className="w-full px-1.5 py-1 rounded border border-slate-200 text-[11px]"
@@ -810,11 +1020,11 @@ export function SoapClinicalForm({
                     <td className="border border-slate-200 p-1">
                       <input
                         type="text"
+                        required
                         maxLength={300}
                         value={row.intervensi}
                         onChange={(e) => {
-                          const next = [...d.pelaksanaanIntervensi];
-                          next[idx] = { ...next[idx], no: idx + 1, intervensi: e.target.value };
+                          const next = [{ ...row, no: 1, intervensi: e.target.value }];
                           updateRootDetail('pelaksanaanIntervensi', next);
                         }}
                         className="w-full px-2 py-1 rounded border border-slate-200 text-[11px]"
@@ -823,11 +1033,11 @@ export function SoapClinicalForm({
                     <td className="border border-slate-200 p-1">
                       <input
                         type="text"
+                        required
                         maxLength={60}
                         value={row.paraf}
                         onChange={(e) => {
-                          const next = [...d.pelaksanaanIntervensi];
-                          next[idx] = { ...next[idx], no: idx + 1, paraf: e.target.value };
+                          const next = [{ ...row, no: 1, paraf: e.target.value }];
                           updateRootDetail('pelaksanaanIntervensi', next);
                         }}
                         className="w-full px-1.5 py-1 rounded border border-slate-200 text-[11px]"
@@ -838,46 +1048,40 @@ export function SoapClinicalForm({
               </tbody>
             </table>
           </div>
+          )}
         </div>
 
         <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
-          <div className="flex items-center justify-between border-b border-slate-100 pb-1.5">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
             <h4 className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
-              EVALUASI INTERVENSI FISIOTERAPI
+              EVALUASI INTERVENSI FISIOTERAPI (MAKS. 1)
             </h4>
-            <button
-              type="button"
-              onClick={() =>
-                updateRootDetail('evaluasiIntervensi', [
-                  ...d.evaluasiIntervensi,
-                  { tanggal: '', hasilEvaluasi: '', paraf: '' },
-                ])
-              }
-              className="inline-flex items-center gap-1 text-[11px] font-bold text-teal-700 hover:underline cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>Tambah Baris</span>
-            </button>
+            <SectionCollapseButton
+              expanded={isSectionOpen('evaluasiIntervensi')}
+              onClick={() => toggleSection('evaluasiIntervensi')}
+              label="Evaluasi Intervensi Fisioterapi"
+            />
           </div>
+          {isSectionOpen('evaluasiIntervensi') && (
           <div className="overflow-x-auto">
             <table className="w-full text-[11px] border-collapse border border-slate-200">
               <thead>
                 <tr className="bg-slate-50 text-slate-700">
-                  <th className="border border-slate-200 px-1.5 py-1 w-28">TGL</th>
-                  <th className="border border-slate-200 px-1.5 py-1 text-left">HASIL EVALUASI</th>
-                  <th className="border border-slate-200 px-1.5 py-1 w-20">PARAF</th>
+                  <th className="border border-slate-200 px-1.5 py-1 w-28">TGL *</th>
+                  <th className="border border-slate-200 px-1.5 py-1 text-left">HASIL EVALUASI *</th>
+                  <th className="border border-slate-200 px-1.5 py-1 w-20">PARAF *</th>
                 </tr>
               </thead>
               <tbody>
-                {d.evaluasiIntervensi.map((row, idx) => (
+                {d.evaluasiIntervensi.slice(0, 1).map((row, idx) => (
                   <tr key={idx}>
                     <td className="border border-slate-200 p-1">
                       <input
                         type="date"
+                        required
                         value={row.tanggal}
                         onChange={(e) => {
-                          const next = [...d.evaluasiIntervensi];
-                          next[idx] = { ...next[idx], tanggal: e.target.value };
+                          const next = [{ ...row, tanggal: e.target.value }];
                           updateRootDetail('evaluasiIntervensi', next);
                         }}
                         className="w-full px-1.5 py-1 rounded border border-slate-200 text-[11px]"
@@ -886,11 +1090,11 @@ export function SoapClinicalForm({
                     <td className="border border-slate-200 p-1">
                       <input
                         type="text"
+                        required
                         maxLength={300}
                         value={row.hasilEvaluasi}
                         onChange={(e) => {
-                          const next = [...d.evaluasiIntervensi];
-                          next[idx] = { ...next[idx], hasilEvaluasi: e.target.value };
+                          const next = [{ ...row, hasilEvaluasi: e.target.value }];
                           updateRootDetail('evaluasiIntervensi', next);
                         }}
                         className="w-full px-2 py-1 rounded border border-slate-200 text-[11px]"
@@ -899,11 +1103,11 @@ export function SoapClinicalForm({
                     <td className="border border-slate-200 p-1">
                       <input
                         type="text"
+                        required
                         maxLength={60}
                         value={row.paraf}
                         onChange={(e) => {
-                          const next = [...d.evaluasiIntervensi];
-                          next[idx] = { ...next[idx], paraf: e.target.value };
+                          const next = [{ ...row, paraf: e.target.value }];
                           updateRootDetail('evaluasiIntervensi', next);
                         }}
                         className="w-full px-1.5 py-1 rounded border border-slate-200 text-[11px]"
@@ -914,15 +1118,25 @@ export function SoapClinicalForm({
               </tbody>
             </table>
           </div>
+          )}
         </div>
       </div>
 
-      <div className="space-y-1">
-        <label htmlFor="csoap-hep" className="block text-xs font-bold text-slate-700">
-          Edukasi &amp; Catatan Latihan Mandiri di Rumah (Opsional)
-        </label>
+      <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2.5 text-xs">
+        <div className="flex items-center justify-between gap-2 border-b border-slate-100 pb-1.5">
+          <label htmlFor="csoap-hep" className="text-xs font-extrabold uppercase tracking-wider text-teal-800">
+            Edukasi &amp; Catatan Latihan Mandiri di Rumah *
+          </label>
+          <SectionCollapseButton
+            expanded={isSectionOpen('edukasiLatihanMandiri')}
+            onClick={() => toggleSection('edukasiLatihanMandiri')}
+            label="Edukasi & Catatan Latihan Mandiri"
+          />
+        </div>
+        {isSectionOpen('edukasiLatihanMandiri') && (
         <textarea
           id="csoap-hep"
+          required
           rows={2}
           maxLength={1200}
           value={soapForm.homeProgram}
@@ -930,6 +1144,7 @@ export function SoapClinicalForm({
           placeholder="Instruksi ergonomi atau latihan ringan di rumah beserta dosis repetisi..."
           className="w-full px-3.5 py-2 text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
         />
+        )}
       </div>
 
       <div className="flex justify-end gap-2.5 pt-1">

@@ -151,16 +151,8 @@ export function createEmptySoapDetail(overrides = {}) {
       participationRestriction: '',
     },
     rencanaIntervensi: ['', '', '', ''],
-    pelaksanaanIntervensi: [
-      { no: 1, tanggal: '', intervensi: '', paraf: '' },
-      { no: 2, tanggal: '', intervensi: '', paraf: '' },
-      { no: 3, tanggal: '', intervensi: '', paraf: '' },
-    ],
-    evaluasiIntervensi: [
-      { tanggal: '', hasilEvaluasi: '', paraf: '' },
-      { tanggal: '', hasilEvaluasi: '', paraf: '' },
-      { tanggal: '', hasilEvaluasi: '', paraf: '' },
-    ],
+    pelaksanaanIntervensi: [{ no: 1, tanggal: '', intervensi: '', paraf: '' }],
+    evaluasiIntervensi: [{ tanggal: '', hasilEvaluasi: '', paraf: '' }],
   };
 
   return {
@@ -189,11 +181,11 @@ export function createEmptySoapDetail(overrides = {}) {
         : base.rencanaIntervensi,
     pelaksanaanIntervensi:
       Array.isArray(overrides.pelaksanaanIntervensi) && overrides.pelaksanaanIntervensi.length > 0
-        ? overrides.pelaksanaanIntervensi
+        ? overrides.pelaksanaanIntervensi.slice(0, 1)
         : base.pelaksanaanIntervensi,
     evaluasiIntervensi:
       Array.isArray(overrides.evaluasiIntervensi) && overrides.evaluasiIntervensi.length > 0
-        ? overrides.evaluasiIntervensi
+        ? overrides.evaluasiIntervensi.slice(0, 1)
         : base.evaluasiIntervensi,
   };
 }

@@ -46,10 +46,10 @@ if (isSecretKeyAccidentallyUsed) {
 
 export const isSupabaseConfigured = Boolean(
   isValidSupabaseHttpsEndpoint(supabaseUrl) &&
-    supabasePublishableKey &&
-    !isSecretKeyAccidentallyUsed &&
-    !supabasePublishableKey.includes('ISI_PUBLISHABLE_KEY_ANDA') &&
-    !supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
+  supabasePublishableKey &&
+  !isSecretKeyAccidentallyUsed &&
+  !supabasePublishableKey.includes('ISI_PUBLISHABLE_KEY_ANDA') &&
+  !supabasePublishableKey.includes('ISI_SUPABASE_ANON_PUBLIC_KEY_ANDA')
 );
 
 export function getSupabaseConfigErrorMessage() {
@@ -174,8 +174,8 @@ async function secureSupabaseFetch(input, init = {}) {
     ...init,
     credentials: 'omit',
     ...(!init.signal &&
-    typeof AbortSignal !== 'undefined' &&
-    typeof AbortSignal.timeout === 'function'
+      typeof AbortSignal !== 'undefined' &&
+      typeof AbortSignal.timeout === 'function'
       ? { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) }
       : {}),
   };
@@ -189,25 +189,25 @@ async function secureSupabaseFetch(input, init = {}) {
 
 export const supabase = isSupabaseConfigured
   ? createClient(supabaseUrl, supabasePublishableKey, {
-      auth: {
-        flowType: 'pkce',
-        storage: safeSessionStorage,
-        storageKey: 'kinetra_therapist_jwt_session',
-        persistSession: true,
-        autoRefreshToken: true,
-        detectSessionInUrl: false,
+    auth: {
+      flowType: 'pkce',
+      storage: safeSessionStorage,
+      storageKey: 'kinetra_therapist_jwt_session',
+      persistSession: true,
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+    },
+    global: {
+      headers: {
+        'X-Client-Info': 'kinetra-physio-web/1.0',
       },
-      global: {
-        headers: {
-          'X-Client-Info': 'kinetra-physio-web/1.0',
-        },
-        fetch: secureSupabaseFetch,
+      fetch: secureSupabaseFetch,
+    },
+    realtime: {
+      params: {
+        eventsPerSecond: 10,
       },
-      realtime: {
-        params: {
-          eventsPerSecond: 10,
-        },
-        heartbeatIntervalMs: 15000,
-      },
-    })
+      heartbeatIntervalMs: 15000,
+    },
+  })
   : null;

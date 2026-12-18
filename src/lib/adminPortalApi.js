@@ -4,7 +4,9 @@ import {
   assertSafeDatabaseText,
   deriveComboPasswordHash,
   detectSqlInjectionAttempt,
+  mapPasswordUpdateErrorMessage,
   sanitizeTextInput,
+  validateNewPasswordSecurity,
 } from './securityUtils';
 import { isValidWhatsappNumber, normalizeWhatsappNumber } from './therapistAuth';
 import { broadcastRowChange, markLocalMutation } from './globalRealtimeHub';
@@ -318,16 +320,19 @@ export async function adminDeleteSoapById(recordId) {
   return data;
 }
 
-export async function adminChangeTherapistPassword(therapistId, therapistEmail, newRawPassword) {
+export async function adminChangeTherapistPassword(
+  therapistId,
+  therapistEmail,
+  newRawPassword,
+  therapistName = ''
+) {
   assertClientMutationRateLimit('admin_pw_reset', { minIntervalMs: 1500, maxPerMinute: 8 });
   const raw = String(newRawPassword || '');
-  if (raw.length < 6) {
-    throw new Error('Kata sandi baru terapis minimal terdiri dari 6 karakter.');
-  }
   const cleanEmail = String(therapistEmail || '').trim().toLowerCase();
   if (!cleanEmail) {
     throw new Error('Alamat email terapis tidak valid.');
   }
+  validateNewPasswordSecurity(raw, { email: cleanEmail, fullName: therapistName });
 
   const client = ensureClient();
 
@@ -343,7 +348,9 @@ export async function adminChangeTherapistPassword(therapistId, therapistEmail, 
         'Fungsi admin_reset_therapist_password belum aktif di Supabase. Jalankan ulang file supabase/schema.sql di SQL Editor terlebih dahulu.'
       );
     }
-    throw new Error(error.message || 'Gagal mengganti kata sandi akun terapis.');
+    throw new Error(
+      mapPasswordUpdateErrorMessage(error, 'Gagal mengganti kata sandi akun terapis.')
+    );
   }
   return true;
 }

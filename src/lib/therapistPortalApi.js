@@ -145,15 +145,19 @@ export async function fetchTherapistPortalBundle(therapistId) {
     new Set(bookingsList.map((b) => b.customer_id).filter(Boolean))
   );
   const customerBirthDateMap = new Map();
+  const customerLandmarkMap = new Map();
   if (customerIds.length > 0) {
     try {
       const { data: custRows } = await client
         .from('customer_profiles')
-        .select('id, birth_date')
+        .select('id, birth_date, landmark')
         .in('id', customerIds);
       (custRows || []).forEach((row) => {
         if (row?.id && row?.birth_date) {
           customerBirthDateMap.set(row.id, row.birth_date);
+        }
+        if (row?.id && row?.landmark) {
+          customerLandmarkMap.set(row.id, row.landmark);
         }
       });
     } catch {
@@ -161,11 +165,16 @@ export async function fetchTherapistPortalBundle(therapistId) {
     }
   }
 
-  const enrichedBookings = bookingsList.map((b) =>
-    b.customer_id && customerBirthDateMap.has(b.customer_id)
-      ? { ...b, _customerBirthDate: customerBirthDateMap.get(b.customer_id) }
-      : b
-  );
+  const enrichedBookings = bookingsList.map((b) => {
+    const extra = {};
+    if (b.customer_id && customerBirthDateMap.has(b.customer_id)) {
+      extra._customerBirthDate = customerBirthDateMap.get(b.customer_id);
+    }
+    if (b.customer_id && customerLandmarkMap.has(b.customer_id)) {
+      extra._customerLandmark = customerLandmarkMap.get(b.customer_id);
+    }
+    return Object.keys(extra).length > 0 ? { ...b, ...extra } : b;
+  });
 
   return {
     schemaNeedsMigration,
@@ -183,6 +192,7 @@ export async function createManualBooking(therapistId, practitionerName, form) {
   const patientName = assertSafeDatabaseText('Nama Pasien', form.patientName, 120);
   const patientAge = assertSafeDatabaseText('Umur Pasien', form.patientAge || '-', 30);
   const patientAddress = assertSafeDatabaseText('Alamat Rumah', form.patientAddress || 'Surabaya', 350);
+  const patientLandmark = assertSafeDatabaseText('Patokan Lokasi', form.patientLandmark || '', 250);
   const patientOccupation = assertSafeDatabaseText('Pekerjaan', form.patientOccupation || '-', 100);
   const serviceName = assertSafeDatabaseText('Kategori Layanan', form.serviceName, 140);
   const chiefComplaint = assertSafeDatabaseText('Keluhan Utama', form.chiefComplaint || '-', 500);
@@ -214,6 +224,7 @@ export async function createManualBooking(therapistId, practitionerName, form) {
     patient_gender: form.patientGender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
     patient_whatsapp: cleanWa,
     patient_address: patientAddress || 'Surabaya',
+    ...(patientLandmark ? { patient_landmark: patientLandmark } : {}),
     patient_occupation: patientOccupation || '-',
     service_name: serviceName,
     booking_date: form.bookingDate,
@@ -230,11 +241,22 @@ export async function createManualBooking(therapistId, practitionerName, form) {
 
   const client = ensureClient();
 
-  const { data, error } = await client
+  let { data, error } = await client
     .from('bookings')
     .insert(insertPayload)
     .select('*')
     .single();
+
+  if (error && isMissingTableOrColumnError(error) && insertPayload.patient_landmark) {
+    const { patient_landmark: _ignoredLandmark, ...fallbackInsert } = insertPayload;
+    const retryRes = await client
+      .from('bookings')
+      .insert(fallbackInsert)
+      .select('*')
+      .single();
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     if (isMissingTableOrColumnError(error)) {
@@ -369,6 +391,7 @@ export async function savePatientRecord(therapistId, form, existingId = null) {
   const age = assertSafeDatabaseText('Umur', form.age || '-', 30);
   const occupation = assertSafeDatabaseText('Pekerjaan', form.occupation || '-', 100);
   const address = assertSafeDatabaseText('Alamat Lengkap', form.address || 'Surabaya', 350);
+  const landmark = assertSafeDatabaseText('Patokan Lokasi', form.landmark || '', 250);
   const serviceName = assertSafeDatabaseText(
     'Kategori Layanan',
     form.serviceName || 'Managemen Nyeri',
@@ -404,6 +427,7 @@ export async function savePatientRecord(therapistId, form, existingId = null) {
     whatsapp: cleanWa,
     occupation: occupation || '-',
     address: address || 'Surabaya',
+    ...(landmark ? { landmark } : { landmark: '' }),
     service_name: serviceName || 'Managemen Nyeri',
     chief_complaint: chiefComplaint || '-',
     medical_red_flags: medicalRedFlags || 'Tidak ada riwayat alergi / infeksius',
@@ -413,11 +437,25 @@ export async function savePatientRecord(therapistId, form, existingId = null) {
 
   const client = ensureClient();
 
-  const query = existingId
-    ? client.from('patients').update(payload).eq('id', existingId)
-    : client.from('patients').insert(payload);
+  const runPatientWrite = async (writePayload) => {
+    const query = existingId
+      ? client.from('patients').update(writePayload).eq('id', existingId)
+      : client.from('patients').insert(writePayload);
+    return query.select('*').single();
+  };
 
-  const { data, error } = await query.select('*').single();
+  let { data, error } = await runPatientWrite(payload);
+
+  if (
+    error &&
+    isMissingTableOrColumnError(error) &&
+    Object.prototype.hasOwnProperty.call(payload, 'landmark')
+  ) {
+    const { landmark: _ignoredLandmark, ...fallbackPayload } = payload;
+    const retryRes = await runPatientWrite(fallbackPayload);
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     if (isMissingTableOrColumnError(error)) {
@@ -449,17 +487,38 @@ export async function deletePatientRecord(_therapistId, patientId) {
   return data;
 }
 
+function sanitizeSoapDetailTree(node, depth = 0) {
+  if (depth > 8 || node === null || node === undefined) return node;
+  if (typeof node === 'string') {
+    return assertSafeDatabaseText('Detail Rekam Medis', node, 1200);
+  }
+  if (typeof node === 'number' || typeof node === 'boolean') return node;
+  if (Array.isArray(node)) {
+    return node.slice(0, 100).map((item) => sanitizeSoapDetailTree(item, depth + 1));
+  }
+  if (typeof node === 'object') {
+    const out = {};
+    for (const [k, v] of Object.entries(node)) {
+      out[k] = sanitizeSoapDetailTree(v, depth + 1);
+    }
+    return out;
+  }
+  return node;
+}
+
 export async function saveMedicalRecordSoap(therapistId, form, existingId = null) {
   const hasDetail = Boolean(form.soapDetail && typeof form.soapDetail === 'object');
   const soapDetail = hasDetail
-    ? createEmptySoapDetail({
-      ...form.soapDetail,
-      identitas: {
-        ...(form.soapDetail.identitas || {}),
-        nama: form.soapDetail.identitas?.nama || form.patientName || '',
-      },
-      penunjang: form.soapDetail.penunjang ?? form.supportingExam ?? '',
-    })
+    ? sanitizeSoapDetailTree(
+        createEmptySoapDetail({
+          ...form.soapDetail,
+          identitas: {
+            ...(form.soapDetail.identitas || {}),
+            nama: form.soapDetail.identitas?.nama || form.patientName || '',
+          },
+          penunjang: form.soapDetail.penunjang ?? form.supportingExam ?? '',
+        })
+      )
     : null;
 
   const derived = soapDetail ? buildSoapLegacyColumns(soapDetail, form.painScale) : null;
@@ -506,14 +565,79 @@ export async function saveMedicalRecordSoap(therapistId, form, existingId = null
     throw new Error('Nama pasien wajib diisi.');
   }
   if (hasDetail) {
-    if (!String(soapDetail?.anamnesis?.keluhanUtama || '').trim()) {
-      throw new Error('Kolom Anamnesis: 1. Keluhan utama wajib diisi.');
+    const idn = soapDetail.identitas || {};
+    const anm = soapDetail.anamnesis || {};
+    const vs = soapDetail.vitalSign || {};
+    const pf = soapDetail.pemeriksaanFisik || {};
+    const pn = soapDetail.pemeriksaanNyeri || {};
+    const kp = soapDetail.kognitifPsikologi || {};
+    const icf = soapDetail.icf || {};
+    const df = soapDetail.diagnosaFisioterapi || {};
+    const pel = soapDetail.pelaksanaanIntervensi?.[0] || {};
+    const evl = soapDetail.evaluasiIntervensi?.[0] || {};
+
+    const requiredTextChecks = [
+      ['Identitas: Nama', idn.nama],
+      ['Identitas: No. RM', idn.noRm],
+      ['Identitas: Tanggal Lahir', idn.tanggalLahir],
+      ['Identitas: Umur', idn.umur],
+      ['Identitas: Alamat', idn.alamat],
+      ['Identitas: Pekerjaan', idn.pekerjaan],
+      ['Anamnesis: 1. Keluhan utama', anm.keluhanUtama],
+      ['Anamnesis: 2. Riwayat Penyakit Sekarang', anm.riwayatPenyakitSekarang],
+      ['Anamnesis: 3. Riwayat Penyakit Dahulu', anm.riwayatPenyakitDahulu],
+      ['Anamnesis: 4. Riwayat Penyakit Keluarga', anm.riwayatPenyakitKeluarga],
+      ['Anamnesis: 5. Riwayat Penggunaan Obat', anm.riwayatPenggunaanObat],
+      ['Anamnesis: 6. Riwayat Alergi', anm.riwayatAlergi],
+      ['Vital Sign: Nadi', vs.nadi],
+      ['Vital Sign: Tensi', vs.tensi],
+      ['Vital Sign: Berat Badan', vs.beratBadan],
+      ['Vital Sign: Suhu', vs.suhu],
+      ['Vital Sign: Frekuensi Nafas', vs.frekuensiNafas],
+      ['Vital Sign: Tinggi Badan', vs.tinggiBadan],
+      ['Pemeriksaan Fisik: Inspeksi Statis', pf.inspeksiStatis],
+      ['Pemeriksaan Fisik: Inspeksi Dinamis', pf.inspeksiDinamis],
+      ['Pemeriksaan Fisik: Palpasi', pf.palpasi],
+      ['Pemeriksaan Fisik: Perkusi', pf.perkusi],
+      ['Pemeriksaan Fisik: Auskultasi', pf.auskultasi],
+      ['Pemeriksaan Fisik: Kekuatan Otot (MMT)', pf.kekuatanOtotMmt],
+      ['Pemeriksaan Fisik: Lingkup Gerak Sendi', pf.lingkupGerakSendi],
+      ['Pemeriksaan Fisik: Antropometri', pf.antropometri],
+      ['Pemeriksaan Nyeri: Nyeri Diam', pn.nyeriDiam],
+      ['Pemeriksaan Nyeri: Nyeri Tekan', pn.nyeriTekan],
+      ['Pemeriksaan Nyeri: Nyeri Gerak', pn.nyeriGerak],
+      ['Pemeriksaan Nyeri: Faktor Pemberat / Peringan', pn.faktorPemberatPeringan],
+      ['Pemeriksaan Nyeri: Deskripsi Nyeri', pn.deskripsiNyeri],
+      ['Pemeriksaan Nyeri: Waktu / Onset Nyeri', pn.waktuOnsetNyeri],
+      ['Hasil Pemeriksaan Penunjang', soapDetail.penunjang],
+      ['Pemeriksaan Kognitif', kp.pemeriksaanKognitif],
+      ['Pemeriksaan Psikologi', kp.pemeriksaanPsikologi],
+      ['Pemeriksaan Khusus Lain', soapDetail.pemeriksaanKhususLain],
+      ['ICF: Body structures', icf.bodyStructures],
+      ['ICF: Body functions', icf.bodyFunctions],
+      ['ICF: Activities and participation', icf.activitiesParticipation],
+      ['ICF: Environmental factors', icf.environmentalFactors],
+      ['Diagnosa Fisioterapi: Impairment', df.impairment],
+      ['Diagnosa Fisioterapi: Functional Limitation', df.functionalLimitation],
+      ['Diagnosa Fisioterapi: Participation Restriction', df.participationRestriction],
+      ['Pelaksanaan Intervensi: TGL', pel.tanggal],
+      ['Pelaksanaan Intervensi: Intervensi', pel.intervensi],
+      ['Pelaksanaan Intervensi: Paraf', pel.paraf],
+      ['Evaluasi Intervensi: TGL', evl.tanggal],
+      ['Evaluasi Intervensi: Hasil Evaluasi', evl.hasilEvaluasi],
+      ['Evaluasi Intervensi: Paraf', evl.paraf],
+      ['Edukasi & Catatan Latihan Mandiri', homeProgram],
+    ];
+
+    for (const [label, val] of requiredTextChecks) {
+      if (!String(val || '').trim()) {
+        throw new Error(`Semua kolom rekam medis wajib diisi. Kolom "${label}" masih kosong.`);
+      }
     }
-    if (!String(soapDetail?.diagnosaFisioterapi?.impairment || '').trim()) {
-      throw new Error('Kolom Diagnosa Fisioterapi: Impairment wajib diisi.');
-    }
-    if (!String(soapDetail?.rencanaIntervensi?.[0] || '').trim()) {
-      throw new Error('Rencana Intervensi Fisioterapi poin 1 wajib diisi.');
+
+    const plans = Array.isArray(soapDetail.rencanaIntervensi) ? soapDetail.rencanaIntervensi : [];
+    if (plans.length === 0 || plans.some((p) => !String(p || '').trim())) {
+      throw new Error('Semua poin pada Rencana Intervensi Fisioterapi wajib diisi.');
     }
   } else if (!subjective || !objective || !assessment || !plan) {
     throw new Error('Seluruh kolom inti S, O, A, dan P wajib dilengkapi.');

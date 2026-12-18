@@ -8,9 +8,11 @@ import {
   deriveComboPasswordHash,
   inspectAndValidateJwt,
   isUserIdleExpired,
+  mapPasswordUpdateErrorMessage,
   purgeAllAuthTokensAndSession,
   recordAuthAttemptFailure,
   recordUserActivityTimestamp,
+  validateNewPasswordSecurity,
 } from './securityUtils';
 import { broadcastCrossTabPing } from './globalRealtimeHub';
 
@@ -59,7 +61,7 @@ async function buildVerifiedSessionProfile(session) {
   if (!jwtCheck.valid || jwtCheck.sub !== activeSession.user.id) {
 
     if (jwtCheck.reason === 'expired_jwt') {
-      const { data: refreshed } = await supabase.auth.refreshSession();
+      const { data: refreshed, error: refreshErr } = await supabase.auth.refreshSession();
       if (refreshed?.session?.access_token) {
         const retryCheck = inspectAndValidateJwt(refreshed.session.access_token);
         if (retryCheck.valid && retryCheck.sub === refreshed.session.user.id) {
@@ -69,8 +71,13 @@ async function buildVerifiedSessionProfile(session) {
           await logoutTherapist();
           return null;
         }
-      } else {
+      } else if (
+        refreshErr &&
+        (refreshErr.status === 400 || refreshErr.status === 401 || refreshErr.status === 403)
+      ) {
         await logoutTherapist();
+        return null;
+      } else {
         return null;
       }
     } else {
@@ -190,9 +197,7 @@ export async function registerCustomer({ fullName, email, whatsapp, password }) 
   if (!isValidWhatsappNumber(cleanWhatsapp)) {
     throw new Error('Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).');
   }
-  if (String(password || '').length < 6) {
-    throw new Error('Kata sandi wajib memiliki panjang minimal 6 karakter.');
-  }
+  validateNewPasswordSecurity(password, { email: cleanEmail, fullName: cleanName });
 
   assertAuthRateLimitAllowed('register', cleanEmail);
   const derivedPassword = await deriveComboPasswordHash(cleanEmail, password);
@@ -279,9 +284,7 @@ export async function registerTherapist({ fullName, email, whatsapp, password })
   if (!isValidWhatsappNumber(cleanWhatsapp)) {
     throw new Error('Masukkan nomor WhatsApp aktif yang valid (9–15 digit angka).');
   }
-  if (String(password || '').length < 6) {
-    throw new Error('Kata sandi wajib memiliki panjang minimal 6 karakter.');
-  }
+  validateNewPasswordSecurity(password, { email: cleanEmail, fullName: cleanName });
 
   assertAuthRateLimitAllowed('register', cleanEmail);
   const derivedPassword = await deriveComboPasswordHash(cleanEmail, password);
@@ -651,16 +654,14 @@ export async function disableAuthenticatorMfa(factorId) {
   return true;
 }
 
-export async function changeCurrentAccountPassword(email, newPassword) {
+export async function changeCurrentAccountPassword(email, newPassword, fullName = '') {
   assertSupabaseReady();
   const raw = String(newPassword || '');
-  if (raw.length < 6) {
-    throw new Error('Kata sandi baru minimal terdiri dari 6 karakter.');
-  }
+  validateNewPasswordSecurity(raw, { email, fullName });
   const derivedPassword = await deriveComboPasswordHash(email, raw);
   const { error } = await supabase.auth.updateUser({ password: derivedPassword });
   if (error) {
-    throw new Error(error.message || 'Gagal memperbarui kata sandi akun.');
+    throw new Error(mapPasswordUpdateErrorMessage(error, 'Gagal memperbarui kata sandi akun.'));
   }
 }
 

@@ -4,7 +4,9 @@ import {
   assertSafeDatabaseText,
   deriveComboPasswordHash,
   detectSqlInjectionAttempt,
+  mapPasswordUpdateErrorMessage,
   sanitizeTextInput,
+  validateNewPasswordSecurity,
 } from './securityUtils';
 import { isValidWhatsappNumber, normalizeWhatsappNumber } from './therapistAuth';
 import { broadcastRowChange, markLocalMutation } from './globalRealtimeHub';
@@ -84,6 +86,7 @@ export async function saveCustomerProfile(customerId, email, form) {
   const age = assertSafeDatabaseText('Umur', form.age || '-', 30) || '-';
   const occupation = assertSafeDatabaseText('Pekerjaan', form.occupation || '-', 100) || '-';
   const address = assertSafeDatabaseText('Alamat Lengkap Homecare', form.address || '', 350);
+  const landmark = assertSafeDatabaseText('Patokan Lokasi', form.landmark || '', 250);
   const medicalNotes = assertSafeDatabaseText('Riwayat Medis / Alergi', form.medicalNotes || '', 500);
 
   if (fullName.length < 2) {
@@ -98,25 +101,36 @@ export async function saveCustomerProfile(customerId, email, form) {
 
   const client = ensureClient();
 
-  const { data, error } = await client
+  const upsertPayload = {
+    id: customerId,
+    email: String(email || '').trim().toLowerCase(),
+    full_name: fullName,
+    whatsapp: cleanWa,
+    birth_date: cleanBirthDate,
+    age,
+    gender: cleanGender,
+    occupation,
+    address,
+    ...(landmark ? { landmark } : { landmark: '' }),
+    medical_notes: medicalNotes,
+  };
+
+  let { data, error } = await client
     .from('customer_profiles')
-    .upsert(
-      {
-        id: customerId,
-        email: String(email || '').trim().toLowerCase(),
-        full_name: fullName,
-        whatsapp: cleanWa,
-        birth_date: cleanBirthDate,
-        age,
-        gender: cleanGender,
-        occupation,
-        address,
-        medical_notes: medicalNotes,
-      },
-      { onConflict: 'id' }
-    )
+    .upsert(upsertPayload, { onConflict: 'id' })
     .select('*')
     .single();
+
+  if (error && isMissingSchemaError(error) && Object.prototype.hasOwnProperty.call(upsertPayload, 'landmark')) {
+    const { landmark: _ignoredLandmark, ...fallbackUpsert } = upsertPayload;
+    const retryRes = await client
+      .from('customer_profiles')
+      .upsert(fallbackUpsert, { onConflict: 'id' })
+      .select('*')
+      .single();
+    data = retryRes.data;
+    error = retryRes.error;
+  }
 
   if (error) {
     if (isMissingSchemaError(error)) {
@@ -139,6 +153,7 @@ export async function createCustomerPortalBooking(customerId, form) {
   const patientName = assertSafeDatabaseText('Nama Lengkap Pasien', form.patientName, 120);
   const patientAge = assertSafeDatabaseText('Umur Pasien', form.patientAge || '-', 30) || '-';
   const patientAddress = assertSafeDatabaseText('Alamat Kunjungan', form.patientAddress, 350);
+  const patientLandmark = assertSafeDatabaseText('Patokan Lokasi', form.patientLandmark || '', 250);
   const patientOccupation =
     assertSafeDatabaseText('Pekerjaan', form.patientOccupation || '-', 100) || '-';
   const serviceName = assertSafeDatabaseText('Layanan Fisioterapi', form.serviceName, 140);
@@ -213,6 +228,7 @@ export async function createCustomerPortalBooking(customerId, form) {
     patient_gender: form.patientGender === 'Perempuan' ? 'Perempuan' : 'Laki-laki',
     patient_whatsapp: cleanWa,
     patient_address: patientAddress,
+    ...(patientLandmark ? { patient_landmark: patientLandmark } : {}),
     patient_occupation: patientOccupation,
     service_name: sanitizeTextInput(serviceName, 140),
     booking_date: form.bookingDate,
@@ -229,8 +245,16 @@ export async function createCustomerPortalBooking(customerId, form) {
 
   let { data, error } = await client.from('bookings').insert(payload).select('*').single();
 
-  if (error && isMissingSchemaError(error) && payload.patient_birth_date) {
-    const { patient_birth_date: _ignoredBirthDate, ...fallbackPayload } = payload;
+  if (
+    error &&
+    isMissingSchemaError(error) &&
+    (payload.patient_birth_date || payload.patient_landmark)
+  ) {
+    const {
+      patient_birth_date: _ignoredBirthDate,
+      patient_landmark: _ignoredLandmark,
+      ...fallbackPayload
+    } = payload;
     const retryRes = await client.from('bookings').insert(fallbackPayload).select('*').single();
     data = retryRes.data;
     error = retryRes.error;
@@ -277,12 +301,14 @@ export async function cancelCustomerPendingBooking(customerId, bookingId) {
   return data;
 }
 
-export async function resetCustomerForgottenPasswordLoggedIn({ email, newRawPassword }) {
+export async function resetCustomerForgottenPasswordLoggedIn({
+  email,
+  newRawPassword,
+  fullName = '',
+}) {
   assertClientMutationRateLimit('customer_password_reset', { minIntervalMs: 2000, maxPerMinute: 4 });
   const raw = String(newRawPassword || '');
-  if (raw.length < 6) {
-    throw new Error('Kata sandi baru minimal terdiri dari 6 karakter.');
-  }
+  validateNewPasswordSecurity(raw, { email, fullName });
   const client = ensureClient();
 
   const { data: sessionRes } = await client.auth.getSession();
@@ -306,11 +332,15 @@ export async function resetCustomerForgottenPasswordLoggedIn({ email, newRawPass
     if (/Could not find the function|does not exist/i.test(error.message)) {
       const { error: fallbackErr } = await client.auth.updateUser({ password: derivedPassword });
       if (fallbackErr) {
-        throw new Error(fallbackErr.message || 'Gagal memperbarui kata sandi akun pelanggan.');
+        throw new Error(
+          mapPasswordUpdateErrorMessage(fallbackErr, 'Gagal memperbarui kata sandi akun pelanggan.')
+        );
       }
       return true;
     }
-    throw new Error(error.message || 'Gagal memperbarui kata sandi akun pelanggan.');
+    throw new Error(
+      mapPasswordUpdateErrorMessage(error, 'Gagal memperbarui kata sandi akun pelanggan.')
+    );
   }
 
   return true;

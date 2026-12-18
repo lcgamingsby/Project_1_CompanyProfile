@@ -38,6 +38,13 @@ import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
 import { useDashboardDrawer } from '../lib/dashboardDrawerContext';
 import { isMedicalRecordInPackage, openSafeSoapPrintWindow } from '../lib/securityUtils';
 import { downloadCustomerProgressPdf } from '../lib/progressPdfGenerator';
+import { useDebouncedValue } from '../lib/useDebouncedValue';
+import {
+  EMPTY_DATE_FILTER,
+  TimeRangeFilterSelect,
+  matchesTimeRange,
+} from '../lib/dateRangeFilter';
+import { ExpandToggleButton, useExpandableIds } from '../lib/useExpandableIds';
 import { getPortalPathForRole, logoutTherapist } from '../lib/therapistAuth';
 import {
   DEFAULT_AVAILABILITY,
@@ -190,8 +197,8 @@ function buildWhatsappUrl(rawPhone, message = '') {
   const digits = String(rawPhone || '').replace(/\D/g, '');
   if (!digits) return null;
   const normalized = digits.startsWith('0') ? `62${digits.slice(1)}` : digits;
-  const query = message ? `?text=${encodeURIComponent(message)}` : '';
-  return `https://wa.me/${normalized}${query}`;
+  if (!message) return `https://wa.me/${normalized}`;
+  return `https://api.whatsapp.com/send?phone=${normalized}&text=${encodeURIComponent(message)}`;
 }
 
 function buildMapsUrl(address) {
@@ -265,6 +272,7 @@ export function TherapistDashboardPage({
   });
 
   const [bookingStatusFilter, setBookingStatusFilter] = useState('all');
+  const [bookingTimeRange, setBookingTimeRange] = useState(EMPTY_DATE_FILTER);
   const [bookingSearch, setBookingSearch] = useState('');
   const [showAddBookingForm, setShowAddBookingForm] = useState(false);
   const [savingBooking, setSavingBooking] = useState(false);
@@ -292,6 +300,7 @@ export function TherapistDashboardPage({
   });
 
   const [patientStatusFilter, setPatientStatusFilter] = useState('all');
+  const [patientTimeRange, setPatientTimeRange] = useState(EMPTY_DATE_FILTER);
   const [patientSearch, setPatientSearch] = useState('');
   const [showPatientForm, setShowPatientForm] = useState(false);
   const [editingPatientId, setEditingPatientId] = useState(null);
@@ -305,6 +314,7 @@ export function TherapistDashboardPage({
     whatsapp: '',
     occupation: '',
     address: '',
+    landmark: '',
     serviceName: SERVICES[0].name,
     chiefComplaint: '',
     medicalRedFlags: '',
@@ -312,6 +322,9 @@ export function TherapistDashboardPage({
   });
 
   const [soapSearch, setSoapSearch] = useState('');
+  const [soapTimeRange, setSoapTimeRange] = useState(EMPTY_DATE_FILTER);
+  const bookingExpand = useExpandableIds();
+  const soapExpand = useExpandableIds();
   const [showSoapForm, setShowSoapForm] = useState(false);
   const [editingSoapId, setEditingSoapId] = useState(null);
   const [savingSoap, setSavingSoap] = useState(false);
@@ -535,10 +548,17 @@ export function TherapistDashboardPage({
     };
   }, [bookings, patients, medicalRecords, todayISO]);
 
+  const debouncedBookingSearch = useDebouncedValue(bookingSearch, 250);
+  const debouncedPatientSearch = useDebouncedValue(patientSearch, 250);
+  const debouncedSoapSearch = useDebouncedValue(soapSearch, 250);
+
   const filteredBookings = useMemo(() => {
-    const q = bookingSearch.trim().toLowerCase();
+    const q = debouncedBookingSearch.trim().toLowerCase();
     return bookings.filter((b) => {
       if (bookingStatusFilter !== 'all' && b.status !== bookingStatusFilter) return false;
+      if (!matchesTimeRange(b.booking_date || b.created_at, bookingTimeRange)) {
+        return false;
+      }
       if (!q) return true;
       return (
         String(b.patient_name || '').toLowerCase().includes(q) ||
@@ -547,12 +567,13 @@ export function TherapistDashboardPage({
         String(b.chief_complaint || '').toLowerCase().includes(q)
       );
     });
-  }, [bookings, bookingStatusFilter, bookingSearch]);
+  }, [bookings, bookingStatusFilter, bookingTimeRange, debouncedBookingSearch]);
 
   const filteredPatients = useMemo(() => {
-    const q = patientSearch.trim().toLowerCase();
+    const q = debouncedPatientSearch.trim().toLowerCase();
     return patients.filter((p) => {
       if (patientStatusFilter !== 'all' && p.status !== patientStatusFilter) return false;
+      if (!matchesTimeRange(p.updated_at || p.created_at, patientTimeRange)) return false;
       if (!q) return true;
       return (
         String(p.full_name || '').toLowerCase().includes(q) ||
@@ -561,18 +582,20 @@ export function TherapistDashboardPage({
         String(p.address || '').toLowerCase().includes(q)
       );
     });
-  }, [patients, patientStatusFilter, patientSearch]);
+  }, [patients, patientStatusFilter, patientTimeRange, debouncedPatientSearch]);
 
   const filteredSoapRecords = useMemo(() => {
-    const q = soapSearch.trim().toLowerCase();
-    if (!q) return medicalRecords;
-    return medicalRecords.filter(
-      (r) =>
+    const q = debouncedSoapSearch.trim().toLowerCase();
+    return medicalRecords.filter((r) => {
+      if (!matchesTimeRange(r.session_date || r.created_at, soapTimeRange)) return false;
+      if (!q) return true;
+      return (
         String(r.patient_name || '').toLowerCase().includes(q) ||
         String(r.service_name || '').toLowerCase().includes(q) ||
         String(r.soap_assessment || '').toLowerCase().includes(q)
-    );
-  }, [medicalRecords, soapSearch]);
+      );
+    });
+  }, [medicalRecords, soapTimeRange, debouncedSoapSearch]);
 
   const soapCountByPatientName = useMemo(() => {
     const counts = {};
@@ -858,6 +881,7 @@ export function TherapistDashboardPage({
       whatsapp: '',
       occupation: '',
       address: '',
+      landmark: '',
       serviceName: SERVICES[0].name,
       chiefComplaint: '',
       medicalRedFlags: '',
@@ -917,6 +941,7 @@ export function TherapistDashboardPage({
       whatsapp: patient.whatsapp || '',
       occupation: patient.occupation || '',
       address: patient.address || '',
+      landmark: patient.landmark || '',
       serviceName: patient.service_name || SERVICES[0].name,
       chiefComplaint: patient.chief_complaint || '',
       medicalRedFlags: patient.medical_red_flags || '',
@@ -1552,19 +1577,34 @@ export function TherapistDashboardPage({
                 ))}
               </div>
 
-              <div className="relative w-full lg:w-72">
-                <Search
-                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-                  aria-hidden="true"
+              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <TimeRangeFilterSelect
+                  value={bookingTimeRange}
+                  onChange={setBookingTimeRange}
+                  ariaLabel="Filter rentang waktu jadwal"
                 />
-                <input
-                  type="search"
-                  value={bookingSearch}
-                  onChange={(e) => setBookingSearch(e.target.value)}
-                  placeholder="Cari nama pasien, alamat, layanan..."
-                  aria-label="Cari jadwal booking"
-                  className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
-                />
+                <div className="relative flex-1 lg:w-72">
+                  <Search
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={bookingSearch}
+                    onChange={(e) => setBookingSearch(e.target.value)}
+                    placeholder="Cari nama pasien, alamat, layanan..."
+                    aria-label="Cari jadwal booking"
+                    className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
+                  />
+                </div>
+                {filteredBookings.length > 0 && (
+                  <ExpandToggleButton
+                    expanded={bookingExpand.areAllExpanded(filteredBookings.map((b) => b.id))}
+                    onClick={() => bookingExpand.toggleAll(filteredBookings.map((b) => b.id))}
+                    openLabel="Buka Semua Detail"
+                    closeLabel="Tutup Semua Detail"
+                  />
+                )}
               </div>
             </div>
 
@@ -1586,14 +1626,37 @@ export function TherapistDashboardPage({
                 {filteredBookings.map((booking) => {
                   const statusMeta =
                     BOOKING_STATUS_META[booking.status] || BOOKING_STATUS_META.pending;
-                  const waLink = buildWhatsappUrl(
-                    booking.patient_whatsapp,
-                    `Halo ${booking.patient_name}, saya ${accountForm.fullName || currentTherapist.fullName
-                    } dari Kinetra Physiotherapy terkait jadwal kunjungan homecare tanggal ${formatDateID(
-                      booking.booking_date
-                    )} pukul ${booking.booking_time} WIB.`
+                  const therapistDisplayName =
+                    accountForm.fullName || currentTherapist.fullName || '';
+                  const matchedPatientForWa = patients.find(
+                    (p) =>
+                      (booking.patient_id && p.id === booking.patient_id) ||
+                      p.full_name.trim().toLowerCase() ===
+                        booking.patient_name.trim().toLowerCase()
                   );
+                  const resolvedLandmark =
+                    booking.patient_landmark ||
+                    booking._customerLandmark ||
+                    matchedPatientForWa?.landmark ||
+                    '-';
+                  const waMessage = [
+                    `Halo Pak/Bu ${booking.patient_name} \u{1F44B}`,
+                    'Sebelumnya terima kasih atas kepercayaan Anda telah menggunakan jasa layanan Fisiohome \u{1F64F}',
+                    '',
+                    `Perkenalkan Saya Fisioterapis ${therapistDisplayName}, fisioterapis yang akan berkunjung.`,
+                    '',
+                    'Saya ingin konfirmasi terkait detail kunjungan yang akan dilakukan pada:',
+                    `\u{1F4C5} Hari/Tanggal: ${formatDateID(booking.booking_date)}`,
+                    `\u{23F0} Waktu: ${booking.booking_time} WIB`,
+                    `\u{1F4CD} Alamat: ${booking.patient_address || '-'}`,
+                    `\u{1F4CC} Patokan: ${resolvedLandmark}`,
+                    '',
+                    'Mohon bantuannya untuk konfirmasi, apakah alamat & patokan lokasi sudah sesuai?',
+                  ].join('\n');
+                  const waLink = buildWhatsappUrl(booking.patient_whatsapp, waMessage);
                   const mapsLink = buildMapsUrl(booking.patient_address);
+                  const isBookingExpanded =
+                    bookingExpand.isExpanded(booking.id) || reschedulingBookingId === booking.id;
 
                   return (
                     <div
@@ -1637,13 +1700,21 @@ export function TherapistDashboardPage({
                         </div>
 
                         <div className="flex flex-wrap items-center gap-2 shrink-0">
+                          <ExpandToggleButton
+                            expanded={isBookingExpanded}
+                            onClick={() => bookingExpand.toggleOne(booking.id)}
+                          />
+
                           <button
                             type="button"
-                            onClick={() =>
-                              reschedulingBookingId === booking.id
-                                ? setReschedulingBookingId(null)
-                                : openReschedulePanel(booking)
-                            }
+                            onClick={() => {
+                              if (reschedulingBookingId === booking.id) {
+                                setReschedulingBookingId(null);
+                              } else {
+                                bookingExpand.expandOne(booking.id);
+                                openReschedulePanel(booking);
+                              }
+                            }}
                             className={`inline-flex items-center gap-1.5 px-3 py-2 min-h-[38px] rounded-xl border text-xs font-bold cursor-pointer ${reschedulingBookingId === booking.id
                               ? 'bg-violet-700 border-violet-700 text-white'
                               : 'bg-violet-50 hover:bg-violet-100 border-violet-200 text-violet-800'
@@ -1671,11 +1742,13 @@ export function TherapistDashboardPage({
                         </div>
                       </div>
 
-                      {booking.therapist_notes && reschedulingBookingId !== booking.id && (
-                        <div className="p-3 rounded-xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900">
-                          <strong>Catatan Penjadwalan Ulang:</strong> {booking.therapist_notes}
-                        </div>
-                      )}
+                      {isBookingExpanded && (
+                        <>
+                          {booking.therapist_notes && reschedulingBookingId !== booking.id && (
+                            <div className="p-3 rounded-xl bg-violet-50/80 border border-violet-200 text-xs text-violet-900">
+                              <strong>Catatan Penjadwalan Ulang:</strong> {booking.therapist_notes}
+                            </div>
+                          )}
 
                       {reschedulingBookingId === booking.id && (
                         <form
@@ -1789,6 +1862,12 @@ export function TherapistDashboardPage({
                             <strong className="text-slate-800">Alamat Rumah:</strong>{' '}
                             {booking.patient_address}
                           </p>
+                          {(booking.patient_landmark || booking._customerLandmark) && (
+                            <p>
+                              <strong className="text-slate-800">Patokan Lokasi:</strong>{' '}
+                              {booking.patient_landmark || booking._customerLandmark}
+                            </p>
+                          )}
                           <p>
                             <strong className="text-slate-800">Pekerjaan:</strong>{' '}
                             {booking.patient_occupation || '-'}
@@ -1884,6 +1963,8 @@ export function TherapistDashboardPage({
                           </div>
                         )}
                       </div>
+                        </>
+                      )}
                     </div>
                   );
                 })}
@@ -2043,7 +2124,6 @@ export function TherapistDashboardPage({
                     >
                       <option value="waiting_first_visit">Menunggu Sesi Perdana</option>
                       <option value="active">Aktif Menjalani Program</option>
-                      <option value="home_program">Evaluasi &amp; Latihan Mandiri</option>
                       <option value="completed">Selesai / Pulih Optimal</option>
                       <option value="inactive">Nonaktif / Ditunda</option>
                     </select>
@@ -2061,6 +2141,21 @@ export function TherapistDashboardPage({
                       value={patientForm.address}
                       onChange={(e) => setPatientForm((p) => ({ ...p, address: e.target.value }))}
                       placeholder="Alamat lengkap homecare pasien"
+                      className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label htmlFor="pt-landmark" className="block text-xs font-bold text-slate-700">
+                      Patokan Lokasi (Opsional)
+                    </label>
+                    <input
+                      id="pt-landmark"
+                      type="text"
+                      maxLength={250}
+                      value={patientForm.landmark}
+                      onChange={(e) => setPatientForm((p) => ({ ...p, landmark: e.target.value }))}
+                      placeholder="Contoh: Sebelah masjid / pagar putih..."
                       className="w-full px-3.5 py-2.5 min-h-[44px] text-sm rounded-xl bg-white border border-slate-300 focus:border-[#34b086]"
                     />
                   </div>
@@ -2131,7 +2226,6 @@ export function TherapistDashboardPage({
                   { key: 'all', label: 'Semua' },
                   { key: 'waiting_first_visit', label: 'Menunggu Sesi Perdana' },
                   { key: 'active', label: 'Aktif Program' },
-                  { key: 'home_program', label: 'Latihan Mandiri' },
                   { key: 'completed', label: 'Selesai / Pulih' },
                   { key: 'inactive', label: 'Nonaktif' },
                 ].map((f) => (
@@ -2149,19 +2243,26 @@ export function TherapistDashboardPage({
                 ))}
               </div>
 
-              <div className="relative w-full lg:w-72">
-                <Search
-                  className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-                  aria-hidden="true"
+              <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+                <TimeRangeFilterSelect
+                  value={patientTimeRange}
+                  onChange={setPatientTimeRange}
+                  ariaLabel="Filter rentang waktu pasien"
                 />
-                <input
-                  type="search"
-                  value={patientSearch}
-                  onChange={(e) => setPatientSearch(e.target.value)}
-                  placeholder="Cari nama pasien, layanan, keluhan..."
-                  aria-label="Cari pasien pegangan"
-                  className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
-                />
+                <div className="relative flex-1 lg:w-72">
+                  <Search
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={patientSearch}
+                    onChange={(e) => setPatientSearch(e.target.value)}
+                    placeholder="Cari nama pasien, layanan, keluhan..."
+                    aria-label="Cari pasien pegangan"
+                    className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
+                  />
+                </div>
               </div>
             </div>
 
@@ -2234,7 +2335,6 @@ export function TherapistDashboardPage({
                             >
                               <option value="waiting_first_visit">Menunggu Sesi Perdana</option>
                               <option value="active">Aktif Menjalani Program</option>
-                              <option value="home_program">Evaluasi &amp; Latihan Mandiri</option>
                               <option value="completed">Selesai / Pulih Optimal</option>
                               <option value="inactive">Nonaktif / Ditunda</option>
                             </select>
@@ -2395,19 +2495,36 @@ export function TherapistDashboardPage({
               />
             )}
 
-            <div className="relative max-w-md">
-              <Search
-                className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={soapSearch}
-                onChange={(e) => setSoapSearch(e.target.value)}
-                placeholder="Cari nama pasien, layanan, atau diagnosa..."
-                aria-label="Cari rekam medis"
-                className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
-              />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2 flex-1">
+                <TimeRangeFilterSelect
+                  value={soapTimeRange}
+                  onChange={setSoapTimeRange}
+                  ariaLabel="Filter rentang waktu rekam medis"
+                />
+                <div className="relative flex-1 min-w-[200px] max-w-md">
+                  <Search
+                    className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden="true"
+                  />
+                  <input
+                    type="search"
+                    value={soapSearch}
+                    onChange={(e) => setSoapSearch(e.target.value)}
+                    placeholder="Cari nama pasien, layanan, atau diagnosa..."
+                    aria-label="Cari rekam medis"
+                    className="w-full pl-9 pr-3.5 py-2 min-h-[40px] text-xs rounded-xl bg-slate-50 border border-slate-200 focus:border-[#34b086]"
+                  />
+                </div>
+              </div>
+              {filteredSoapRecords.length > 0 && (
+                <ExpandToggleButton
+                  expanded={soapExpand.areAllExpanded(filteredSoapRecords.map((r) => r.id))}
+                  onClick={() => soapExpand.toggleAll(filteredSoapRecords.map((r) => r.id))}
+                  openLabel="Buka Semua Detail"
+                  closeLabel="Tutup Semua Detail"
+                />
+              )}
             </div>
 
             {filteredSoapRecords.length === 0 ? (
@@ -2423,6 +2540,7 @@ export function TherapistDashboardPage({
               <div className="space-y-4">
                 {filteredSoapRecords.map((rec) => {
                   const isPackageRec = isMedicalRecordInPackage(rec, bookings);
+                  const isSoapExpanded = soapExpand.isExpanded(rec.id);
                   return (
                   <div
                     key={rec.id}
@@ -2448,7 +2566,11 @@ export function TherapistDashboardPage({
                         </h3>
                       </div>
 
-                      <div className="flex items-center gap-1.5 shrink-0">
+                      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                        <ExpandToggleButton
+                          expanded={isSoapExpanded}
+                          onClick={() => soapExpand.toggleOne(rec.id)}
+                        />
                         <button
                           type="button"
                           onClick={() =>
@@ -2535,7 +2657,7 @@ export function TherapistDashboardPage({
                       </div>
                     </div>
 
-                    <SoapClinicalDisplay record={rec} />
+                    {isSoapExpanded && <SoapClinicalDisplay record={rec} />}
                   </div>
                   );
                 })}

@@ -844,3 +844,113 @@ export function purgeAllAuthTokensAndSession() {
 
   }
 }
+
+const COMMON_WEAK_PASSWORDS = new Set([
+  '123456',
+  '12345678',
+  '123456789',
+  '1234567890',
+  'password',
+  'password123',
+  'qwerty123',
+  'admin123',
+  'kinetra123',
+  'abc12345',
+  '11111111',
+  '00000000',
+]);
+
+export function evaluatePasswordStrength(rawPassword, { email = '', fullName = '' } = {}) {
+  const raw = String(rawPassword || '');
+  const lower = raw.toLowerCase();
+  const emailLocal = String(email || '').trim().toLowerCase().split('@')[0] || '';
+  const nameTokens = String(fullName || '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+
+  const hasMinLength = raw.length >= 8;
+  const hasMaxLength = raw.length <= 128;
+  const hasUpper = /[A-Z]/.test(raw);
+  const hasLower = /[a-z]/.test(raw);
+  const hasDigit = /\d/.test(raw);
+  const hasSymbol = /[^A-Za-z0-9\s]/.test(raw);
+  const hasNoSpaces = !/\s/.test(raw);
+  const notCommon = raw.length > 0 && !COMMON_WEAK_PASSWORDS.has(lower);
+  const notContainsIdentity =
+    (!emailLocal || emailLocal.length < 3 || !lower.includes(emailLocal)) &&
+    nameTokens.every((token) => !lower.includes(token));
+
+  const checks = [
+    { key: 'length', label: 'Minimal 8 karakter', passed: hasMinLength && hasMaxLength },
+    { key: 'upper', label: 'Minimal 1 huruf besar (A–Z)', passed: hasUpper },
+    { key: 'lower', label: 'Minimal 1 huruf kecil (a–z)', passed: hasLower },
+    { key: 'digit', label: 'Minimal 1 angka (0–9)', passed: hasDigit },
+    { key: 'symbol', label: 'Minimal 1 simbol (!@#$%^&* dll.)', passed: hasSymbol },
+    { key: 'nospace', label: 'Tidak mengandung spasi', passed: hasNoSpaces },
+    { key: 'identity', label: 'Tidak mengandung nama/email & sandi umum', passed: notCommon && notContainsIdentity },
+  ];
+
+  const passedCount = checks.filter((c) => c.passed).length;
+  const allPassed = passedCount === checks.length;
+  return { checks, passedCount, totalCount: checks.length, allPassed };
+}
+
+export function validateNewPasswordSecurity(
+  newRawPassword,
+  { email = '', fullName = '', currentRawPassword = '' } = {}
+) {
+  const raw = String(newRawPassword || '');
+  if (!raw) {
+    throw new Error('Kata sandi baru wajib diisi.');
+  }
+  if (raw.includes('\0') || detectSqlInjectionAttempt(raw)) {
+    throw new Error('Kata sandi mengandung karakter tidak aman dan ditolak oleh sistem.');
+  }
+  if (currentRawPassword && raw === String(currentRawPassword)) {
+    throw new Error('Kata sandi baru tidak boleh sama dengan kata sandi lama.');
+  }
+  if (raw.length < 8) {
+    throw new Error('Kata sandi baru wajib minimal 8 karakter.');
+  }
+  if (raw.length > 128) {
+    throw new Error('Kata sandi baru maksimal 128 karakter.');
+  }
+  if (/\s/.test(raw)) {
+    throw new Error('Kata sandi baru tidak boleh mengandung spasi.');
+  }
+  if (!/[A-Z]/.test(raw) || !/[a-z]/.test(raw) || !/\d/.test(raw) || !/[^A-Za-z0-9\s]/.test(raw)) {
+    throw new Error(
+      'Kata sandi baru wajib mengandung huruf besar, huruf kecil, angka, dan simbol.'
+    );
+  }
+  const lower = raw.toLowerCase();
+  if (COMMON_WEAK_PASSWORDS.has(lower)) {
+    throw new Error('Kata sandi terlalu umum dan mudah ditebak. Gunakan kombinasi yang lebih kuat.');
+  }
+  const emailLocal = String(email || '').trim().toLowerCase().split('@')[0] || '';
+  if (emailLocal.length >= 3 && lower.includes(emailLocal)) {
+    throw new Error('Kata sandi baru tidak boleh mengandung nama email akun Anda.');
+  }
+  const nameTokens = String(fullName || '')
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter((t) => t.length >= 3);
+  if (nameTokens.some((token) => lower.includes(token))) {
+    throw new Error('Kata sandi baru tidak boleh mengandung nama akun Anda.');
+  }
+  return true;
+}
+
+export function mapPasswordUpdateErrorMessage(err, fallbackMsg = 'Gagal memperbarui kata sandi.') {
+  const msg = String(err?.message || '');
+  if (/same password|different from the old password|tidak boleh sama/i.test(msg)) {
+    return 'Kata sandi baru tidak boleh sama dengan kata sandi lama.';
+  }
+  if (/weak|strength|pwned/i.test(msg)) {
+    return 'Kata sandi terlalu lemah. Gunakan kombinasi huruf besar, huruf kecil, angka, dan simbol.';
+  }
+  return msg || fallbackMsg;
+}

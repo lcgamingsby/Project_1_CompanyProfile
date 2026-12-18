@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { MessageCircle, X, Send, ShieldCheck } from 'lucide-react';
 import { BRAND } from '../data/siteData';
+import { detectSqlInjectionAttempt, sanitizeTextInput } from '../lib/securityUtils';
 
 export function ChatWidget({ onOpenBooking }) {
   const [open, setOpen] = useState(false);
@@ -14,11 +15,22 @@ export function ChatWidget({ onOpenBooking }) {
 
   const handleSend = (e) => {
     e.preventDefault();
-    const trimmed = input.trim();
-    if (!trimmed) return;
+    const cleaned = sanitizeTextInput(input, 400);
+    if (!cleaned) return;
+    if (detectSqlInjectionAttempt(cleaned)) {
+      setMessages((prev) => [
+        ...prev,
+        {
+          from: 'bot',
+          text: 'Pesan ditolak oleh sistem keamanan karena mengandung pola karakter tidak aman.',
+        },
+      ]);
+      setInput('');
+      return;
+    }
     setMessages((prev) => [
       ...prev,
-      { from: 'user', text: trimmed },
+      { from: 'user', text: cleaned },
       {
         from: 'bot',
         text: 'Terima kasih! Tim admin medis kami siap membantu mencarikan fisioterapis ber-STR terdekat di area Anda. Silakan klik tombol "Booking Sesi" di bawah untuk simulasi jadwal.',
@@ -65,11 +77,10 @@ export function ChatWidget({ onOpenBooking }) {
                 className={`flex ${m.from === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${
-                    m.from === 'user'
-                      ? 'bg-sky-600 text-white rounded-br-sm'
-                      : 'bg-white border border-slate-200/80 text-slate-700 rounded-bl-sm shadow-2xs'
-                  }`}
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 leading-relaxed ${m.from === 'user'
+                    ? 'bg-sky-600 text-white rounded-br-sm'
+                    : 'bg-white border border-slate-200/80 text-slate-700 rounded-bl-sm shadow-2xs'
+                    }`}
                 >
                   {m.text}
                 </div>
@@ -95,6 +106,7 @@ export function ChatWidget({ onOpenBooking }) {
           >
             <input
               type="text"
+              maxLength={400}
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Tulis pertanyaan Anda..."
