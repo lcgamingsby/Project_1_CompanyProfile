@@ -384,14 +384,27 @@ export function CustomerDashboardPage({
     [bookablePractitioners]
   );
 
+  const currentTherapistRef = useRef(currentTherapist);
+  const syncFormsFromProfileRef = useRef(syncFormsFromProfile);
+  const initializedProfileUserIdRef = useRef('');
+
+  useEffect(() => {
+    currentTherapistRef.current = currentTherapist;
+  }, [currentTherapist]);
+
+  useEffect(() => {
+    syncFormsFromProfileRef.current = syncFormsFromProfile;
+  }, [syncFormsFromProfile]);
+
   const loadCustomerData = useCallback(
     async (silent = false, backgroundAuto = false) => {
-      if (!currentTherapist?.id) return;
+      const custUser = currentTherapistRef.current;
+      if (!custUser?.id) return;
       if (silent && !backgroundAuto) setRefreshing(true);
       else if (!silent) setLoading(true);
       try {
         const [bundle] = await Promise.all([
-          fetchCustomerPortalBundle(currentTherapist.id),
+          fetchCustomerPortalBundle(custUser.id),
           refreshMfaStatus(),
         ]);
         setSchemaNeedsMigration(bundle.schemaNeedsMigration);
@@ -399,8 +412,9 @@ export function CustomerDashboardPage({
         setBookings(bundle.bookings);
         setPatientRecords(bundle.patientRecords);
         setMedicalRecords(bundle.medicalRecords);
-        if (!backgroundAuto) {
-          syncFormsFromProfile(bundle.profile, currentTherapist);
+        if (!backgroundAuto && initializedProfileUserIdRef.current !== custUser.id) {
+          initializedProfileUserIdRef.current = custUser.id;
+          syncFormsFromProfileRef.current(bundle.profile, custUser);
         }
       } catch (err) {
         if (!backgroundAuto) {
@@ -411,7 +425,7 @@ export function CustomerDashboardPage({
         if (!backgroundAuto) setRefreshing(false);
       }
     },
-    [currentTherapist, refreshMfaStatus, syncFormsFromProfile, setActionError]
+    [currentTherapist?.id, refreshMfaStatus, setActionError]
   );
 
   useEffect(() => {

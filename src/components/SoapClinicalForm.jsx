@@ -161,7 +161,7 @@ export function SoapClinicalForm({
           <label htmlFor="csoap-patient" className="block text-xs font-bold text-slate-700">
             Nama Pasien *
           </label>
-          <div className="flex gap-2">
+          <div className="flex flex-col sm:flex-row gap-2 min-w-0">
             <input
               id="csoap-patient"
               type="text"
@@ -183,7 +183,7 @@ export function SoapClinicalForm({
                 });
               }}
               placeholder="Ketik nama pasien atau pilih dari daftar..."
-              className="flex-1 px-3 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
+              className="w-full min-w-0 sm:flex-1 px-3 py-2.5 min-h-[42px] text-sm rounded-xl bg-white border border-slate-300"
             />
             {patients.length > 0 && (
               <select
@@ -234,7 +234,7 @@ export function SoapClinicalForm({
                     setSoapForm((p) => ({ ...p, patientId: '' }));
                   }
                 }}
-                className="w-36 px-2.5 py-2.5 min-h-[42px] text-xs rounded-xl bg-white border border-slate-300"
+                className="w-full sm:w-40 min-w-0 shrink-0 px-2.5 py-2.5 min-h-[42px] text-xs rounded-xl bg-white border border-slate-300"
               >
                 <option value="">Pilih Pasien...</option>
                 {patients.map((pt) => (

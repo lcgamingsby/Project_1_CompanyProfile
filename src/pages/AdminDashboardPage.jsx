@@ -390,26 +390,8 @@ export function AdminDashboardPage({
       navigate(getPortalPathForRole(currentTherapist.accountRole), { replace: true });
       return undefined;
     }
-
-    if (currentTherapist.jwtExpiresAt) {
-      const ms = currentTherapist.jwtExpiresAt - Date.now();
-      if (ms <= 0) {
-        logoutTherapist().then(() => {
-          if (onLogoutSuccess) onLogoutSuccess();
-          navigate('/login', { replace: true });
-        });
-        return undefined;
-      }
-      const timer = setTimeout(async () => {
-        await logoutTherapist();
-        if (onLogoutSuccess) onLogoutSuccess();
-        if (onNotify) onNotify('Sesi JWT Admin telah berakhir otomatis demi keamanan.');
-        navigate('/login', { replace: true });
-      }, ms);
-      return () => clearTimeout(timer);
-    }
     return undefined;
-  }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
+  }, [currentTherapist, navigate]);
 
   useEffect(() => {
     if (!currentTherapist || currentTherapist.accountRole !== 'admin') return undefined;

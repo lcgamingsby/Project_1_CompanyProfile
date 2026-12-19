@@ -352,24 +352,34 @@ export function TherapistDashboardPage({
   const [savingCv, setSavingCv] = useState(false);
   const [hasSavedCvInDb, setHasSavedCvInDb] = useState(false);
   const [cvForm, setCvForm] = useState(() => buildInitialCvFormState(currentTherapist, null));
+  const currentTherapistRef = useRef(currentTherapist);
+  const initializedFormsUserIdRef = useRef('');
+
+  useEffect(() => {
+    currentTherapistRef.current = currentTherapist;
+  }, [currentTherapist]);
 
   const loadPortalBundle = useCallback(
     async (isSilent = false, backgroundAuto = false) => {
-      if (!currentTherapist?.id) return;
+      const therapistUser = currentTherapistRef.current;
+      if (!therapistUser?.id) return;
       if (isSilent && !backgroundAuto) {
         setRefreshing(true);
       } else if (!isSilent) {
         setLoadingData(true);
       }
       try {
-        const bundle = await fetchTherapistPortalBundle(currentTherapist.id);
+        const bundle = await fetchTherapistPortalBundle(therapistUser.id);
         setSchemaNeedsMigration(bundle.schemaNeedsMigration);
         setBookings(bundle.bookings);
         setPatients(bundle.patients);
         setMedicalRecords(bundle.medicalRecords);
         setHasSavedCvInDb(Boolean(bundle.cv));
 
-        if (!backgroundAuto) {
+        const shouldHydrateForms =
+          !backgroundAuto && initializedFormsUserIdRef.current !== therapistUser.id;
+        if (shouldHydrateForms) {
+          initializedFormsUserIdRef.current = therapistUser.id;
           if (bundle.availability) {
             setAvailability({
               availabilityStatus:
@@ -386,15 +396,15 @@ export function TherapistDashboardPage({
           }
           const prof = bundle.profile;
           setAccountForm({
-            fullName: prof?.full_name || currentTherapist.fullName || '',
-            whatsapp: prof?.whatsapp || currentTherapist.whatsapp || '',
-            strNumber: prof?.str_number || currentTherapist.strNumber || '',
+            fullName: prof?.full_name || therapistUser.fullName || '',
+            whatsapp: prof?.whatsapp || therapistUser.whatsapp || '',
+            strNumber: prof?.str_number || therapistUser.strNumber || '',
             strValidUntil:
-              prof?.str_valid_until || currentTherapist.strValidUntil || 'Seumur Hidup',
+              prof?.str_valid_until || therapistUser.strValidUntil || 'Seumur Hidup',
             specialty:
-              prof?.specialty || currentTherapist.specialty || 'Fisioterapi Umum & Homecare',
+              prof?.specialty || therapistUser.specialty || 'Fisioterapi Umum & Homecare',
           });
-          setCvForm(buildInitialCvFormState(prof || currentTherapist, bundle.cv));
+          setCvForm(buildInitialCvFormState(prof || therapistUser, bundle.cv));
         }
       } catch (err) {
         if (!backgroundAuto) {
@@ -405,7 +415,7 @@ export function TherapistDashboardPage({
         if (!backgroundAuto) setRefreshing(false);
       }
     },
-    [currentTherapist, setActionError]
+    [currentTherapist?.id, setActionError]
   );
 
   useEffect(() => {
@@ -417,27 +427,8 @@ export function TherapistDashboardPage({
       navigate(getPortalPathForRole(currentTherapist.accountRole), { replace: true });
       return undefined;
     }
-
-    if (currentTherapist.jwtExpiresAt) {
-      const msUntilExpiry = currentTherapist.jwtExpiresAt - Date.now();
-      if (msUntilExpiry <= 0) {
-        logoutTherapist().then(() => {
-          if (onLogoutSuccess) onLogoutSuccess();
-          navigate('/login', { replace: true });
-        });
-        return undefined;
-      }
-      const expiryTimer = setTimeout(async () => {
-        await logoutTherapist();
-        if (onLogoutSuccess) onLogoutSuccess();
-        if (onNotify) onNotify('Sesi JWT Anda telah berakhir otomatis demi keamanan.');
-        navigate('/login', { replace: true });
-      }, msUntilExpiry);
-      return () => clearTimeout(expiryTimer);
-    }
-
     return undefined;
-  }, [currentTherapist, navigate, onLogoutSuccess, onNotify]);
+  }, [currentTherapist, navigate]);
 
   useEffect(() => {
     if (!currentTherapist?.id || currentTherapist.accountRole !== 'therapist') return undefined;
