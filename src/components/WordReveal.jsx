@@ -4,6 +4,11 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 
 gsap.registerPlugin(ScrollTrigger);
 
+function isReducedMotionPreferred() {
+  if (typeof window === 'undefined' || !window.matchMedia) return false;
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 export function WordReveal({
   as: Tag = 'div',
   text = '',
@@ -27,15 +32,13 @@ export function WordReveal({
 
   useEffect(() => {
     const el = containerRef.current;
-    if (!el) return;
+    if (!el || isReducedMotionPreferred()) return undefined;
 
     const words = el.querySelectorAll('.gsap-word-inner');
-    if (!words.length) return;
+    if (!words.length) return undefined;
 
-    const mm = gsap.matchMedia();
-
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      if (scrub) {
+    if (scrub) {
+      const ctx = gsap.context(() => {
         gsap.fromTo(
           words,
           { opacity: 0.18, yPercent: 28 },
@@ -52,32 +55,53 @@ export function WordReveal({
             },
           }
         );
-      } else {
-        gsap.fromTo(
-          words,
-          {
-            yPercent,
-            opacity: 0,
-          },
-          {
-            yPercent: 0,
-            opacity: 1,
-            duration,
-            delay,
-            stagger,
-            ease: 'power3.out',
-            scrollTrigger: {
-              trigger: el,
-              start,
-              toggleActions: once ? 'play none none none' : 'play none none reverse',
-            },
+      }, containerRef);
+
+      return () => ctx.revert();
+    }
+
+    let hasPlayed = false;
+    let observer = null;
+
+    gsap.set(words, { yPercent, opacity: 0 });
+
+    const playReveal = () => {
+      if (hasPlayed && once) return;
+      hasPlayed = true;
+      gsap.to(words, {
+        yPercent: 0,
+        opacity: 1,
+        duration,
+        delay,
+        stagger,
+        ease: 'power3.out',
+        overwrite: 'auto',
+      });
+    };
+
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          if (entry.isIntersecting) {
+            playReveal();
+            if (once) observer?.disconnect();
+          } else if (!once && hasPlayed) {
+            gsap.set(words, { yPercent, opacity: 0 });
+            hasPlayed = false;
           }
-        );
-      }
-    });
+        },
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.01 }
+      );
+      observer.observe(el);
+    } else {
+      playReveal();
+    }
 
     return () => {
-      mm.revert();
+      observer?.disconnect();
+      gsap.killTweensOf(words);
     };
   }, [plainText, stagger, duration, delay, yPercent, start, scrub, once]);
 
@@ -103,7 +127,7 @@ export function WordReveal({
                     className="inline-block overflow-hidden align-bottom pb-[0.1em] -mb-[0.1em]"
                   >
                     <span
-                      className={`gsap-word-inner inline-block will-change-transform ${segment.className || ''}`}
+                      className={`gsap-word-inner inline-block ${segment.className || ''}`}
                     >
                       {token}
                     </span>
@@ -135,44 +159,54 @@ export function ScrollStaggerGroup({
 
   useEffect(() => {
     const el = groupRef.current;
-    if (!el) return;
+    if (!el || isReducedMotionPreferred()) return undefined;
 
     const items = el.querySelectorAll(selector);
-    if (!items.length) return;
+    if (!items.length) return undefined;
 
-    const mm = gsap.matchMedia();
-
-    mm.add('(prefers-reduced-motion: no-preference)', () => {
-      gsap.fromTo(
-        items,
-        {
-          opacity: 0,
-          y,
-          scale,
-          rotateX,
-          transformPerspective: 900,
-          transformOrigin: '50% 100%',
-        },
-        {
-          opacity: 1,
-          y: 0,
-          scale: 1,
-          rotateX: 0,
-          duration,
-          stagger,
-          ease: 'back.out(1.28)',
-          clearProps: 'rotateX,transformPerspective,transformOrigin',
-          scrollTrigger: {
-            trigger: el,
-            start,
-            toggleActions: 'play none none reverse',
-          },
-        }
-      );
+    gsap.set(items, {
+      opacity: 0,
+      y,
+      scale,
+      rotateX,
+      transformPerspective: 900,
+      transformOrigin: '50% 100%',
     });
 
+    const playStagger = () => {
+      gsap.to(items, {
+        opacity: 1,
+        y: 0,
+        scale: 1,
+        rotateX: 0,
+        duration,
+        stagger,
+        ease: 'back.out(1.28)',
+        clearProps: 'rotateX,transformPerspective,transformOrigin',
+        overwrite: 'auto',
+      });
+    };
+
+    let observer = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (entry?.isIntersecting) {
+            playStagger();
+            observer?.disconnect();
+          }
+        },
+        { rootMargin: '0px 0px -8% 0px', threshold: 0.01 }
+      );
+      observer.observe(el);
+    } else {
+      playStagger();
+    }
+
     return () => {
-      mm.revert();
+      observer?.disconnect();
+      gsap.killTweensOf(items);
     };
   }, [selector, stagger, y, scale, rotateX, duration, start]);
 
@@ -199,26 +233,25 @@ export function MotionCard({
 
   useEffect(() => {
     const el = cardRef.current;
-    if (!el || !tilt) return;
+    if (!el || !tilt || isReducedMotionPreferred()) return undefined;
+    if (typeof window !== 'undefined' && window.matchMedia && !window.matchMedia('(hover: hover)').matches) {
+      return undefined;
+    }
 
-    const mm = gsap.matchMedia();
-
-    mm.add('(prefers-reduced-motion: no-preference) and (hover: hover)', () => {
-      gsap.set(el, { transformPerspective: 900 });
-      quickRotateX.current = gsap.quickTo(el, 'rotateX', {
-        duration: 0.35,
-        ease: 'power2.out',
-      });
-      quickRotateY.current = gsap.quickTo(el, 'rotateY', {
-        duration: 0.35,
-        ease: 'power2.out',
-      });
+    gsap.set(el, { transformPerspective: 900 });
+    quickRotateX.current = gsap.quickTo(el, 'rotateX', {
+      duration: 0.35,
+      ease: 'power2.out',
+    });
+    quickRotateY.current = gsap.quickTo(el, 'rotateY', {
+      duration: 0.35,
+      ease: 'power2.out',
     });
 
     return () => {
       quickRotateX.current = null;
       quickRotateY.current = null;
-      mm.revert();
+      gsap.killTweensOf(el);
     };
   }, [tilt]);
 
@@ -258,7 +291,7 @@ export function MotionCard({
       ref={cardRef}
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
-      className={`motion-card will-change-transform ${className}`}
+      className={`motion-card ${className}`}
       {...rest}
     >
       {children}

@@ -473,11 +473,30 @@ export async function loginTherapist({ email, password }) {
   if (error) {
     recordAuthAttemptFailure('login_global', 'browser');
     recordAuthAttemptFailure('login', cleanEmail);
-    if (/invalid login credentials/i.test(error.message)) {
-      throw new Error('Email atau kata sandi salah. Pastikan akun sudah terdaftar dan terverifikasi.');
-    }
     if (/email not confirmed/i.test(error.message)) {
       throw new Error('Email belum dikonfirmasi. Silakan klik tautan verifikasi di kotak masuk Gmail Anda.');
+    }
+    if (/invalid login credentials/i.test(error.message)) {
+      try {
+        const { data: emailExists, error: rpcError } = await supabase.rpc(
+          'check_account_exists_by_email',
+          { p_email: cleanEmail }
+        );
+        if (!rpcError && emailExists === false) {
+          throw new Error('Akun belum terdaftar, harap mendaftarkan akun.');
+        }
+        if (!rpcError && emailExists === true) {
+          throw new Error('Email atau kata sandi salah. Periksa kembali kata sandi Anda.');
+        }
+      } catch (checkErr) {
+        if (
+          checkErr?.message === 'Akun belum terdaftar, harap mendaftarkan akun.' ||
+          checkErr?.message === 'Email atau kata sandi salah. Periksa kembali kata sandi Anda.'
+        ) {
+          throw checkErr;
+        }
+      }
+      throw new Error('Akun belum terdaftar, harap mendaftarkan akun.');
     }
     throw new Error(error.message || 'Gagal masuk ke portal Kinetra.');
   }
@@ -645,8 +664,32 @@ export async function confirmEnrollAuthenticatorMfa({ factorId, code }) {
   return true;
 }
 
-export async function disableAuthenticatorMfa(factorId) {
+export async function disableAuthenticatorMfa({ factorId, code }) {
   assertSupabaseReady();
+  if (!factorId) {
+    throw new Error('Faktor Authenticator tidak ditemukan.');
+  }
+  assertAuthRateLimitAllowed('mfa_disable', factorId);
+  const cleanCode = String(code || '').replace(/\D/g, '');
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw new Error('Masukkan tepat 6 digit angka kode dari aplikasi Authenticator Anda untuk menonaktifkan 2FA.');
+  }
+
+  const { error: verifyError } = await supabase.auth.mfa.challengeAndVerify({
+    factorId,
+    code: cleanCode,
+  });
+
+  if (verifyError) {
+    recordAuthAttemptFailure('mfa_disable', factorId);
+    if (/invalid totp|invalid .* code|expired/i.test(verifyError.message)) {
+      throw new Error('Kode 6 digit Authenticator salah atau sudah berganti. Silakan cek kode terbaru di aplikasi Anda.');
+    }
+    throw new Error(verifyError.message || 'Verifikasi kode Authenticator gagal.');
+  }
+
+  clearAuthRateLimit('mfa_disable', factorId);
+
   const { error } = await supabase.auth.mfa.unenroll({ factorId });
   if (error) {
     throw new Error(error.message || 'Gagal menonaktifkan Verifikasi Dua Langkah.');

@@ -53,6 +53,8 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
   const [scrolled, setScrolled] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [notifMounted, setNotifMounted] = useState(false);
+  const [notifClosing, setNotifClosing] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const { drawerConfig } = useDashboardDrawer();
@@ -67,6 +69,54 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
   const drawerRef = useRef(null);
   const scrollerRef = useRef(null);
   const sheetRef = useRef(null);
+  const notifCloseTimerRef = useRef(null);
+
+  useEffect(() => {
+    if (notifOpen) {
+      if (notifCloseTimerRef.current) {
+        clearTimeout(notifCloseTimerRef.current);
+        notifCloseTimerRef.current = null;
+      }
+      setNotifMounted(true);
+      setNotifClosing(false);
+      return undefined;
+    }
+
+    if (notifMounted) {
+      const prefersReduced =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced) {
+        setNotifMounted(false);
+        setNotifClosing(false);
+        return undefined;
+      }
+      setNotifClosing(true);
+      notifCloseTimerRef.current = setTimeout(() => {
+        setNotifMounted(false);
+        setNotifClosing(false);
+        notifCloseTimerRef.current = null;
+      }, 220);
+    }
+
+    return () => {
+      if (notifCloseTimerRef.current) {
+        clearTimeout(notifCloseTimerRef.current);
+        notifCloseTimerRef.current = null;
+      }
+    };
+  }, [notifOpen, notifMounted]);
+
+  useEffect(() => {
+    if (!notifOpen) return undefined;
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') {
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleEsc);
+    return () => window.removeEventListener('keydown', handleEsc);
+  }, [notifOpen]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -199,16 +249,14 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
     <>
       <nav
         aria-label="Navigasi Utama"
-        className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
-          scrolled
-            ? 'bg-white/90 backdrop-blur-md shadow-sm border-b border-slate-100 py-3.5'
-            : 'bg-transparent py-5'
-        }`}
+        className={`fixed top-0 inset-x-0 z-50 transition-all duration-300 ${scrolled
+          ? 'bg-white/90 backdrop-blur-md shadow-sm border-b border-slate-100 py-3.5'
+          : 'bg-transparent py-5'
+          }`}
       >
         <div
-          className={`max-w-7xl mx-auto px-6 flex items-center justify-between ${
-            isDashboardRoute ? '' : 'lg:grid lg:grid-cols-[1fr_auto_1fr]'
-          }`}
+          className={`max-w-7xl mx-auto px-6 flex items-center justify-between ${isDashboardRoute ? '' : 'lg:grid lg:grid-cols-[1fr_auto_1fr]'
+            }`}
         >
           <Link
             to="/"
@@ -246,6 +294,8 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
               {!isServicesActive && (
                 <Link
                   to="/layanan"
+                  onMouseEnter={() => import('../pages/SubPages').catch(() => {})}
+                  onFocus={() => import('../pages/SubPages').catch(() => {})}
                   className="hover-pastel-gradient transition-colors py-1"
                 >
                   Layanan
@@ -294,6 +344,8 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                 ) : (
                   <Link
                     to="/login"
+                    onMouseEnter={() => import('../pages/TherapistAuthPages').catch(() => { })}
+                    onFocus={() => import('../pages/TherapistAuthPages').catch(() => { })}
                     className="px-4 py-2.5 min-h-[42px] bg-white/95 hover:bg-emerald-50/70 active:scale-[0.98] border border-emerald-200/90 hover:border-emerald-300 text-slate-800 text-xs xl:text-sm font-bold rounded-xl transition-all shadow-xs flex items-center gap-2 whitespace-nowrap"
                   >
                     <User className="w-4 h-4 text-[#34b086] shrink-0" aria-hidden="true" />
@@ -334,9 +386,8 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                 setNotifOpen(false);
                 openMobileDrawer();
               }}
-              className={`${
-                isDashboardRoute ? '' : 'lg:hidden '
-              }p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer`}
+              className={`${isDashboardRoute ? '' : 'lg:hidden '
+                }p-2 text-slate-600 hover:bg-slate-100 rounded-xl transition-colors cursor-pointer`}
             >
               <Menu className="w-6 h-6" aria-hidden="true" />
             </button>
@@ -434,9 +485,8 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                       >
                         {IconComp && (
                           <IconComp
-                            className={`w-4 h-4 shrink-0 ${
-                              act.variant === 'danger' ? 'text-rose-600' : 'text-[#34b086]'
-                            } ${act.spinning ? 'animate-spin' : ''}`}
+                            className={`w-4 h-4 shrink-0 ${act.variant === 'danger' ? 'text-rose-600' : 'text-[#34b086]'
+                              } ${act.spinning ? 'animate-spin' : ''}`}
                             aria-hidden="true"
                           />
                         )}
@@ -495,11 +545,10 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                       to="/contact"
                       onClick={closeMobileDrawer}
                       aria-current={location.pathname === '/contact' ? 'page' : undefined}
-                      className={`block px-4 py-3 rounded-xl transition-colors ${
-                        location.pathname === '/contact'
-                          ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
-                          : 'hover:bg-slate-50'
-                      }`}
+                      className={`block px-4 py-3 rounded-xl transition-colors ${location.pathname === '/contact'
+                        ? 'bg-sky-50 text-sky-700 font-bold border-l-4 border-sky-600'
+                        : 'hover:bg-slate-50'
+                        }`}
                     >
                       Pusat Bantuan & Kontak
                     </Link>
@@ -534,6 +583,8 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                   ) : (
                     <Link
                       to="/login"
+                      onMouseEnter={() => import('../pages/TherapistAuthPages').catch(() => { })}
+                      onFocus={() => import('../pages/TherapistAuthPages').catch(() => { })}
                       onClick={closeMobileDrawer}
                       className="flex items-center justify-center gap-2 w-full py-3 min-h-[44px] rounded-xl bg-white border border-emerald-200/90 hover:bg-emerald-50/60 font-bold text-sm text-slate-800 transition-colors"
                     >
@@ -548,10 +599,10 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
         </div>
       </dialog>
 
-      {notifOpen && (
+      {notifMounted && (
         <div className="fixed inset-0 z-[70] flex justify-end">
           <div
-            className="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]"
+            className={`notif-backdrop ${notifClosing ? 'is-closing' : 'is-opening'} fixed inset-0 bg-slate-900/50 backdrop-blur-[1px]`}
             aria-hidden="true"
             onClick={() => setNotifOpen(false)}
           />
@@ -560,7 +611,7 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
             role="dialog"
             aria-modal="true"
             aria-label="Histori Notifikasi"
-            className="relative z-10 w-[min(22rem,88dvw)] max-w-full h-full bg-white text-slate-900 border-l border-slate-200 shadow-2xl flex flex-col"
+            className={`notif-drawer-panel ${notifClosing ? 'is-closing' : 'is-opening'} relative z-10 w-[min(22rem,88dvw)] max-w-full h-full bg-white text-slate-900 border-l border-slate-200 shadow-2xl flex flex-col`}
           >
             <div className="flex items-center justify-between gap-2 px-5 py-4 border-b border-slate-100">
               <div className="flex items-center gap-2">
@@ -635,11 +686,10 @@ export function Navbar({ onOpenBooking, currentTherapist }) {
                       key={item.id}
                       type="button"
                       onClick={() => markAsRead(item.id)}
-                      className={`w-full text-left p-3.5 rounded-2xl border transition-colors space-y-1 cursor-pointer ${
-                        item.read
-                          ? 'bg-white border-slate-200/70 opacity-80'
-                          : 'bg-emerald-50/50 border-emerald-200'
-                      }`}
+                      className={`w-full text-left p-3.5 rounded-2xl border transition-colors space-y-1 cursor-pointer ${item.read
+                        ? 'bg-white border-slate-200/70 opacity-80'
+                        : 'bg-emerald-50/50 border-emerald-200'
+                        }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="flex items-center gap-1.5 min-w-0">

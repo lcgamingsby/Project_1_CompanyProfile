@@ -36,6 +36,9 @@ import { NotificationSoundToggle } from '../components/ToastViewport';
 import { TherapistCvEditor } from '../components/TherapistCvEditor';
 import { SoapClinicalForm } from '../components/SoapClinicalForm';
 import { SoapClinicalDisplay } from '../components/SoapClinicalDisplay';
+import { FloatingDockMenu } from '../components/FloatingDockMenu';
+import { FloatingFocusModal } from '../components/FloatingFocusModal';
+import { CardListSkeleton } from '../components/LoadingIndicators';
 import { PasswordStrengthChecklist } from '../components/PasswordStrengthChecklist';
 import { createEmptySoapDetail, normalizeSoapDetailFromRecord } from '../lib/soapFormSchema';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
@@ -1168,7 +1171,7 @@ export function AdminDashboardPage({
   const publishedCvCount = cvs.filter((c) => c.is_published).length;
 
   return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen px-4 sm:px-6">
+    <div className="pt-28 pb-32 sm:pb-36 bg-transparent min-h-screen px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
 
         <ScrollStaggerGroup>
@@ -1195,19 +1198,27 @@ export function AdminDashboardPage({
               </div>
             </div>
 
-            {showAdminMfaPanel && (
-              <div className="pt-1">
-                <AuthenticatorMfaCard
-                  accountEmail={currentTherapist.email}
-                  onNotify={onNotify}
-                />
-              </div>
-            )}
+            <FloatingFocusModal
+              open={showAdminMfaPanel}
+              onClose={() => setShowAdminMfaPanel(false)}
+              title="2FA Authenticator Admin"
+              maxWidth="max-w-2xl"
+            >
+              <AuthenticatorMfaCard
+                accountEmail={currentTherapist.email}
+                onNotify={onNotify}
+              />
+            </FloatingFocusModal>
 
-            {showPasswordPanel && (
+            <FloatingFocusModal
+              open={showPasswordPanel}
+              onClose={() => setShowPasswordPanel(false)}
+              title={`Ubah Sandi Admin — ${currentTherapist.fullName}`}
+              maxWidth="max-w-xl"
+            >
               <form
                 onSubmit={handleAdminPasswordChange}
-                className="p-4 rounded-2xl bg-slate-50 border border-slate-200 space-y-3"
+                className="space-y-3"
               >
                 <div className="flex flex-col sm:flex-row sm:items-end gap-3">
                   <div className="flex-1 space-y-1">
@@ -1248,7 +1259,7 @@ export function AdminDashboardPage({
                   fullName={currentTherapist.fullName}
                 />
               </form>
-            )}
+            </FloatingFocusModal>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
               <div className="p-4 rounded-2xl bg-slate-50/90 border border-slate-200/70 space-y-1">
@@ -1351,35 +1362,6 @@ export function AdminDashboardPage({
               </div>
             )}
 
-            <div
-              role="tablist"
-              aria-label="Modul Manajemen Administrator"
-              className="portal-tablist gap-1 pt-1"
-            >
-              {ADMIN_TABS.map((tab, idx) => {
-                const TabIcon = tab.icon;
-                const isSelected = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[tab.id] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`admin-tab-${tab.id}`}
-                    aria-selected={isSelected}
-                    tabIndex={isSelected ? 0 : -1}
-                    onClick={() => selectTab(tab.id, false)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className="portal-tab inline-flex items-center gap-2 px-4 py-3 min-h-[46px] text-xs sm:text-sm font-bold cursor-pointer"
-                  >
-                    <TabIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
           </MotionCard>
         </ScrollStaggerGroup>
 
@@ -1399,14 +1381,16 @@ export function AdminDashboardPage({
               </p>
             </div>
 
-            {editingTherapistId && (
+            <FloatingFocusModal
+              open={Boolean(editingTherapistId)}
+              onClose={() => setEditingTherapistId(null)}
+              title="Edit Data Akun & Lisensi STR Mitra Terapis"
+              maxWidth="max-w-4xl"
+            >
               <form
                 onSubmit={handleSaveTherapistAccount}
-                className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4"
+                className="space-y-4"
               >
-                <h3 className="text-sm font-extrabold text-slate-800">
-                  Edit Data Akun &amp; Lisensi STR Mitra Terapis
-                </h3>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-1">
                     <label className="block text-xs font-bold text-slate-700">
@@ -1511,12 +1495,10 @@ export function AdminDashboardPage({
                   </div>
                 </div>
               </form>
-            )}
+            </FloatingFocusModal>
 
             {loading ? (
-              <p className="text-sm text-slate-500 py-8 text-center">
-                Memuat daftar seluruh mitra fisioterapis...
-              </p>
+              <CardListSkeleton label="Memuat daftar mitra fisioterapis..." count={3} />
             ) : therapists.length === 0 ? (
               <div className="p-8 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-center space-y-2">
                 <Stethoscope className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
@@ -1663,23 +1645,17 @@ export function AdminDashboardPage({
                         </div>
                       )}
 
-                      {isResettingPwForThis && (
+                      <FloatingFocusModal
+                        open={isResettingPwForThis}
+                        onClose={() => toggleTherapistPasswordResetPanel(t)}
+                        title={`Ganti Kata Sandi Akun Terapis — ${t.full_name}`}
+                        subtitle={`Wewenang khusus Administrator (${t.email}). Kata sandi baru akan dienkripsi berlapis sebelum disimpan ke sistem autentikasi.`}
+                        maxWidth="max-w-2xl"
+                      >
                         <form
                           onSubmit={(e) => handleAdminResetTherapistPassword(e, t)}
-                          className="p-4 sm:p-5 rounded-2xl bg-white border border-emerald-200 shadow-xs space-y-3.5"
+                          className="space-y-3.5"
                         >
-                          <div className="space-y-1">
-                            <div className="flex items-center gap-2 text-teal-900">
-                              <KeyRound className="w-4 h-4 text-[#34b086]" aria-hidden="true" />
-                              <h4 className="text-xs sm:text-sm font-extrabold">
-                                Ganti Kata Sandi Akun Terapis — {t.full_name}
-                              </h4>
-                            </div>
-                            <p className="text-[11px] text-slate-500">
-                              Wewenang khusus Administrator ({t.email}). Kata sandi baru akan
-                              dienkripsi berlapis sebelum disimpan ke sistem autentikasi.
-                            </p>
-                          </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div className="space-y-1">
@@ -1766,7 +1742,7 @@ export function AdminDashboardPage({
                             </button>
                           </div>
                         </form>
-                      )}
+                      </FloatingFocusModal>
 
                       <div className="grid grid-cols-3 gap-3 bg-white p-3.5 rounded-xl border border-slate-200/70 text-center">
                         <div>
@@ -2053,10 +2029,15 @@ export function AdminDashboardPage({
               </button>
             </div>
 
-            {showBookingForm && (
+            <FloatingFocusModal
+              open={showBookingForm}
+              onClose={() => setShowBookingForm(false)}
+              title="Tambah Jadwal Kunjungan Baru (Admin)"
+              maxWidth="max-w-4xl"
+            >
               <form
                 onSubmit={handleAdminCreateBooking}
-                className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4"
+                className="space-y-4"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -2190,7 +2171,7 @@ export function AdminDashboardPage({
                   </button>
                 </div>
               </form>
-            )}
+            </FloatingFocusModal>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
@@ -2402,20 +2383,17 @@ export function AdminDashboardPage({
                         </div>
                       )}
 
-                      {reschedulingBookingId === b.id && (
+                      <FloatingFocusModal
+                        open={reschedulingBookingId === b.id}
+                        onClose={() => setReschedulingBookingId(null)}
+                        title={`Penjadwalan Ulang Kunjungan (Admin) — ${b.patient_name}`}
+                        subtitle="Pilih tanggal dan jam kunjungan pengganti. Perubahan ini otomatis tersinkron ke Dashboard Pelanggan dan Fisioterapis."
+                        maxWidth="max-w-2xl"
+                      >
                         <form
                           onSubmit={(e) => handleAdminSaveReschedule(e, b.id)}
-                          className="p-4 sm:p-5 rounded-2xl bg-violet-50/60 border border-violet-200 space-y-3.5"
+                          className="space-y-3.5"
                         >
-                          <div className="space-y-0.5">
-                            <h4 className="text-xs sm:text-sm font-extrabold text-violet-950">
-                              Penjadwalan Ulang Kunjungan (Admin) — {b.patient_name}
-                            </h4>
-                            <p className="text-[11px] text-violet-800/80">
-                              Pilih tanggal dan jam kunjungan pengganti. Perubahan ini otomatis
-                              tersinkron ke Dashboard Pelanggan dan Fisioterapis.
-                            </p>
-                          </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div className="space-y-1">
@@ -2506,22 +2484,19 @@ export function AdminDashboardPage({
                             </button>
                           </div>
                         </form>
-                      )}
+                      </FloatingFocusModal>
 
-                      {addingPackageForBookingId === b.id && missingSessions.length > 0 && (
+                      <FloatingFocusModal
+                        open={addingPackageForBookingId === b.id && missingSessions.length > 0}
+                        onClose={() => setAddingPackageForBookingId(null)}
+                        title={`Tambah Jadwal Paket Lanjutan — ${b.patient_name}`}
+                        subtitle="Jadwalkan sesi ke-2 sampai ke-6 untuk paket 6 sesi ini. Jadwal baru langsung muncul di Dashboard Pelanggan & Fisioterapis."
+                        maxWidth="max-w-3xl"
+                      >
                         <form
                           onSubmit={(e) => handleAdminSavePackageSession(e, b)}
-                          className="p-4 sm:p-5 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3.5"
+                          className="space-y-3.5"
                         >
-                          <div className="space-y-0.5">
-                            <h4 className="text-xs sm:text-sm font-extrabold text-emerald-950">
-                              Tambah Jadwal Paket Lanjutan (Khusus Admin) — {b.patient_name}
-                            </h4>
-                            <p className="text-[11px] text-emerald-800/80">
-                              Jadwalkan sesi ke-2 sampai ke-6 untuk paket 6 sesi ini. Jadwal baru
-                              langsung muncul di Dashboard Pelanggan &amp; Fisioterapis.
-                            </p>
-                          </div>
 
                           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                             <div className="space-y-1">
@@ -2641,7 +2616,7 @@ export function AdminDashboardPage({
                             </button>
                           </div>
                         </form>
-                      )}
+                      </FloatingFocusModal>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 bg-white p-3.5 rounded-xl border border-slate-200/70">
                         <p>
@@ -2758,10 +2733,15 @@ export function AdminDashboardPage({
               </button>
             </div>
 
-            {showPatientForm && (
+            <FloatingFocusModal
+              open={showPatientForm}
+              onClose={() => setShowPatientForm(false)}
+              title={editingPatientId ? 'Edit Data Pasien' : 'Tambah Data Pasien Baru'}
+              maxWidth="max-w-4xl"
+            >
               <form
                 onSubmit={handleAdminSavePatient}
-                className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4"
+                className="space-y-4"
               >
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -2913,7 +2893,7 @@ export function AdminDashboardPage({
                   </button>
                 </div>
               </form>
-            )}
+            </FloatingFocusModal>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
@@ -3162,7 +3142,20 @@ export function AdminDashboardPage({
               </button>
             </div>
 
-            {showSoapForm && (
+            <FloatingFocusModal
+              open={showSoapForm}
+              onClose={() => {
+                setShowSoapForm(false);
+                setEditingSoapId(null);
+              }}
+              title={
+                editingSoapId
+                  ? 'Edit Dokumen Rekam Medis Fisioterapi'
+                  : 'Tambah Dokumen Rekam Medis Fisioterapi'
+              }
+              subtitle="Sesuai Standar Asesmen Klinis Fisioterapi"
+              maxWidth="max-w-5xl"
+            >
               <SoapClinicalForm
                 soapForm={soapForm}
                 setSoapForm={setSoapForm}
@@ -3178,7 +3171,7 @@ export function AdminDashboardPage({
                 therapists={therapists}
                 showTherapistSelector
               />
-            )}
+            </FloatingFocusModal>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -3427,6 +3420,16 @@ export function AdminDashboardPage({
           </div>
         </div>
       </div>
+
+      <FloatingDockMenu
+        tabs={ADMIN_TABS}
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        onKeyDown={handleTabKeyDown}
+        idPrefix="admin-tab"
+        ariaLabel="Modul Manajemen Administrator"
+        tabRefs={tabRefs}
+      />
     </div>
   );
 }

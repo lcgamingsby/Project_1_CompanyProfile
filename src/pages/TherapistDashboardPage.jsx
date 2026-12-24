@@ -31,6 +31,9 @@ import { MotionCard, ScrollStaggerGroup } from '../components/WordReveal';
 import { TherapistCvEditor } from '../components/TherapistCvEditor';
 import { SoapClinicalForm } from '../components/SoapClinicalForm';
 import { SoapClinicalDisplay } from '../components/SoapClinicalDisplay';
+import { FloatingDockMenu } from '../components/FloatingDockMenu';
+import { FloatingFocusModal } from '../components/FloatingFocusModal';
+import { CardListSkeleton } from '../components/LoadingIndicators';
 import { createEmptySoapDetail, normalizeSoapDetailFromRecord } from '../lib/soapFormSchema';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
@@ -1175,7 +1178,7 @@ export function TherapistDashboardPage({
     AVAILABILITY_META[availability.availabilityStatus] || AVAILABILITY_META.available;
 
   return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen px-4 sm:px-6">
+    <div className="pt-28 pb-32 sm:pb-36 bg-transparent min-h-screen px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
 
         <ScrollStaggerGroup>
@@ -1288,35 +1291,6 @@ export function TherapistDashboardPage({
               </div>
             )}
 
-            <div
-              role="tablist"
-              aria-label="Modul Operasional Portal Terapis"
-              className="portal-tablist gap-1 pt-1"
-            >
-              {PORTAL_TABS.map((tab, idx) => {
-                const TabIcon = tab.icon;
-                const isSelected = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[tab.id] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`portal-tab-${tab.id}`}
-                    aria-selected={isSelected}
-                    tabIndex={isSelected ? 0 : -1}
-                    onClick={() => selectTab(tab.id, false)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className="portal-tab inline-flex items-center gap-2 px-4 py-3 min-h-[46px] text-xs sm:text-sm font-bold cursor-pointer"
-                  >
-                    <TabIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
           </MotionCard>
         </ScrollStaggerGroup>
 
@@ -1356,14 +1330,16 @@ export function TherapistDashboardPage({
               </button>
             </div>
 
-            {showAddBookingForm && (
+            <FloatingFocusModal
+              open={showAddBookingForm}
+              onClose={() => setShowAddBookingForm(false)}
+              title="Catat Jadwal Kunjungan Homecare Baru"
+              maxWidth="max-w-4xl"
+            >
               <form
                 onSubmit={handleCreateManualBooking}
-                className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-4"
+                className="space-y-4"
               >
-                <h3 className="text-sm font-extrabold text-slate-800">
-                  Catat Jadwal Kunjungan Homecare Baru
-                </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -1542,7 +1518,7 @@ export function TherapistDashboardPage({
                   </button>
                 </div>
               </form>
-            )}
+            </FloatingFocusModal>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
@@ -1600,9 +1576,7 @@ export function TherapistDashboardPage({
             </div>
 
             {loadingData ? (
-              <p className="text-sm text-slate-500 py-8 text-center">
-                Memuat antrean jadwal kunjungan dari Supabase...
-              </p>
+              <CardListSkeleton label="Memuat antrean jadwal kunjungan..." count={3} />
             ) : filteredBookings.length === 0 ? (
               <div className="p-8 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-center space-y-2">
                 <Calendar className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
@@ -1741,10 +1715,15 @@ export function TherapistDashboardPage({
                             </div>
                           )}
 
-                      {reschedulingBookingId === booking.id && (
+                      <FloatingFocusModal
+                        open={reschedulingBookingId === booking.id}
+                        onClose={() => setReschedulingBookingId(null)}
+                        title={`Jadwalkan Ulang — ${booking.patient_name}`}
+                        maxWidth="max-w-2xl"
+                      >
                         <form
                           onSubmit={(e) => handleSaveReschedule(e, booking.id)}
-                          className="p-4 sm:p-5 rounded-2xl bg-violet-50/60 border border-violet-200 space-y-3.5"
+                          className="space-y-3.5"
                         >
                           <div className="space-y-0.5">
                             <h4 className="text-xs sm:text-sm font-extrabold text-violet-950">
@@ -1845,7 +1824,7 @@ export function TherapistDashboardPage({
                             </button>
                           </div>
                         </form>
-                      )}
+                      </FloatingFocusModal>
 
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs text-slate-600 bg-white p-3.5 rounded-xl border border-slate-200/70">
                         <div className="space-y-1">
@@ -2008,14 +1987,19 @@ export function TherapistDashboardPage({
               </button>
             </div>
 
-            {showPatientForm && (
+            <FloatingFocusModal
+              open={showPatientForm}
+              onClose={() => {
+                setShowPatientForm(false);
+                resetPatientForm();
+              }}
+              title={editingPatientId ? 'Perbarui Data Pasien' : 'Tambah Data Pasien Baru'}
+              maxWidth="max-w-4xl"
+            >
               <form
                 onSubmit={handleSavePatient}
-                className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200/90 space-y-4"
+                className="space-y-4"
               >
-                <h3 className="text-sm font-extrabold text-slate-800">
-                  {editingPatientId ? 'Perbarui Data Pasien' : 'Tambah Data Pasien Baru'}
-                </h3>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -2209,7 +2193,7 @@ export function TherapistDashboardPage({
                   </button>
                 </div>
               </form>
-            )}
+            </FloatingFocusModal>
 
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div className="flex flex-wrap gap-1.5">
@@ -2470,7 +2454,20 @@ export function TherapistDashboardPage({
               </button>
             </div>
 
-            {showSoapForm && (
+            <FloatingFocusModal
+              open={showSoapForm}
+              onClose={() => {
+                setShowSoapForm(false);
+                resetSoapForm();
+              }}
+              title={
+                editingSoapId
+                  ? 'Edit Dokumen Rekam Medis Fisioterapi'
+                  : 'Buat Rekam Medis Fisioterapi'
+              }
+              subtitle="Sesuai Standar Asesmen Klinis Fisioterapi"
+              maxWidth="max-w-5xl"
+            >
               <SoapClinicalForm
                 soapForm={soapForm}
                 setSoapForm={setSoapForm}
@@ -2484,7 +2481,7 @@ export function TherapistDashboardPage({
                 patients={patients}
                 medicalRecords={medicalRecords}
               />
-            )}
+            </FloatingFocusModal>
 
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2 flex-1">
@@ -3005,6 +3002,16 @@ export function TherapistDashboardPage({
           </div>
         </div>
       </div>
+
+      <FloatingDockMenu
+        tabs={PORTAL_TABS}
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        onKeyDown={handleTabKeyDown}
+        idPrefix="portal-tab"
+        ariaLabel="Modul Operasional Portal Terapis"
+        tabRefs={tabRefs}
+      />
     </div>
   );
 }

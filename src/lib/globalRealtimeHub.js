@@ -44,6 +44,7 @@ function getBroadcastBus() {
 
 let sharedWsChannel = null;
 let sharedWsSubscribed = false;
+let activeWsSyncHandler = null;
 
 function ensureWsBroadcastChannel() {
   if (!isSupabaseConfigured || !supabase) return null;
@@ -53,6 +54,11 @@ function ensureWsBroadcastChannel() {
         broadcast: { self: false, ack: false },
       },
     });
+    sharedWsChannel.on('broadcast', { event: 'db_row_sync' }, (packet) => {
+      if (typeof activeWsSyncHandler === 'function') {
+        activeWsSyncHandler(packet?.payload);
+      }
+    });
     sharedWsChannel.subscribe((status) => {
       sharedWsSubscribed = status === 'SUBSCRIBED';
     });
@@ -60,11 +66,22 @@ function ensureWsBroadcastChannel() {
   return sharedWsChannel;
 }
 
+const MAX_DEDUPE_CACHE_SIZE = 500;
+
 function cleanupMap(map, ttlMs) {
   const now = Date.now();
   for (const [k, ts] of map.entries()) {
     if (now - ts > ttlMs) {
       map.delete(k);
+    }
+  }
+  if (map.size > MAX_DEDUPE_CACHE_SIZE) {
+    const excess = map.size - MAX_DEDUPE_CACHE_SIZE;
+    let removed = 0;
+    for (const k of map.keys()) {
+      map.delete(k);
+      removed += 1;
+      if (removed >= excess) break;
     }
   }
 }
@@ -672,13 +689,8 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
 
     if (disposed) return;
 
-    const wsChannel = ensureWsBroadcastChannel();
-    const wsHandler = (packet) => {
-      handleWsBroadcastSync(packet?.payload);
-    };
-    if (wsChannel) {
-      wsChannel.on('broadcast', { event: 'db_row_sync' }, wsHandler);
-    }
+    ensureWsBroadcastChannel();
+    activeWsSyncHandler = handleWsBroadcastSync;
 
     if (activePostgresChannel) {
       supabase.removeChannel(activePostgresChannel);
@@ -746,12 +758,17 @@ export function startGlobalUserRealtimeHub(userId, role, initialVerified, onNoti
   }
 
   seedMemoryOnce().then(() => {
-    connectAuthenticatedRealtimeChannels();
+    if (!disposed) {
+      connectAuthenticatedRealtimeChannels();
+    }
   });
 
   return () => {
     disposed = true;
     clearTimeout(reconnectTimer);
+    if (activeWsSyncHandler === handleWsBroadcastSync) {
+      activeWsSyncHandler = null;
+    }
     authListener?.subscription?.unsubscribe();
     if (bus) {
       bus.removeEventListener('message', handleBusMessage);

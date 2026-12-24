@@ -1,4 +1,3 @@
-import { jsPDF } from 'jspdf';
 import {
   MORSE_FALL_RISK_ITEMS,
   calculateFallRiskSummary,
@@ -18,6 +17,10 @@ function loadWebIconDataUrl() {
   cachedLogoPromise = new Promise((resolve) => {
     const img = new Image();
     img.crossOrigin = 'anonymous';
+    const cleanup = () => {
+      img.onload = null;
+      img.onerror = null;
+    };
     img.onload = () => {
       try {
         const w = img.naturalWidth || 256;
@@ -27,6 +30,8 @@ function loadWebIconDataUrl() {
         canvas.height = h;
         const ctx = canvas.getContext('2d');
         if (!ctx) {
+          cachedLogoPromise = null;
+          cleanup();
           resolve(null);
           return;
         }
@@ -36,12 +41,19 @@ function loadWebIconDataUrl() {
           width: w,
           height: h,
         };
+        cleanup();
         resolve(cachedLogoData);
       } catch {
+        cachedLogoPromise = null;
+        cleanup();
         resolve(null);
       }
     };
-    img.onerror = () => resolve(null);
+    img.onerror = () => {
+      cachedLogoPromise = null;
+      cleanup();
+      resolve(null);
+    };
     img.src = `${window.location.origin}/icon.png`;
   });
 
@@ -105,7 +117,10 @@ export async function downloadCustomerProgressPdf({
   const resolvedStrNumber =
     list.length === 1 && firstRec?._strNumber !== undefined ? firstRec._strNumber : strNumber;
 
-  const logoAsset = await loadWebIconDataUrl();
+  const [{ jsPDF }, logoAsset] = await Promise.all([
+    import('jspdf'),
+    loadWebIconDataUrl(),
+  ]);
 
   const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();

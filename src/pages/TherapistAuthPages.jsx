@@ -218,7 +218,7 @@ export function RegisterTherapistPage({ currentTherapist, onNotify }) {
   };
 
   return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
+    <div className="route-fade-enter pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
       <ScrollStaggerGroup className="max-w-lg w-full">
         <MotionCard
           tilt={false}
@@ -699,6 +699,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
 
     setSubmitting(true);
     setFormError('');
+    setShowResendVerification(false);
 
     try {
       const loginResult = await loginTherapist({ email, password });
@@ -727,7 +728,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
     } catch (err) {
       const msg = err.message || 'Gagal masuk ke portal Kinetra.';
       setFormError(msg);
-      if (/belum dikonfirmasi|verifikasi/i.test(msg)) {
+      if (/belum dikonfirmasi/i.test(msg)) {
         setShowResendVerification(true);
       }
       if (onNotify) {
@@ -778,7 +779,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
   };
 
   return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
+    <div className="route-fade-enter pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
       <ScrollStaggerGroup className="max-w-md w-full">
         <MotionCard
           tilt={false}
@@ -787,7 +788,7 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
           <div className="text-center space-y-2">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50/80 border border-emerald-100 text-[11px] font-bold">
               <ShieldCheck className="w-3.5 h-3.5 text-[#34b086]" aria-hidden="true" />
-              <span className="text-pastel-gradient">Portal Akun Resmi Kinetra Physio</span>
+              <span className="text-pastel-gradient dark-text-white">Portal Akun Resmi Kinetra Physio</span>
             </div>
             <WordReveal
               as="h1"
@@ -888,9 +889,17 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
               <button
                 type="submit"
                 disabled={verifyingTotp || totpCode.length !== 6}
-                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer flex items-center justify-center"
               >
-                {verifyingTotp ? 'Memverifikasi Kode 2FA...' : 'Verifikasi & Masuk'}
+                {verifyingTotp ? (
+                  <span
+                    role="status"
+                    aria-label="Memverifikasi kode 2FA"
+                    className="btn-loading-bar"
+                  />
+                ) : (
+                  'Verifikasi & Masuk'
+                )}
               </button>
 
               <button
@@ -1007,9 +1016,17 @@ export function LoginTherapistPage({ currentTherapist, onAuthSuccess, onNotify }
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer"
+                className="w-full py-3.5 min-h-[48px] rounded-xl bg-gradient-to-r from-[#5eb5d7] via-[#43c39b] to-[#34b086] hover:opacity-95 active:scale-[0.98] disabled:opacity-60 text-white text-sm font-bold shadow-md transition-all cursor-pointer flex items-center justify-center"
               >
-                {submitting ? 'Memverifikasi Akun...' : 'Masuk Portal'}
+                {submitting ? (
+                  <span
+                    role="status"
+                    aria-label="Memverifikasi akun"
+                    className="btn-loading-bar"
+                  />
+                ) : (
+                  'Masuk Portal'
+                )}
               </button>
             </form>
           )}
@@ -1172,7 +1189,7 @@ export function RegisterCustomerPage({ currentTherapist, onNotify }) {
   };
 
   return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
+    <div className="route-fade-enter pt-28 pb-20 bg-transparent min-h-screen flex items-center justify-center px-6">
       <ScrollStaggerGroup className="max-w-lg w-full">
         <MotionCard
           tilt={false}

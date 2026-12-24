@@ -29,6 +29,9 @@ import { MotionCard, ScrollStaggerGroup } from '../components/WordReveal';
 import { AuthenticatorMfaCard } from '../components/AuthenticatorMfaCard';
 import { NotificationSoundToggle } from '../components/ToastViewport';
 import { SoapClinicalDisplay } from '../components/SoapClinicalDisplay';
+import { FloatingDockMenu } from '../components/FloatingDockMenu';
+import { FloatingFocusModal } from '../components/FloatingFocusModal';
+import { CardListSkeleton } from '../components/LoadingIndicators';
 import { PasswordStrengthChecklist } from '../components/PasswordStrengthChecklist';
 import { subscribeRealtimeRowEvent } from '../lib/globalRealtimeHub';
 import { useDashboardDrawer } from '../lib/dashboardDrawerContext';
@@ -190,6 +193,13 @@ export function CustomerDashboardPage({
   const location = useLocation();
   const tabRefs = useRef({});
   const forgotNewPwInputRef = useRef(null);
+  const focusTimerRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+    };
+  }, []);
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [loading, setLoading] = useState(true);
@@ -637,7 +647,11 @@ export function CustomerDashboardPage({
   drawerHandlersRef.current = {
     openForgotPassword: () => {
       selectTab('security');
-      setTimeout(() => forgotNewPwInputRef.current?.focus(), 80);
+      if (focusTimerRef.current) clearTimeout(focusTimerRef.current);
+      focusTimerRef.current = setTimeout(() => {
+        forgotNewPwInputRef.current?.focus();
+        focusTimerRef.current = null;
+      }, 80);
     },
     syncData: () => loadCustomerData(true),
     logout: handleLogout,
@@ -868,7 +882,7 @@ export function CustomerDashboardPage({
   const displayWhatsapp = customerProfile?.whatsapp || currentTherapist.whatsapp || '-';
 
   return (
-    <div className="pt-28 pb-20 bg-transparent min-h-screen px-4 sm:px-6">
+    <div className="pt-28 pb-32 sm:pb-36 bg-transparent min-h-screen px-4 sm:px-6">
       <div className="max-w-6xl mx-auto space-y-6">
 
         <ScrollStaggerGroup>
@@ -1002,35 +1016,6 @@ export function CustomerDashboardPage({
               </div>
             )}
 
-            <div
-              role="tablist"
-              aria-label="Menu Dashboard Pelanggan"
-              className="portal-tablist gap-1 pt-1"
-            >
-              {CUSTOMER_TABS.map((tab, idx) => {
-                const TabIcon = tab.icon;
-                const isSelected = activeTab === tab.id;
-                return (
-                  <button
-                    key={tab.id}
-                    ref={(el) => {
-                      tabRefs.current[tab.id] = el;
-                    }}
-                    type="button"
-                    role="tab"
-                    id={`customer-tab-${tab.id}`}
-                    aria-selected={isSelected}
-                    tabIndex={isSelected ? 0 : -1}
-                    onClick={() => selectTab(tab.id, false)}
-                    onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                    className="portal-tab inline-flex items-center gap-2 px-4 py-3 min-h-[46px] text-xs sm:text-sm font-bold cursor-pointer"
-                  >
-                    <TabIcon className="w-4 h-4 shrink-0" aria-hidden="true" />
-                    <span>{tab.label}</span>
-                  </button>
-                );
-              })}
-            </div>
           </MotionCard>
         </ScrollStaggerGroup>
 
@@ -1062,19 +1047,17 @@ export function CustomerDashboardPage({
               </button>
             </div>
 
-            {showBookingForm && (
+            <FloatingFocusModal
+              open={showBookingForm}
+              onClose={() => setShowBookingForm(false)}
+              title="Formulir Pemesanan Kunjungan Rumah Baru"
+              subtitle="Otomatis terhubung ke Portal Terapis"
+              maxWidth="max-w-4xl"
+            >
               <form
                 onSubmit={handleCreateBooking}
-                className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-4"
+                className="space-y-4"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm sm:text-base font-extrabold text-slate-800">
-                    Formulir Pemesanan Kunjungan Rumah Baru
-                  </h3>
-                  <span className="text-[11px] font-semibold text-teal-700">
-                    Otomatis terhubung ke Portal Terapis
-                  </span>
-                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="space-y-1">
@@ -1398,7 +1381,7 @@ export function CustomerDashboardPage({
                   </button>
                 </div>
               </form>
-            )}
+            </FloatingFocusModal>
 
             {bookings.length > 0 && (
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1435,9 +1418,7 @@ export function CustomerDashboardPage({
             )}
 
             {loading ? (
-              <p className="text-sm text-slate-500 py-8 text-center">
-                Memuat daftar jadwal kunjungan Anda...
-              </p>
+              <CardListSkeleton label="Memuat daftar jadwal kunjungan Anda..." count={2} />
             ) : filteredBookings.length === 0 ? (
               <div className="p-8 rounded-2xl bg-slate-50/80 border border-dashed border-slate-200 text-center space-y-3">
                 <CalendarCheck className="w-8 h-8 text-slate-400 mx-auto" aria-hidden="true" />
@@ -2130,6 +2111,16 @@ export function CustomerDashboardPage({
           </div>
         </div>
       </div>
+
+      <FloatingDockMenu
+        tabs={CUSTOMER_TABS}
+        activeTab={activeTab}
+        onSelectTab={selectTab}
+        onKeyDown={handleTabKeyDown}
+        idPrefix="customer-tab"
+        ariaLabel="Menu Dashboard Pelanggan"
+        tabRefs={tabRefs}
+      />
     </div>
   );
 }

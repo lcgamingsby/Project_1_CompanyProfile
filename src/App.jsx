@@ -1,9 +1,10 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserRouter, Routes, Route, useLocation, useNavigate } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Navbar } from './components/Navbar';
 import { Footer } from './components/Footer';
+import { FullPageLoading } from './components/LoadingIndicators';
 import { ToastViewport, inferToastPayload } from './components/ToastViewport';
 import { initNotificationSoundUnlock, playNotificationChime } from './lib/notificationSound';
 import { DashboardDrawerProvider } from './lib/dashboardDrawerContext';
@@ -16,20 +17,41 @@ import {
   subscribeRealtimeRowEvent,
 } from './lib/globalRealtimeHub';
 import { HomePage } from './pages/HomePage';
-import {
-  ServicesPage,
-  BlogPage,
-  ContactPage,
-  TherapistDetailPage,
-} from './pages/SubPages';
-import {
-  LoginTherapistPage,
-  RegisterCustomerPage,
-  RegisterTherapistPage,
-  TherapistDashboardPage,
-  AdminDashboardPage,
-  CustomerDashboardPage,
-} from './pages/TherapistAuthPages';
+
+const loadSubPages = () => import('./pages/SubPages');
+
+const ServicesPage = lazy(() =>
+  loadSubPages().then((m) => ({ default: m.ServicesPage }))
+);
+const BlogPage = lazy(() =>
+  loadSubPages().then((m) => ({ default: m.BlogPage }))
+);
+const ContactPage = lazy(() =>
+  loadSubPages().then((m) => ({ default: m.ContactPage }))
+);
+const TherapistDetailPage = lazy(() =>
+  loadSubPages().then((m) => ({ default: m.TherapistDetailPage }))
+);
+const loadAuthPages = () => import('./pages/TherapistAuthPages');
+
+const LoginTherapistPage = lazy(() =>
+  loadAuthPages().then((m) => ({ default: m.LoginTherapistPage }))
+);
+const RegisterCustomerPage = lazy(() =>
+  loadAuthPages().then((m) => ({ default: m.RegisterCustomerPage }))
+);
+const RegisterTherapistPage = lazy(() =>
+  loadAuthPages().then((m) => ({ default: m.RegisterTherapistPage }))
+);
+const TherapistDashboardPage = lazy(() =>
+  import('./pages/TherapistDashboardPage').then((m) => ({ default: m.TherapistDashboardPage }))
+);
+const AdminDashboardPage = lazy(() =>
+  import('./pages/AdminDashboardPage').then((m) => ({ default: m.AdminDashboardPage }))
+);
+const CustomerDashboardPage = lazy(() =>
+  import('./pages/CustomerDashboardPage').then((m) => ({ default: m.CustomerDashboardPage }))
+);
 import {
   getActiveTherapistSession,
   logoutTherapist,
@@ -54,10 +76,12 @@ function ScrollManager() {
     if (!state?.scrollTo) {
       window.scrollTo({ top: 0, behavior: 'instant' });
     }
-    const timer = setTimeout(() => {
-      ScrollTrigger.refresh();
-    }, 120);
-    return () => clearTimeout(timer);
+    const rafId = requestAnimationFrame(() => {
+      if (ScrollTrigger.getAll().length > 0) {
+        ScrollTrigger.refresh();
+      }
+    });
+    return () => cancelAnimationFrame(rafId);
   }, [pathname, state]);
 
   return null;
@@ -74,6 +98,15 @@ function AppContent() {
   const toastCounterRef = useRef(0);
   const recentMsgRef = useRef({ text: '', at: 0 });
   const pendingModalQueueRef = useRef([]);
+  const announceTimersRef = useRef(new Set());
+
+  useEffect(() => {
+    const timers = announceTimersRef.current;
+    return () => {
+      timers.forEach((id) => clearTimeout(id));
+      timers.clear();
+    };
+  }, []);
 
   const refreshPublicTherapists = useCallback(async () => {
     const list = await fetchPublicTherapistsDirectory();
@@ -84,6 +117,18 @@ function AppContent() {
 
   useEffect(() => {
     initNotificationSoundUnlock();
+    if (typeof window === 'undefined') return undefined;
+    if (typeof window.requestIdleCallback === 'function') {
+      const idleId = window.requestIdleCallback(() => {
+        loadAuthPages().catch(() => { });
+        loadSubPages().catch(() => {});
+      }, { timeout: 1200 });
+      return () => window.cancelIdleCallback?.(idleId);
+    }
+    return () => clearTimeout(setTimeout(() => {
+        loadAuthPages().catch(() => { });
+        loadSubPages().catch(() => { });
+      }, 600));
   }, []);
 
   useEffect(() => {
@@ -134,7 +179,11 @@ function AppContent() {
       }
     };
     if (delayMs > 0) {
-      setTimeout(runAnnounce, delayMs);
+      const timerId = setTimeout(() => {
+        announceTimersRef.current.delete(timerId);
+        runAnnounce();
+      }, delayMs);
+      announceTimersRef.current.add(timerId);
     } else {
       runAnnounce();
     }
@@ -359,202 +408,194 @@ function AppContent() {
   return (
     <DashboardDrawerProvider>
       <div className="flex flex-col min-h-screen bg-pastel-page">
-      <Navbar onOpenBooking={handleOpenBooking} currentTherapist={currentTherapist} />
+        <Navbar onOpenBooking={handleOpenBooking} currentTherapist={currentTherapist} />
 
-      <main className="flex-1">
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <HomePage
-                therapists={publicTherapists}
-                onOpenBooking={handleOpenBooking}
-                onNotify={showToast}
+        <main className="flex-1">
+          <Suspense fallback={<FullPageLoading label="Memuat halaman..." />}>
+            <Routes>
+              <Route
+                path="/"
+                element={
+                  <HomePage
+                    therapists={publicTherapists}
+                    onOpenBooking={handleOpenBooking}
+                    onNotify={showToast}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/layanan"
-            element={<ServicesPage onOpenBooking={handleOpenBooking} />}
-          />
-          <Route
-            path="/layanan/:slug"
-            element={<ServicesPage onOpenBooking={handleOpenBooking} />}
-          />
-          <Route
-            path="/terapis/:slug"
-            element={
-              <TherapistDetailPage
-                therapists={publicTherapists}
-                onOpenBooking={handleOpenBooking}
+              <Route
+                path="/layanan"
+                element={<ServicesPage onOpenBooking={handleOpenBooking} />}
               />
-            }
-          />
-          <Route path="/blog" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
-          <Route path="/blog/:slug" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
-          <Route path="/contact" element={<ContactPage onNotify={showToast} />} />
-          <Route
-            path="/login"
-            element={
-              <LoginTherapistPage
-                currentTherapist={currentTherapist}
-                onAuthSuccess={setCurrentTherapist}
-                onNotify={showToast}
+              <Route
+                path="/layanan/:slug"
+                element={<ServicesPage onOpenBooking={handleOpenBooking} />}
               />
-            }
-          />
-          <Route
-            path="/login-pelanggan"
-            element={
-              <LoginTherapistPage
-                currentTherapist={currentTherapist}
-                onAuthSuccess={setCurrentTherapist}
-                onNotify={showToast}
+              <Route
+                path="/terapis/:slug"
+                element={
+                  <TherapistDetailPage
+                    therapists={publicTherapists}
+                    onOpenBooking={handleOpenBooking}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/daftar-pelanggan"
-            element={
-              <RegisterCustomerPage
-                currentTherapist={currentTherapist}
-                onNotify={showToast}
+              <Route path="/blog" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
+              <Route path="/blog/:slug" element={<BlogPage onOpenBooking={handleOpenBooking} />} />
+              <Route path="/contact" element={<ContactPage onNotify={showToast} />} />
+              <Route
+                path="/login"
+                element={
+                  <LoginTherapistPage
+                    currentTherapist={currentTherapist}
+                    onAuthSuccess={setCurrentTherapist}
+                    onNotify={showToast}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/portal-pelanggan"
-            element={
-              authInitializing ? (
-                <div className="pt-32 pb-20 min-h-screen flex items-center justify-center px-6">
-                  <div className="text-sm font-semibold text-slate-600">Memeriksa sesi akun...</div>
-                </div>
-              ) : (
-                <CustomerDashboardPage
-                  currentTherapist={currentTherapist}
-                  initialTab="bookings"
-                  publicTherapists={publicTherapists}
-                  onAuthUpdate={setCurrentTherapist}
-                  onLogoutSuccess={() => setCurrentTherapist(null)}
-                  onNotify={showToast}
-                />
-              )
-            }
-          />
-          <Route
-            path="/portal-pelanggan/lupa-password"
-            element={
-              authInitializing ? (
-                <div className="pt-32 pb-20 min-h-screen flex items-center justify-center px-6">
-                  <div className="text-sm font-semibold text-slate-600">Memeriksa sesi akun...</div>
-                </div>
-              ) : (
-                <CustomerDashboardPage
-                  currentTherapist={currentTherapist}
-                  initialTab="security"
-                  publicTherapists={publicTherapists}
-                  onAuthUpdate={setCurrentTherapist}
-                  onLogoutSuccess={() => setCurrentTherapist(null)}
-                  onNotify={showToast}
-                />
-              )
-            }
-          />
-          <Route
-            path="/daftar-terapis"
-            element={
-              <RegisterTherapistPage
-                currentTherapist={currentTherapist}
-                onAuthSuccess={setCurrentTherapist}
-                onNotify={showToast}
+              <Route
+                path="/login-pelanggan"
+                element={
+                  <LoginTherapistPage
+                    currentTherapist={currentTherapist}
+                    onAuthSuccess={setCurrentTherapist}
+                    onNotify={showToast}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <RegisterTherapistPage
-                currentTherapist={currentTherapist}
-                onAuthSuccess={setCurrentTherapist}
-                onNotify={showToast}
+              <Route
+                path="/daftar-pelanggan"
+                element={
+                  <RegisterCustomerPage
+                    currentTherapist={currentTherapist}
+                    onNotify={showToast}
+                  />
+                }
               />
-            }
-          />
-          <Route
-            path="/portal-terapis"
-            element={
-              authInitializing ? (
-                <div className="pt-32 pb-20 min-h-screen flex items-center justify-center px-6">
-                  <div className="text-sm font-semibold text-slate-600">Memeriksa sesi akun...</div>
-                </div>
-              ) : (
-                <TherapistDashboardPage
-                  currentTherapist={currentTherapist}
-                  initialTab="bookings"
-                  onAuthUpdate={setCurrentTherapist}
-                  onLogoutSuccess={() => setCurrentTherapist(null)}
-                  onNotify={showToast}
-                  onPublicTherapistsChanged={refreshPublicTherapists}
-                />
-              )
-            }
-          />
-          <Route
-            path="/portal-terapis/cv"
-            element={
-              authInitializing ? (
-                <div className="pt-32 pb-20 min-h-screen flex items-center justify-center px-6">
-                  <div className="text-sm font-semibold text-slate-600">Memeriksa sesi akun...</div>
-                </div>
-              ) : (
-                <TherapistDashboardPage
-                  currentTherapist={currentTherapist}
-                  initialTab="cv"
-                  onAuthUpdate={setCurrentTherapist}
-                  onLogoutSuccess={() => setCurrentTherapist(null)}
-                  onNotify={showToast}
-                  onPublicTherapistsChanged={refreshPublicTherapists}
-                />
-              )
-            }
-          />
-          <Route
-            path="/portal-admin"
-            element={
-              authInitializing ? (
-                <div className="pt-32 pb-20 min-h-screen flex items-center justify-center px-6">
-                  <div className="text-sm font-semibold text-slate-600">Memeriksa sesi akun...</div>
-                </div>
-              ) : (
-                <AdminDashboardPage
-                  currentTherapist={currentTherapist}
-                  onLogoutSuccess={() => setCurrentTherapist(null)}
-                  onNotify={showToast}
-                  onPublicTherapistsChanged={refreshPublicTherapists}
-                />
-              )
-            }
-          />
-          <Route
-            path="*"
-            element={
-              <HomePage
-                therapists={publicTherapists}
-                onOpenBooking={handleOpenBooking}
-                onNotify={showToast}
+              <Route
+                path="/portal-pelanggan"
+                element={
+                  authInitializing ? (
+                    <FullPageLoading label="Memeriksa sesi akun..." />
+                  ) : (
+                    <CustomerDashboardPage
+                      currentTherapist={currentTherapist}
+                      initialTab="bookings"
+                      publicTherapists={publicTherapists}
+                      onAuthUpdate={setCurrentTherapist}
+                      onLogoutSuccess={() => setCurrentTherapist(null)}
+                      onNotify={showToast}
+                    />
+                  )
+                }
               />
-            }
-          />
-        </Routes>
-      </main>
+              <Route
+                path="/portal-pelanggan/lupa-password"
+                element={
+                  authInitializing ? (
+                    <FullPageLoading label="Memeriksa sesi akun..." />
+                  ) : (
+                    <CustomerDashboardPage
+                      currentTherapist={currentTherapist}
+                      initialTab="security"
+                      publicTherapists={publicTherapists}
+                      onAuthUpdate={setCurrentTherapist}
+                      onLogoutSuccess={() => setCurrentTherapist(null)}
+                      onNotify={showToast}
+                    />
+                  )
+                }
+              />
+              <Route
+                path="/daftar-terapis"
+                element={
+                  <RegisterTherapistPage
+                    currentTherapist={currentTherapist}
+                    onAuthSuccess={setCurrentTherapist}
+                    onNotify={showToast}
+                  />
+                }
+              />
+              <Route
+                path="/register"
+                element={
+                  <RegisterTherapistPage
+                    currentTherapist={currentTherapist}
+                    onAuthSuccess={setCurrentTherapist}
+                    onNotify={showToast}
+                  />
+                }
+              />
+              <Route
+                path="/portal-terapis"
+                element={
+                  authInitializing ? (
+                    <FullPageLoading label="Memeriksa sesi akun..." />
+                  ) : (
+                    <TherapistDashboardPage
+                      currentTherapist={currentTherapist}
+                      initialTab="bookings"
+                      onAuthUpdate={setCurrentTherapist}
+                      onLogoutSuccess={() => setCurrentTherapist(null)}
+                      onNotify={showToast}
+                      onPublicTherapistsChanged={refreshPublicTherapists}
+                    />
+                  )
+                }
+              />
+              <Route
+                path="/portal-terapis/cv"
+                element={
+                  authInitializing ? (
+                    <FullPageLoading label="Memeriksa sesi akun..." />
+                  ) : (
+                    <TherapistDashboardPage
+                      currentTherapist={currentTherapist}
+                      initialTab="cv"
+                      onAuthUpdate={setCurrentTherapist}
+                      onLogoutSuccess={() => setCurrentTherapist(null)}
+                      onNotify={showToast}
+                      onPublicTherapistsChanged={refreshPublicTherapists}
+                    />
+                  )
+                }
+              />
+              <Route
+                path="/portal-admin"
+                element={
+                  authInitializing ? (
+                    <FullPageLoading label="Memeriksa sesi akun..." />
+                  ) : (
+                    <AdminDashboardPage
+                      currentTherapist={currentTherapist}
+                      onLogoutSuccess={() => setCurrentTherapist(null)}
+                      onNotify={showToast}
+                      onPublicTherapistsChanged={refreshPublicTherapists}
+                    />
+                  )
+                }
+              />
+              <Route
+                path="*"
+                element={
+                  <HomePage
+                    therapists={publicTherapists}
+                    onOpenBooking={handleOpenBooking}
+                    onNotify={showToast}
+                  />
+                }
+              />
+            </Routes>
+          </Suspense>
+        </main>
 
-      <Footer />
+        <Footer />
 
-      <ToastViewport
-        toasts={toasts}
-        onDismiss={dismissToast}
-        liveAnnouncement={liveAnnouncement}
-      />
+        <ToastViewport
+          toasts={toasts}
+          onDismiss={dismissToast}
+          liveAnnouncement={liveAnnouncement}
+        />
       </div>
     </DashboardDrawerProvider>
   );
